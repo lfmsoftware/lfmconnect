@@ -9,6 +9,12 @@
 
 Keep each pull request to one subject, and explain why the change is needed.
 
+If the change affects anything that the
+[technical manual](docs/manual/technical-manual.md) describes, correct the
+manual's text in the same pull request, but leave its version number alone. New
+versions and their PDFs are made separately. `go test ./docs/manual` finds
+settings, web requests and fixed limits that no longer match.
+
 ## Rules that protect people on the air
 
 These apply to every change, and tests must cover them:
