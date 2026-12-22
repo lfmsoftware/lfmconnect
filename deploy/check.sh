@@ -12,6 +12,17 @@ trap 'rm -rf "$work"' EXIT
 shellcheck licences.sh
 cloud-init schema --config-file control/cloud-init.yaml
 
+# GitHub shows a workflow that it cannot read only as a failed run without jobs.
+if grep -rnE '^(<{7}|>{7}|\|{7}) ' .. --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=dist -I; then
+	echo "a merge conflict was left in the files above" >&2
+	exit 1
+fi
+python3 - <<'EOF'
+import glob, yaml
+for f in glob.glob("../.github/**/*.yml", recursive=True):
+    yaml.safe_load(open(f))
+EOF
+
 # The compose file inside cloud-init.yaml must be the same as compose.yaml.
 python3 - "$work" <<'EOF'
 import sys, yaml, pathlib
