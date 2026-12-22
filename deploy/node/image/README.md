@@ -113,13 +113,13 @@ in this repository. Without the key, a release has no radio node images.
 5. When both USB sticks have the folder, delete it from the computer and empty the
    Recycle Bin.
 
-The fingerprint is not secret. It belongs in `update-key.sha256` in this folder, and
-the release then refuses any other key.
+The fingerprint is not secret. It is in `update-key.sha256` in this folder, and a
+release stops if the key is any other.
 
 ## Build them yourself
 
 The release workflow does this. On Debian 13 or Ubuntu 24.04, with a key of your own
-in the two variables:
+in the two variables and its fingerprint in `update-key.sha256`:
 
 ```sh
 deploy/node/image/install-tools.sh
