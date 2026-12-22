@@ -1,12 +1,12 @@
 # LFMconnect: dispatcher guide
 
-Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.10 · 22 December 2026 · Kauto Huopio OH2LFM
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. The test version has only simulated radios, so do not rely on it for real operations.
 
-**Which release.** The guide describes release 0.1.2. Releases 0.1.0 and 0.1.1 do not have the parrot, the installation of the page as an app, or the control node's version at the top of the page.
+**Which release.** Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -101,9 +101,34 @@ The browser remembers these choices on this computer.
 
 *The talkgroup panel is red while others hear you.*
 
-You can also hold the **space bar**. It talks to the selected talkgroup, whose panel has a blue outline. Click a talkgroup panel to select it.
+You can also hold the **space bar**. It talks to the talkgroup marked **CONNECTED**, whose panel has a blue frame. Click a talkgroup panel to connect to it. You hear all your talkgroups, whichever one is connected.
 
 Two low tones mean that you are not being heard. Release the button, read the message on the screen and try again.
+
+### Talk to several talkgroups at once
+
+You can send one call to several talkgroups, also of different network types. You need the right to talk in each of them.
+
+1. Hold **Ctrl** and click the panel of each talkgroup you want to add. On a Mac, use **Cmd**. You can also choose **Connect** in the panel, for example on a touch screen.
+2. Check that every talkgroup you want is marked **CONNECTED**, and no others. The page lists them above the panels.
+3. Hold the space bar, or the talk button of any connected talkgroup, and talk. The button says how many talkgroups you talk to.
+
+![Two connected talkgroups](images/dispatcher-connected.png)
+
+*Rescue 1 and Test net are connected. One call reaches both.*
+
+To remove one, Ctrl+click it again or choose **CONNECTED**. To go back to a single talkgroup, click its panel without Ctrl. The talk button of a talkgroup that is not connected also goes back to that one only.
+
+- **Only your voice goes to all of them.** The talkgroups do not hear each other, so someone may answer in one without the others knowing. Say who you are calling.
+- **You hear nothing while you talk to several.** This keeps sound from one network out of the others. You hear everyone again when you release.
+- **A busy talkgroup is left out.** Its panel says **Busy**, and the page says **Your call does not reach** and its name. It does not join later in the same call. Call it again when it is free.
+- **After you reload the page,** only one talkgroup is connected.
+
+![A call that does not reach a busy talkgroup](images/dispatcher-connected-busy.png)
+
+*Test net is busy, so only Rescue 1 hears this call.*
+
+The Android app talks to one talkgroup at a time. This function has not been tried with a real radio, on a Mac or on a touch screen.
 
 ### Good to know
 
@@ -230,6 +255,7 @@ After an update, an open page says **The control node has been updated**. Choose
 | Others hear you badly | Open **Sound settings**. Check that the right microphone is chosen, set its level and use **Test microphone** |
 | "The microphone you chose is not available" | Your headset is disconnected, so the default microphone is used. Connect the headset again or choose another |
 | "Someone else is talking" | Wait until they have finished |
+| "Your call does not reach …" | That talkgroup is busy. The others hear you. Call it again when it is free |
 | "Your transmission was cut off" | You reached the time limit or the connection broke. Release and press again |
 | "Offline, reconnecting…" | Check your internet connection. LFMconnect keeps trying by itself |
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
