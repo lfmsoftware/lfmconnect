@@ -396,9 +396,9 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 The app has two halves. The core in Go (`phone/`) holds the connection, the talk rules and the audio decoding. The Java half has the screen, the loudspeaker, the microphone and the notifications. An iOS app could use the same core.
 
 - **Background.** While signed in, a foreground service with a lasting notification keeps the connection, and the processor is kept awake. Listening continues with the screen off. Talking does not.
-- **Talking.** While the button is held, the screen confirms it every 150 ms. If that stops for 1 second, the core ends the turn. The microphone is open only while the button is held.
-- **Loudspeaker.** The core keeps 3 to 12 packets (60 to 240 ms) waiting for each talkgroup to even out the network, and more on a bad network. It covers up to two missing packets in a row and mixes the talkgroups. The loudspeaker is silent while the user talks.
-- **Other apps.** The app asks Android for the sound when a call comes in, so music pauses. During a phone call, radio audio is dropped and talking is refused.
+- **Talking.** While the button is held, the screen confirms it every 150 ms. If that stops for 1 second, the core ends the turn. The microphone is open only while the button is held, and for 120 ms after it.
+- **Loudspeaker.** The core keeps 3 packets (60 ms) waiting for each talkgroup to even out the network, and up to 12 (240 ms) on a bad network. It covers up to two missing packets in a row and mixes the talkgroups. The loudspeaker is silent while the user talks.
+- **Other apps.** The app asks Android for the sound when radio traffic starts, so music pauses. During a phone call, radio audio is dropped and talking is refused.
 - **Sign-in.** The secret is stored encrypted (AES-GCM) with a key in Android's key store, and is left out of backups. The app warns 1 day before a 30-day sign-in ends, or 1 hour before a 12-hour one.
 - **Signed out by a manager.** The app stops the sound and the service, forgets the sign-in and shows a notification.
 - **Certificates.** Only a debug build can accept a control node's own test certificate, and it shows the fingerprint first.
