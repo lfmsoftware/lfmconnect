@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.10 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.1.3. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.2.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -437,7 +437,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 - **Certificates.** Only a debug build can accept a control node's own test certificate, and it shows the fingerprint first.
 - **Connecting again** starts after 1 to 2 seconds and backs off to 15 to 30 seconds.
 - **About**, on the sign-in screen and under the talkgroups, shows the version, the copyright, the licence notice, the address of the source code and the licences of everything in the app.
-- **Version.** From the first release after 0.1.3, the app has the same version number as the release.
+- **Version.** Since release 0.2.0, the app has the same version number as the release.
 
 ## Installation: what is set up
 
@@ -608,17 +608,17 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `vulnerabilities` | Known security problems in our code and dependencies |
 | `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
 
-New versions are made on GitHub: **Actions**, **Create new control node version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
+New versions are made on GitHub: **Actions**, **Create new LFMconnect version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
 
 A release that is published by hand on GitHub still works, but nothing checks it first.
 
-Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. A different key is refused only when its fingerprint does not match `android/signing-certificate.sha256`; without that file, the run only warns. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The version number is written into the programs when they are built, and `-version` shows it with the commit.
+Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. The same happens with a key whose fingerprint is not the one in `android/signing-certificate.sha256`, because phones accept an update only if it is signed with the same key. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
 The tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types.
 
 ## Licence
 
-All of LFMconnect, this manual included, is under the GNU General Public License, version 2 or any later version, unless a file says otherwise. The Gradle start scripts in `android/` are the work of others, under Apache-2.0. The licence came after release 0.1.3.
+All of LFMconnect, this manual included, is under the GNU General Public License, version 2 or any later version, unless a file says otherwise. The Gradle start scripts in `android/` are the work of others, under Apache-2.0. Release 0.2.0 is the first one with this licence.
 
 - `LICENSE` in the repository holds the full text. The files name the copyright holder and the licence in two lines at their start, and a test (`internal/version/notice_test.go`) fails if they are missing. It does not check documents and pictures.
 - Every web page has a line at the bottom with the copyright and the licence. It opens to show the full notice and the address of the source code. `-version` prints the same facts.
