@@ -220,6 +220,8 @@ func (l *listener) FloorChanged(_ string, f core.Floor) {
 	l.floor = f
 }
 
+func (l *listener) RadioMuted(string, string, bool) {}
+
 func (l *listener) Audio(_ string, _ uint64, b []byte) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -247,7 +249,7 @@ func joinUser(t *testing.T, s *Server, id string) *listener {
 // talk sends a test tone as a user until stop is called.
 func talk(t *testing.T, s *Server, member string) (stop func()) {
 	t.Helper()
-	spurt, err := s.hub.Talk("tg", member)
+	spurt, err := s.hub.Talk("tg", member, 0)
 	if err != nil {
 		t.Fatal(err)
 	}

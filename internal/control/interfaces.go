@@ -55,7 +55,7 @@ func nodeSetup(st *store.State, nodeID string) []link.RadioSetup {
 	list := []link.RadioSetup{}
 	for _, r := range st.Radios {
 		if r.Node == nodeID && r.Interface != nil {
-			list = append(list, link.RadioSetup{ID: r.ID, Settings: *r.Interface})
+			list = append(list, link.RadioSetup{ID: r.ID, Settings: *r.Interface, TalkLimit: r.TalkLimit})
 		}
 	}
 	slices.SortFunc(list, func(a, b link.RadioSetup) int { return strings.Compare(a.ID, b.ID) })
@@ -165,6 +165,7 @@ type adminRadio struct {
 	Talkgroup string          `json:"talkgroup"`
 	Online    bool            `json:"online"`
 	Interface *radio.Settings `json:"interface"`
+	TalkLimit int             `json:"talkLimit"` // seconds; 0 means none of its own
 }
 
 func (s *Server) adminNodes(st *store.State) []adminNode {
@@ -195,7 +196,7 @@ func (s *Server) adminNodes(st *store.State) []adminNode {
 			}
 			an.Radios = append(an.Radios, adminRadio{
 				ID: r.ID, Name: r.Name, Network: r.Network, Talkgroup: st.Talkgroups[r.Talkgroup].Name,
-				Online: rl != nil, Interface: r.Interface,
+				Online: rl != nil, Interface: r.Interface, TalkLimit: r.TalkLimit,
 			})
 		}
 		slices.SortFunc(an.Radios, func(a, b adminRadio) int { return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID)) })
@@ -295,6 +296,21 @@ func (s *Server) setInterface(w http.ResponseWriter, r *http.Request, u store.Us
 	rd := s.store.State().Radios[req.Radio]
 	change := store.Change{SetInterface: &store.Interface{Radio: req.Radio, Settings: req.Interface}}
 	if s.commit(w, u, store.RightRadioNodeManager, change, "changed radio interface", rd.Name) {
+		writeJSON(w, struct{}{})
+	}
+}
+
+func (s *Server) setRadioLimit(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req struct {
+		Radio   string `json:"radio"`
+		Seconds int    `json:"seconds"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	detail := fmt.Sprintf("%s: %d seconds", s.store.State().Radios[req.Radio].Name, req.Seconds)
+	change := store.Change{SetRadioLimit: &store.TalkLimit{ID: req.Radio, Seconds: req.Seconds}}
+	if s.commit(w, u, store.RightRadioNodeManager, change, "changed talk time limit", detail) {
 		writeJSON(w, struct{}{})
 	}
 }

@@ -70,6 +70,15 @@ func TestBadSetupsNeverOpenACard(t *testing.T) {
 	}
 }
 
+func TestARadiosLimitOnlyShortensItsTimer(t *testing.T) {
+	m := newTestManager(t, t.TempDir(), &cards{}) // with a timer of one minute
+	for limit, want := range map[int]time.Duration{0: time.Minute, 30: 30*time.Second + limitMargin, 180: time.Minute, -5: time.Minute} {
+		if got := m.timer(link.RadioSetup{TalkLimit: limit}); got != want {
+			t.Errorf("a limit of %d s gives a timer of %v, not %v", limit, got, want)
+		}
+	}
+}
+
 // After a crash, a new process must release what the old one used.
 func TestCardsInUseAreReleasedAfterACrash(t *testing.T) {
 	dir, hw := t.TempDir(), &cards{}

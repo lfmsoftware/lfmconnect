@@ -195,6 +195,38 @@ func TestParrotsStayInTestTalkgroups(t *testing.T) {
 	}
 }
 
+func TestTheSmallestTalkLimitWins(t *testing.T) {
+	s := founded(t, t.TempDir())
+	limit := func(want int) {
+		t.Helper()
+		if got := s.State().TalkLimit("r"); got != want {
+			t.Errorf("the limit is %d s, not %d s", got, want)
+		}
+	}
+	limit(DefaultTalkLimit)
+	commit(t, s, Change{SetTalkgroupLimit: &TalkLimit{ID: "r", Seconds: 120}})
+	limit(120)
+	commit(t, s, Change{AddNode: &Node{ID: "n", Name: "N"}})
+	for _, id := range []string{"a", "b"} {
+		commit(t, s, Change{AddRadio: &Radio{ID: id, Name: id, Network: NetworkRHA68, Talkgroup: "r", Node: "n"}})
+	}
+	limit(120)
+	commit(t, s, Change{SetRadioLimit: &TalkLimit{ID: "a", Seconds: 90}})
+	commit(t, s, Change{SetRadioLimit: &TalkLimit{ID: "b", Seconds: 30}})
+	limit(30)
+	commit(t, s, Change{SetTalkgroupLimit: &TalkLimit{ID: "r", Seconds: 15}})
+	limit(15)
+	commit(t, s, Change{SetTalkgroupLimit: &TalkLimit{ID: "r"}})
+	commit(t, s, Change{RemoveRadio: &Remove{ID: "b"}})
+	limit(DefaultTalkLimit)
+	for _, seconds := range []int{-1, MinTalkLimit - 1, MaxTalkLimit + 1} {
+		refuse(t, s, "a talkgroup limit out of range", Change{SetTalkgroupLimit: &TalkLimit{ID: "r", Seconds: seconds}})
+		refuse(t, s, "a radio limit out of range", Change{SetRadioLimit: &TalkLimit{ID: "a", Seconds: seconds}})
+	}
+	refuse(t, s, "a limit for a missing talkgroup", Change{SetTalkgroupLimit: &TalkLimit{ID: "x", Seconds: 30}})
+	refuse(t, s, "a limit for a missing radio", Change{SetRadioLimit: &TalkLimit{ID: "x", Seconds: 30}})
+}
+
 func TestChangingAccessKeepsManagementRights(t *testing.T) {
 	s := founded(t, t.TempDir())
 	commit(t, s, Change{AddTalkgroup: &Talkgroup{ID: "t", Name: "T", Network: NetworkTEST}})

@@ -38,6 +38,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .tile { background: var(--panel); border: 2px solid var(--line); border-radius: .5rem; overflow: hidden; padding: 0 1rem 1rem; display: flex; flex-direction: column; gap: .75rem; }
 .tile .top { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; margin: 0 -1rem; padding: .6rem 1rem; background: var(--line); border-bottom: 5px solid var(--line); }
 .tile .status { font-size: 1.15rem; font-weight: 600; min-height: 1.75rem; }
+.tile .now { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; }
+.tile .left { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile .left.near { background: var(--busy); color: #241a02; font-weight: 700; border-radius: .4rem; padding: 0 .5rem; }
 .tile.receiving .top { border-bottom-color: var(--rx); } .tile.receiving .status { color: var(--rx); }
 .tile.transmitting .top { border-bottom-color: var(--tx); } .tile.transmitting .status { color: var(--tx); }
 .tile.busy .top { border-bottom-color: var(--busy); } .tile.busy .status { color: var(--busy); }

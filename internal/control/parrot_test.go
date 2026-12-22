@@ -42,7 +42,7 @@ func startParrot(t *testing.T) *Server {
 		t.Fatal(err)
 	}
 	eventually(t, "the parrot is there", func() bool {
-		_, err := s.hub.Talk("test", parrotID)
+		_, err := s.hub.Talk("test", parrotID, 0)
 		s.hub.Release("test", parrotID)
 		return err == nil
 	})

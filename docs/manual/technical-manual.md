@@ -137,6 +137,8 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `reinvite` | Removes the password and makes a new invitation |
 | `addTalkgroup` | Adds a talkgroup |
 | `setParrot` | Adds a parrot to a talkgroup or removes it. Refused outside the network type TEST |
+| `setTalkgroupLimit` | Sets a talkgroup's talk time limit, 10 to 180 seconds |
+| `setRadioLimit` | Sets a radio's own talk time limit, or removes it |
 | `addNode` | Adds a radio node, which can run any number of radios |
 | `removeNode` | Removes a radio node that has no radios left |
 | `addRadio` | Adds a radio to a talkgroup, on a node, with its interface card and settings |
@@ -149,7 +151,7 @@ Users and talkgroups cannot be removed, and nothing can be renamed or moved to a
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, and releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -161,7 +163,7 @@ The audit log answers who did what. It keeps the newest 100,000 entries, and **M
 
 - signing in, failed sign-ins and sign-ins ended by a manager
 - starting and stopping to talk, and refused tries to talk without the right
-- channel changes, and transmissions cut by a radio node's time-out timer
+- channel changes, transmissions cut by a radio node's time-out timer, and radios muted because they received for too long
 - management changes, and refused management requests
 
 It does not record sign-outs, accepted invitations, enrolments or calls received from radios. Accepted invitations and enrolments are in the change log. Radio calls are in the program's own log.
@@ -290,6 +292,16 @@ A dispatcher can connect several talkgroups on the page and talk to all of them 
 - **The page plays nothing while the user talks to several talkgroups**, so that the microphone cannot carry sound from the speaker into another network. When the user talks to only one, the others can still be heard. The control node cannot check this silence, so every client must keep it.
 - **After a reload** only one talkgroup is connected, so that nobody talks to several by mistake.
 
+### The talk time limit
+
+A stuck button or a forgotten microphone must not block a channel, so every call has a time limit. The control node enforces it, whatever the page or the app does.
+
+- **Where it is set.** Each talkgroup has a limit, 1 minute unless a cluster manager changes it. A radio node manager can give a radio a limit of its own. The page offers 15 seconds to 3 minutes.
+- **The smallest one wins:** the talkgroup's, those of all its radios, and the time-out timers of the radio nodes connected now. A call to several talkgroups gets the smallest limit of them all, also when one of them is busy, so that the whole call ends at once.
+- **A user's turn** ends at the limit. A changed limit counts from the next turn. The page and the app show the time left and beep 10 seconds before the end, or at a third of a limit shorter than 30 seconds.
+- **A radio that receives** without a pause for longer than the limit is muted: neither the dispatchers nor the other radios get its audio, and the talkgroup is free for others. The panel shows "Radio (name) PTT timeout" until the radio's channel clears, which means 0.3 seconds without audio from it. The time counts from when the radio began to receive, also while someone else has the floor. The muting is done in the control node, so the radio node still sends the audio.
+- **The radio node gets the radio's own limit too**, and its time-out timer then stops the transmitter 2 seconds after it at the latest. The limit can make that timer shorter, never longer. Changing it starts the radio again, which ends a transmission.
+
 ### The parrot
 
 A TEST talkgroup can have one parrot, which is part of the control node (`internal/control/parrot.go`). It keeps the packets of the latest call in memory, waits half a second after the call ends, and sends them to every member as a turn of its own. Then it forgets them. Nothing is written to the disk. It appears as `Parrot` among the dispatcher terminals.
@@ -316,17 +328,18 @@ The end that must be protected makes the ticks and measures their age with its o
 | The user releases the button | The client sends a release after a 120 ms tail | At once after the tail |
 | The browser or phone stops, or its connection is lost | The control node misses the heartbeats | About 0.7 s after the last one |
 | The screen of the phone app freezes | The app's core misses the button's confirmation | 1 s |
-| The page is hidden or loses focus | The page releases | After the tail |
+| The page is hidden, or loses focus while the button is held | The page releases | After the tail |
 | The control node stops, or its link to the radio node is lost | The radio node misses fresh beats | At most about 0.8 s |
 | The radio node loses its connection and notices it | The radio node releases PTT | At once |
 | The interface card stops delivering audio | The radio node releases PTT, if the card still obeys | 0.8 s |
 | The interface card is unplugged | The card loses its power. An unpowered RIM-Lite still pulls a radio's PTT line down part of the way, so [its cable](../first-radio-test.md) needs a diode. The radio node keeps that turn off the air even if the card returns | At once |
-| A user talks for too long | The control node | 3 minutes |
+| A user talks for too long | The control node | [The talk time limit](#the-talk-time-limit), 1 minute unless changed |
+| A radio receives for too long | The control node mutes it until its channel clears | The same limit |
 | A radio transmits for too long | The radio node's time-out timer | 2 minutes, unless changed |
 | The radio's signal disappears | The control node hears no audio from it | 0.3 s |
 | The user is disabled, loses the right to talk, or the sign-in is ended | The control node closes the connection | At once |
 
-With a radio in the talkgroup, the radio node's 2 minutes come before the 3 minutes. When its timer cuts a turn, the turn ends for the whole talkgroup.
+When the radio node's timer cuts a turn, the turn ends for the whole talkgroup.
 
 The time-out timer protects the transmitter from overheating, so it keeps running if one talker follows another without PTT being released between them. After a cut, the same spurt can never key the radio again.
 
@@ -473,11 +486,12 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **The microphone is open while the page listens**, but its track is switched off except while the user talks. Browsers show it as in use all the time.
 - **One track for the whole session.** The microphone passes through a level control into one lasting track, so a headset can be changed without a new connection.
 - **The page never shows a turn before the control node has confirmed it.** The permit tone sounds then.
-- **It releases by itself** when the window loses focus, the page is hidden, the microphone disappears, or no tick has come for 1.5 seconds.
+- **It releases by itself** when the window loses focus while a button is held, the page is hidden, the microphone disappears, or no tick has come for 1.5 seconds.
 - **After a cut**, the user must release and press again.
+- **The sticky talk button** is a choice kept in each browser, off at first. One press starts to talk and the next one stops. Every safety rule stays the same: the page still answers the ticks, and the talk time limit still ends the turn. A sticky call goes on while the user works in another window, but ends when the page is hidden. For 1 second after a cut the page ignores presses, so that somebody who meant to stop does not start again.
 - **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
 - **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
-- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the talkgroup connected last by itself, and the location or role. Not the password.
+- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself, and the location or role. Not the password.
 
 ## The Android app
 
@@ -609,6 +623,8 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `GET /api/admin` | Either manager | Everything that the management page shows. Users, sign-ins and the audit log only for a cluster manager |
 | `POST /api/admin/talkgroups` | Cluster manager | Adds a talkgroup |
 | `POST /api/admin/talkgroups/parrot` | Cluster manager | Adds or removes a talkgroup's parrot |
+| `POST /api/admin/talkgroups/limit` | Cluster manager | Sets a talkgroup's talk time limit |
+| `POST /api/admin/radios/limit` | Radio node manager | Sets a radio's own talk time limit |
 | `POST /api/admin/users` | Cluster manager | Adds a user |
 | `POST /api/admin/users/access` | Cluster manager | Changes what a user may use |
 | `POST /api/admin/users/disable` | Cluster manager | Disables or enables a user |
@@ -637,7 +653,10 @@ These values are part of the code and cannot be set. The last column is the exac
 | Silence that closes a connection | 5 s | `internal/link/link.go` | `DeadAfter = 5 * time.Second` |
 | Missing heartbeats that end a user's turn | 0.7 s | `internal/core/hub.go` | `userSilence = 700 * time.Millisecond` |
 | Missing audio that ends a radio's turn | 0.3 s | `internal/core/hub.go` | `radioHang = 300 * time.Millisecond` |
-| Longest turn of a user | 3 min | `internal/core/hub.go` | `MaxTalk = 3 * time.Minute` |
+| Longest talk time limit | 3 min | `internal/core/hub.go` | `MaxTalk = 3 * time.Minute` |
+| Talk time limit, if not set | 60 s | `internal/store/state.go` | `DefaultTalkLimit = 60` |
+| Shortest talk time limit | 10 s | `internal/store/state.go` | `MinTalkLimit     = 10` |
+| Margin of the radio node's timer over a radio's limit | 2 s | `internal/node/manager.go` | `limitMargin = 2 * time.Second` |
 | Parrot: pause before the answer | 0.5 s | `internal/control/parrot.go` | `parrotWait = 500 * time.Millisecond` |
 | Parrot: longest answer | 30 s | `internal/control/parrot.go` | `parrotMax = 30 * time.Second` |
 | Parrot: shortest call it answers | 0.3 s | `internal/control/parrot.go` | `parrotMin = 300 * time.Millisecond` |

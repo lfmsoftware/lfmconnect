@@ -50,15 +50,16 @@
 
     <div id="start" class="card narrow" hidden>
       <h2>Ready to connect</h2>
-      <p>Your browser will ask to use the microphone. It is only sent while you hold a talk button.</p>
+      <p>Your browser will ask to use the microphone. It is only sent while you talk.</p>
       <button id="start-button" class="primary">Start listening</button>
     </div>
 
     <section id="talk" hidden>
-      <p class="dim" id="hint">Hold a talk button to talk. The space bar talks to every talkgroup marked CONNECTED. Ctrl+click on a panel, or its Connect button, connects more than one.</p>
+      <p class="dim" id="hint"></p>
       <p id="connected" role="status" hidden></p>
       <label class="place">Location or role, shown to the other dispatchers
         <input id="place" maxlength="40" placeholder="Station 2, or Shift leader" autocomplete="off"></label>
+      <label class="inline"><input id="sticky" type="checkbox"> Sticky talk button: press once to talk, press again to stop</label>
       <details id="sound">
         <summary>Sound settings</summary>
         <div class="card settings">

@@ -194,7 +194,7 @@ function applyVolumes() {
 
 export function tone(kind) {
   if (!ctx) return;
-  const notes = kind === 'permit' ? [[880, 0, 0.08]] : [[330, 0, 0.12], [330, 0.18, 0.12]];
+  const notes = { permit: [[880, 0, 0.08]], warning: [[660, 0, 0.08], [660, 0.16, 0.08]], denied: [[330, 0, 0.12], [330, 0.18, 0.12]] }[kind];
   for (const [frequency, at, length] of notes) {
     const osc = new OscillatorNode(ctx, { frequency });
     osc.connect(new GainNode(ctx, { gain: 0.12 })).connect(notices);

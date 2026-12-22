@@ -67,7 +67,7 @@ or two in both cases, and check `/api/session` first.
   "cluster": "Example", "node": "cn1", "version": "v0.1.1", "handle": "anna", "manager": false,
   "talkgroups": [{
     "id": "f3df6defedd9", "name": "Rescue 1", "network": "RHA68", "canTalk": true,
-    "talker": "boss (Alfa 1)", "mine": false, "byRadio": false,
+    "talker": "boss (Alfa 1)", "mine": false, "byRadio": false, "talkLimit": 60,
     "radios": [{
       "id": "0a1b2c3d4e5f", "name": "Hilltop", "online": true,
       "receiving": false, "transmitting": true, "deviceOk": true,
@@ -86,6 +86,17 @@ or two in both cases, and check `/api/session` first.
   if they have one. It is missing when nobody talks.
 - `mine` is true when this connection is talking. The same user on another
   device counts as someone else.
+- `talkLimit` is how long a call to the talkgroup may last now, in seconds. It
+  already is the smallest limit of the talkgroup and its radios. While `mine` is
+  true, it is the limit of the user's turn.
+- `talkLeftMs` is sent only while `mine` is true: how many milliseconds of the
+  turn were left when the state was sent.
+- `limitReached` is true when the time limit ended this connection's latest turn
+  in the talkgroup, until the next press. After any other cut it is missing.
+- `timedOut` of a radio is true while the radio is muted, because it received for
+  longer than `talkLimit`. It goes away when the radio's channel clears. Show
+  "Radio NAME PTT timeout" in the talkgroup while nobody talks there. `receiving`
+  stays true and `talker` is missing.
 - `terminals` lists the dispatcher terminals connected to the talkgroup now,
   phone apps included. `self` marks this connection. `place`, `talking` and
   `self` are missing when they are empty or false.
@@ -111,7 +122,7 @@ over 40 characters is cut. Do not fill it in from the device's position.
 - Gather all ICE candidates before sending the answer. There is no later
   exchange of candidates, and no STUN or TURN server is needed.
 - The control node ignores the microphone unless the client is talking. A client
-  must still keep the microphone silent except while the user holds the button.
+  must still keep the microphone silent except while the user talks.
 
 ## Talking
 
@@ -122,8 +133,24 @@ over 40 characters is cut. Do not fill it in from the device's position.
 3. Keep answering ticks. If answers stop for 0.7 seconds, the turn ends.
 4. When the user releases the button, send `ptt` with `on: false`. Wait about
    120 ms first, so that the last syllable is not cut.
-5. If `mine` becomes false while the button is held, the turn was cut by a time
-   limit. The user must release and press again. Do not press for them.
+5. If `mine` becomes false while the button is held, the turn was cut. Tell the
+   user, and say so if `limitReached` shows that the time ran out. The user must
+   release and press again. Do not press for them.
+
+### The time limit and a sticky button
+
+The control node ends every turn at its time limit. Count down from `talkLeftMs`
+with the device's own clock, show the time left, and warn with two short tones
+(660 Hz, 80 ms, 80 ms apart) 10 seconds before the end, or when a third is left
+of a limit shorter than 30 seconds. In a call to several talkgroups all turns
+have the same limit.
+
+A client may offer a sticky button: one press starts to talk and the next one
+stops. It is off until the user turns it on. Nothing changes in the messages:
+the client sends `on: false` at the second press and keeps answering ticks until
+then. A sticky call must end when the app or page is no longer visible. Ignore
+presses for 1 second after a cut, because a user who meant to stop would
+otherwise start a new turn.
 
 ### Several talkgroups at once
 

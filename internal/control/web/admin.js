@@ -50,6 +50,24 @@ function showInvite(name, token) {
     el('textarea', { readOnly: true, value: `${location.origin}/#invite=${token}`, ariaLabel: 'Invitation link' }));
 }
 
+// limitSelect sets the talk time limit of a talkgroup or a radio.
+function limitSelect(label, now, none, f) {
+  const values = [15, 30, 60, 90, 120, 180];
+  if (now && !values.includes(now)) values.push(now);
+  const text = (s) => (s % 60 ? `${s} seconds` : s === 60 ? '1 minute' : `${s / 60} minutes`);
+  const select = el('select', { ariaLabel: label }, ...(none ? [option(none, 0)] : []),
+    ...values.sort((a, b) => a - b).map((s) => option(text(s), s)));
+  select.value = now;
+  select.addEventListener('change', () => run(async () => {
+    try {
+      await f(Number(select.value));
+    } finally {
+      await showAdmin();
+    }
+  }));
+  return select;
+}
+
 function draw(d) {
   const body = $('admin-body');
   const refresh = el('button', { type: 'button' }, 'Refresh');
@@ -65,15 +83,18 @@ function draw(d) {
   }
 
   if (d.clusterManager) {
-    parts.push(el('h3', {}, 'Talkgroups'), table(['Name', 'Network', 'Parrot'], d.talkgroups.map((t) => {
-      if (t.network !== 'TEST') return [t.name, t.network, ''];
+    parts.push(el('h3', {}, 'Talkgroups'), table(['Name', 'Network', 'Talk time limit', 'Parrot'], d.talkgroups.map((t) => {
+      const limit = limitSelect(`Talk time limit of ${t.name}`, t.talkLimit || 60, '',
+        (seconds) => api('POST', '/api/admin/talkgroups/limit', { talkgroup: t.id, seconds }));
+      if (t.network !== 'TEST') return [t.name, t.network, limit, ''];
       const button = el('button', { type: 'button', ariaLabel: `${t.parrot ? 'Remove' : 'Add'} the parrot of ${t.name}` }, t.parrot ? 'Remove' : 'Add');
       button.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/talkgroups/parrot', { talkgroup: t.id, on: !t.parrot });
         await showAdmin();
       }));
-      return [t.name, t.network, button];
-    })), el('p', { className: 'dim' }, 'A parrot repeats what was said, up to 30 seconds, for testing sound. Only TEST talkgroups can have one.'));
+      return [t.name, t.network, limit, button];
+    })), el('p', { className: 'dim' }, 'The talk time limit ends a dispatcher\'s call, and mutes a radio that receives for longer until its channel clears. A radio in the talkgroup can have a shorter limit of its own; the smallest one counts.'),
+    el('p', { className: 'dim' }, 'A parrot repeats what was said, up to 30 seconds, for testing sound. Only TEST talkgroups can have one.'));
     const tgForm = el('form', { className: 'card' }, el('h2', {}, 'Add a talkgroup'),
       field('Name', { name: 'name', required: true }),
       el('label', {}, 'Network type ', el('select', { name: 'network' }, ...d.networks.map((n) => option(n, n)))),
@@ -145,6 +166,9 @@ function nodeCard(d, n) {
     const card = x ? n.cards.find((c) => c.id === x.card) : null;
     const what = !x ? 'Not set up' : !n.online ? '' : card ? card.name : 'Card not found';
     return [r.name, `${r.talkgroup} (${r.network})`, r.online ? 'Connected' : 'Not connected', what,
+      d.radioManager ? limitSelect(`Talk time limit of ${r.name}`, r.talkLimit, 'As the talkgroup', async (seconds) => {
+        await api('POST', '/api/admin/radios/limit', { radio: r.id, seconds });
+      }) : r.talkLimit ? `${r.talkLimit} seconds` : 'As the talkgroup',
       d.radioManager ? el('div', { className: 'buttons' },
         el('button', { type: 'button', ariaLabel: `Set up ${r.name}`, onclick: () => showInterface(d, n, r) }, 'Set up'),
         sure('Remove', 'Remove this radio?', async () => {
@@ -156,7 +180,7 @@ function nodeCard(d, n) {
   const parts = [el('h2', {}, n.name),
     el('p', { className: 'dim' }, [state, n.computer, n.version && `version ${n.version}`].filter(Boolean).join(' · ')),
     n.update ? el('p', {}, `Update: ${UPDATE[n.update.state]?.(n.update.version) ?? n.update.state}`) : null,
-    n.radios.length ? table(['Radio', 'Talkgroup', 'State', 'Interface card', ''], rows)
+    n.radios.length ? table(['Radio', 'Talkgroup', 'State', 'Interface card', 'Talk time limit', ''], rows)
       : el('p', {}, 'No radio has been set up, so this node cannot transmit.')];
   if (free.length) {
     parts.push(el('p', {}, 'Cards that no radio uses:'), el('ul', {}, ...free.map((c) =>
