@@ -3,7 +3,9 @@
 Distributed RoIP controller infrastructure: small radio nodes connect radios to
 a control cluster, and people listen, talk and manage from a web browser.
 
-**Status:** early development. The programs only report their version so far.
+**Status:** early development. One control node, simulated radios and the web
+dispatcher work together. Real radio interface cards are not supported yet. Try
+it with [the test setup](docs/test-setup.md).
 
 ## Parts
 
@@ -34,6 +36,8 @@ make check   # linters and tests, before a pull request
 | `deploy/control/` | Installing a control node (container) |
 | `deploy/node/` | Installing a radio node (Debian) |
 | `docs/` | Developer documentation |
+
+Phone apps and other clients follow the [client interface](docs/client-interface.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
 

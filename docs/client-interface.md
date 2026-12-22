@@ -1,0 +1,120 @@
+# Client interface
+
+How a client, such as the web dispatcher or a phone app, signs in, listens and
+talks. This is version 1. New fields and message kinds may be added within a
+version, so clients must ignore what they do not know.
+`internal/control/dispatcher_test.go` holds a complete small client in Go.
+
+Everything uses HTTPS on the web address. Request and response bodies are JSON.
+A failed request returns a 4xx or 5xx status and `{"error": "..."}` with a
+message that can be shown to the user. Requests with unknown fields are refused.
+
+## Signing in
+
+| Request | Body | Notes |
+| --- | --- | --- |
+| `GET /api/session` | | `{"signedIn": true, "api": 1}`. `api` is the interface version |
+| `POST /api/login` | `{"name", "password", "code"}` | `name` is the email or cluster handle. `code` is the one-time code, or empty for a user without one. Sets the session cookie |
+| `POST /api/logout` | `{}` | |
+| `POST /api/invite` | `{"token", "password"}` | Uses an invitation. The link is `https://HOST/#invite=TOKEN` |
+
+- The session is the cookie `__Host-lfmconnect`. It lasts 12 hours, or until the
+  control node restarts. Send it with every request, including the WebSocket.
+- Status 401 from `/api/login` means wrong details, and 429 means too many tries.
+- A client that is not a web page should not send an `Origin` header.
+
+## The live connection
+
+Open a WebSocket at `wss://HOST/ws`. Status 401 means that the session has
+ended. All messages are JSON text with exactly one of the fields below.
+
+From the control node:
+
+| Field | Meaning |
+| --- | --- |
+| `state` | The complete current state. It replaces the one before |
+| `offer` | A WebRTC offer (SDP), sent once after the first `state` |
+| `tick` | A number, sent every 200 ms |
+| `denied` | `{"talkgroup", "reason"}`: a request was refused. `talkgroup` is missing if the request was not about talking |
+
+From the client:
+
+| Field | Meaning |
+| --- | --- |
+| `answer` | The WebRTC answer (SDP) with all ICE candidates in it |
+| `beat` | The newest `tick`. Send it at once for every tick, always |
+| `ptt` | `{"talkgroup", "on", "tick"}`: press (`on: true`, with the newest tick) or release |
+| `channel` | `{"radio", "channel"}`: change a radio's channel, counted from 1 |
+| `place` | Text: this terminal's location or role, for example `"Station 2"` or `"Shift leader"` |
+
+The control node closes the connection after 5 seconds without a message. It
+also closes it when the user's talkgroups change. Connect again after a second
+or two in both cases, and check `/api/session` first.
+
+### State
+
+```json
+{
+  "cluster": "Example", "handle": "anna", "manager": false,
+  "talkgroups": [{
+    "id": "f3df6defedd9", "name": "Rescue 1", "network": "RHA68", "canTalk": true,
+    "talker": "boss (Alfa 1)", "mine": false, "byRadio": false,
+    "radios": [{
+      "id": "0a1b2c3d4e5f", "name": "Hilltop", "online": true,
+      "receiving": false, "transmitting": true, "deviceOk": true,
+      "channel": 1, "channels": 7, "canChannel": false
+    }],
+    "terminals": [
+      {"id": "7a6b5c4d3e2f", "name": "anna (Bravo 2)", "place": "Station 2", "canTalk": true, "self": true},
+      {"id": "1f2e3d4c5b6a", "name": "boss (Alfa 1)", "place": "Shift leader", "canTalk": true, "talking": true}
+    ]
+  }]
+}
+```
+
+- `talker` is the talker's cluster handle, with their RHA68 handle or callsign
+  if they have one. It is missing when nobody talks.
+- `mine` is true when this connection is talking. The same user on another
+  device counts as someone else.
+- `terminals` lists the dispatcher terminals connected to the talkgroup now,
+  phone apps included. `self` marks this connection. `place`, `talking` and
+  `self` are missing when they are empty or false.
+
+### Location or role
+
+The user types this text for the terminal, and everyone in the same talkgroups
+sees it. Label the field "Location or role". Keep the text on the device, and
+send `place` after every new connection and when the user changes it, because
+the control node forgets it when the connection ends. Empty text clears it. Text
+over 40 characters is cut. Do not fill it in from the device's position.
+
+## Audio
+
+- The offer has one audio section to send the microphone, which comes first,
+  and then one to receive each talkgroup. The WebRTC stream ID of a received
+  track is the talkgroup's `id`.
+- Audio is Opus at 48 kHz in packets of 20 ms. Send mono.
+- Gather all ICE candidates before sending the answer. There is no later
+  exchange of candidates, and no STUN or TURN server is needed.
+- The control node ignores the microphone unless the client is talking. A client
+  must still keep the microphone silent except while the user holds the button.
+
+## Talking
+
+1. When the user presses the button, send `ptt` with `on: true` and the newest
+   tick. A tick older than 0.8 seconds is refused.
+2. Wait for a `state` where the talkgroup has `mine: true`. Play the permit tone
+   and show that the user is talking. On `denied`, play the refusal tone.
+3. Keep answering ticks. If answers stop for 0.7 seconds, the turn ends.
+4. When the user releases the button, send `ptt` with `on: false`. Wait about
+   120 ms first, so that the last syllable is not cut.
+5. If `mine` becomes false while the button is held, the turn was cut by a time
+   limit. The user must release and press again. Do not press for them.
+
+Rules that every client must follow:
+
+- Release when the app loses the button, for example when a call comes in, a
+  headset disconnects or the screen changes.
+- If no tick has arrived for 1.5 seconds, stop talking and show that the
+  connection has a problem.
+- Never show the user as talking without `mine: true`.

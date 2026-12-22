@@ -1,0 +1,252 @@
+package control
+
+import (
+	"embed"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/http"
+	"net/netip"
+	"slices"
+	"strings"
+	"time"
+
+	"rsc.io/qr"
+
+	"github.com/khuopio/lfmconnect/internal/auth"
+	"github.com/khuopio/lfmconnect/internal/store"
+)
+
+//go:embed web
+var webFiles embed.FS
+
+// The __Host- prefix makes browsers refuse the cookie unless it is secure and
+// belongs to exactly this host.
+const sessionCookie = "__Host-lfmconnect"
+
+// apiVersion changes when an existing client would stop working. The client
+// interface is described in docs/client-interface.md.
+const apiVersion = 1
+
+func (s *Server) webHandler() http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /", staticFiles("index.html"))
+	mux.HandleFunc("GET /ws", s.serveBrowser)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
+	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
+		_, _, ok := s.signedIn(r)
+		writeJSON(w, map[string]any{"signedIn": ok, "api": apiVersion})
+	})
+	mux.HandleFunc("POST /api/login", s.login)
+	mux.HandleFunc("POST /api/logout", s.logout)
+	mux.HandleFunc("POST /api/invite", s.acceptInvite)
+	s.adminRoutes(mux)
+	return secureHeaders(http.NewCrossOriginProtection().Handler(mux))
+}
+
+// staticFiles serves the embedded pages, with one of them as the front page.
+func staticFiles(front string) http.Handler {
+	files, err := fs.Sub(webFiles, "web")
+	if err != nil {
+		panic(err) // the folder is compiled in
+	}
+	server := http.FileServerFS(files)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		if r.URL.Path == "/" {
+			http.ServeFileFS(w, r, files, front)
+			return
+		}
+		server.ServeHTTP(w, r)
+	})
+}
+
+func secureHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; object-src 'none'; "+
+			"base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
+		h.Set("Cross-Origin-Opener-Policy", "same-origin")
+		if r.TLS != nil {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(v) // fails only when the client is gone
+}
+
+// fail sends an error message that the page shows to the user.
+func fail(w http.ResponseWriter, status int, message string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		fail(w, http.StatusBadRequest, "The request could not be read.")
+		return false
+	}
+	return true
+}
+
+func qrImage(text string) string {
+	code, err := qr.Encode(text, qr.M)
+	if err != nil {
+		return "" // too long for a QR code; the text is always shown too
+	}
+	return "data:image/png;base64," + base64.StdEncoding.EncodeToString(code.PNG())
+}
+
+// clientIP returns the client's address. It believes X-Forwarded-For only from
+// a trusted proxy, and only the part that the proxies themselves added.
+func (s *Server) clientIP(r *http.Request) string {
+	ap, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	ip := ap.Addr().Unmap()
+	trusted := func(a netip.Addr) bool {
+		return slices.ContainsFunc(s.cfg.TrustedProxies, func(p netip.Prefix) bool { return p.Contains(a) })
+	}
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0 && trusted(ip); i-- {
+		next, err := netip.ParseAddr(strings.TrimSpace(hops[i]))
+		if err != nil {
+			break
+		}
+		ip = next.Unmap()
+	}
+	return ip.String()
+}
+
+// signedIn returns the user of a request.
+func (s *Server) signedIn(r *http.Request) (store.User, auth.Session, bool) {
+	c, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return store.User{}, auth.Session{}, false
+	}
+	sess, ok := s.sessions.Get(c.Value)
+	if !ok {
+		return store.User{}, auth.Session{}, false
+	}
+	u, ok := s.store.State().Users[sess.User]
+	return u, sess, ok && !u.Disabled
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Name     string `json:"name"`
+		Password string `json:"password"`
+		Code     string `json:"code"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	now := time.Now()
+	ip := s.clientIP(r)
+	keys := []string{"login|" + ip + "|" + strings.ToLower(strings.TrimSpace(req.Name)), "login|" + ip}
+	for _, k := range keys {
+		if !s.limiter.Allow(k, now) {
+			fail(w, http.StatusTooManyRequests, "Too many tries. Wait a while and try again.")
+			return
+		}
+	}
+	u, found := s.store.State().FindUser(req.Name)
+	ok := auth.CheckPassword(req.Password, u.PasswordHash) && found && !u.Disabled
+	if ok && len(u.TOTPSecret) > 0 {
+		ok = s.totp.Check(u.ID, u.TOTPSecret, req.Code, now)
+	}
+	if !ok {
+		for _, k := range keys {
+			s.limiter.Failed(k, now)
+		}
+		s.audit("unknown", "sign-in failed", req.Name+" from "+ip)
+		fail(w, http.StatusUnauthorized, "The name, password or one-time code is wrong. If you use an authenticator app, wait for a new code.")
+		return
+	}
+	for _, k := range keys {
+		s.limiter.Succeeded(k)
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Value: s.sessions.Create(u.ID), Path: "/",
+		MaxAge: int(auth.SessionLife.Seconds()),
+		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	})
+	s.audit(u.ID, "signed in", "from "+ip)
+	writeJSON(w, struct{}{})
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
+	if c, err := r.Cookie(sessionCookie); err == nil {
+		s.sessions.Delete(c.Value)
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookie, Path: "/", MaxAge: -1,
+		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
+	})
+	writeJSON(w, struct{}{})
+}
+
+func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	token, err := base64.RawURLEncoding.DecodeString(req.Token)
+	if err != nil {
+		fail(w, http.StatusBadRequest, "This invitation link is damaged.")
+		return
+	}
+	hash := auth.Hash(token)
+	user := ""
+	for _, u := range s.store.State().Users {
+		if len(u.InviteHash) > 0 && string(u.InviteHash) == string(hash) {
+			user = u.ID
+		}
+	}
+	if user == "" {
+		fail(w, http.StatusForbidden, sentence(errBadInvite))
+		return
+	}
+	pw, err := auth.HashPassword(req.Password)
+	if err != nil {
+		fail(w, http.StatusBadRequest, sentence(err))
+		return
+	}
+	err = s.store.Commit(user, store.Change{AcceptInvite: &store.Accept{User: user, PasswordHash: pw}},
+		func(st *store.State) error {
+			u := st.Users[user]
+			if u.Disabled || string(u.InviteHash) != string(hash) || time.Now().After(u.InviteExpires) {
+				return errBadInvite
+			}
+			return nil
+		})
+	if err != nil {
+		fail(w, http.StatusForbidden, sentence(err))
+		return
+	}
+	writeJSON(w, struct{}{})
+}
+
+var errBadInvite = errors.New("this invitation has been used or has expired. Ask for a new one")
+
+// sentence turns an error into text for the page.
+func sentence(err error) string {
+	t := err.Error()
+	return strings.ToUpper(t[:1]) + t[1:] + "."
+}

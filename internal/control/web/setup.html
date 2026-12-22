@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LFMconnect setup</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="setup.js"></script>
+</head>
+<body class="recovery">
+  <header><h1>LFMconnect setup</h1></header>
+  <main>
+    <p id="message" class="message noprint" role="alert" hidden></p>
+
+    <form id="manager" class="card narrow">
+      <h2>1. Cluster and first cluster manager</h2>
+      <label>Cluster name <input name="cluster" required></label>
+      <label>Your name <input name="name" autocomplete="name" required></label>
+      <label>Email <input name="email" type="email" autocomplete="email" required></label>
+      <label>Phone <input name="phone" type="tel" autocomplete="tel" required></label>
+      <label>Cluster handle, shown to other dispatchers <input name="handle" required></label>
+      <fieldset>
+        <legend>Network types you use</legend>
+        <label class="inline"><input type="checkbox" name="networks" value="RHA68" checked> RHA68</label>
+        <label class="inline"><input type="checkbox" name="networks" value="HAM"> Amateur radio (HAM)</label>
+      </fieldset>
+      <label>RHA68 handle, needed for RHA68 <input name="rha68Handle"></label>
+      <label>Amateur radio callsign, if any <input name="callsign"></label>
+      <label>Password, at least 12 characters <input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label>Password again <input name="again" type="password" autocomplete="new-password" required></label>
+      <button class="primary">Continue</button>
+    </form>
+
+    <section id="recovery" class="card narrow" hidden>
+      <h2>2. Master recovery key</h2>
+      <p class="noprint">This key can save the cluster if every cluster manager loses access. It is shown only now, and it is never sent to the control node. Any two of the three parts make the key, so keep them in three different places.</p>
+      <div id="parts"></div>
+      <p class="noprint"><button id="print" type="button">Print the parts</button>
+        <button id="saved" type="button" class="primary">I have saved the parts</button></p>
+    </section>
+
+    <form id="finish" class="card narrow" hidden>
+      <h2>3. Test the key and your authenticator app</h2>
+      <p>Type any two parts from your saved copy.</p>
+      <label>One part <textarea name="a" autocomplete="off" spellcheck="false" required></textarea></label>
+      <label>Another part <textarea name="b" autocomplete="off" spellcheck="false" required></textarea></label>
+      <p>Scan this code with an authenticator app on your phone. You need the app every time you sign in.</p>
+      <img id="qr" class="qr" alt="QR code for the authenticator app">
+      <p>Or type this key in the app: <code id="secret"></code></p>
+      <label>One-time code from the app <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+      <button class="primary">Activate the cluster</button>
+    </form>
+
+    <section id="done" class="card narrow" hidden>
+      <h2>The cluster is active</h2>
+      <p>This setup page is now closed. <span id="next"></span></p>
+      <p>Wait for a new one-time code before you sign in, because each code works once.</p>
+    </section>
+  </main>
+</body>
+</html>

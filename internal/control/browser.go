@@ -1,0 +1,635 @@
+package control
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+	"unicode"
+
+	"github.com/coder/websocket"
+	"github.com/pion/ice/v4"
+	"github.com/pion/rtp"
+	"github.com/pion/webrtc/v4"
+
+	"github.com/khuopio/lfmconnect/internal/auth"
+	"github.com/khuopio/lfmconnect/internal/core"
+	"github.com/khuopio/lfmconnect/internal/link"
+	"github.com/khuopio/lfmconnect/internal/store"
+)
+
+const (
+	opusClock        = 48000
+	samplesPerPacket = opusClock / 50
+	maxBrowserMsg    = 128 << 10
+	maxPlace         = 40 // characters
+)
+
+// newMedia prepares browser audio. All browsers share one UDP port, so a
+// firewall needs only one opening.
+func newMedia(port int, publicIP string) (*webrtc.API, error) {
+	mux, err := ice.NewMultiUDPMuxFromPort(port, ice.UDPMuxFromPortWithLoopback())
+	if err != nil {
+		return nil, err
+	}
+	var se webrtc.SettingEngine
+	se.SetICEUDPMux(mux)
+	se.SetIncludeLoopbackCandidate(true)
+	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
+	if publicIP != "" {
+		if err := se.SetICEAddressRewriteRules(webrtc.ICEAddressRewriteRule{
+			External: []string{publicIP}, AsCandidateType: webrtc.ICECandidateTypeHost,
+		}); err != nil {
+			return nil, err
+		}
+	}
+	me := &webrtc.MediaEngine{}
+	err = me.RegisterCodec(webrtc.RTPCodecParameters{
+		RTPCodecCapability: opusCodec,
+		PayloadType:        111,
+	}, webrtc.RTPCodecTypeAudio)
+	if err != nil {
+		return nil, err
+	}
+	return webrtc.NewAPI(webrtc.WithSettingEngine(se), webrtc.WithMediaEngine(me)), nil
+}
+
+var opusCodec = webrtc.RTPCodecCapability{
+	MimeType: webrtc.MimeTypeOpus, ClockRate: opusClock, Channels: 2,
+	SDPFmtpLine: "minptime=20;useinbandfec=1",
+}
+
+// browser is one open web dispatcher.
+type browser struct {
+	s      *Server
+	user   store.User
+	id     string
+	public string // the terminal's ID that other users see
+	conn   *websocket.Conn
+	cancel context.CancelCauseFunc
+	pc     *webrtc.PeerConnection
+	listen []string
+	tracks map[string]*outTrack
+	kick   chan struct{}
+
+	mu     sync.Mutex
+	place  string // typed by the user: a location or a role
+	floors map[string]core.Floor
+	tick   uint64
+	sentAt map[uint64]time.Time
+	talkTo string
+	spurt  uint64
+}
+
+// Messages from the browser. Exactly one field is set.
+type fromBrowser struct {
+	Answer  string          `json:"answer"`
+	Beat    uint64          `json:"beat"`
+	PTT     *pttRequest     `json:"ptt"`
+	Channel *channelRequest `json:"channel"`
+	Place   *string         `json:"place"`
+}
+
+type pttRequest struct {
+	Talkgroup string `json:"talkgroup"`
+	On        bool   `json:"on"`
+	Tick      uint64 `json:"tick"`
+}
+
+type channelRequest struct {
+	Radio   string `json:"radio"`
+	Channel int    `json:"channel"`
+}
+
+// Messages to the browser. Exactly one field is set.
+type toBrowser struct {
+	Tick   uint64      `json:"tick,omitempty"`
+	Offer  string      `json:"offer,omitempty"`
+	State  *viewState  `json:"state,omitempty"`
+	Denied *deniedInfo `json:"denied,omitempty"`
+}
+
+type deniedInfo struct {
+	Talkgroup string `json:"talkgroup,omitempty"`
+	Reason    string `json:"reason"`
+}
+
+type viewState struct {
+	Cluster    string          `json:"cluster"`
+	Handle     string          `json:"handle"`
+	Manager    bool            `json:"manager"`
+	Talkgroups []viewTalkgroup `json:"talkgroups"`
+}
+
+type viewTalkgroup struct {
+	ID      string      `json:"id"`
+	Name    string      `json:"name"`
+	Network string      `json:"network"`
+	CanTalk bool        `json:"canTalk"`
+	Talker  string      `json:"talker,omitempty"`
+	Mine    bool        `json:"mine,omitempty"`
+	ByRadio bool        `json:"byRadio,omitempty"`
+	Radios  []viewRadio `json:"radios"`
+	// Terminals are the dispatcher terminals connected now, this one included.
+	Terminals []viewTerminal `json:"terminals"`
+}
+
+type viewTerminal struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Place   string `json:"place,omitempty"`
+	CanTalk bool   `json:"canTalk"`
+	Talking bool   `json:"talking,omitempty"`
+	Self    bool   `json:"self,omitempty"`
+}
+
+type viewRadio struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Online bool   `json:"online"`
+	link.Status
+	Channels   int  `json:"channels"`
+	CanChannel bool `json:"canChannel"`
+}
+
+// listenable returns the talkgroups a user may hear, in a stable order.
+func listenable(st *store.State, user string) []string {
+	var ids []string
+	for id := range st.Talkgroups {
+		if st.Can(user, store.RightListen, id) {
+			ids = append(ids, id)
+		}
+	}
+	slices.SortFunc(ids, func(a, b string) int {
+		x, y := st.Talkgroups[a], st.Talkgroups[b]
+		return strings.Compare(x.Network+x.Name+x.ID, y.Network+y.Name+y.ID)
+	})
+	return ids
+}
+
+func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
+	user, sess, ok := s.signedIn(r)
+	if !ok {
+		http.Error(w, "sign in first", http.StatusUnauthorized)
+		return
+	}
+	conn, err := websocket.Accept(w, r, nil) // refuses other origins
+	if err != nil {
+		return
+	}
+	defer func() { _ = conn.CloseNow() }()
+	conn.SetReadLimit(maxBrowserMsg)
+
+	deadline, stop := context.WithDeadline(r.Context(), sess.Expires)
+	defer stop()
+	ctx, cancel := context.WithCancelCause(deadline)
+	defer cancel(nil)
+	b := &browser{
+		s: s, user: user, conn: conn, cancel: cancel,
+		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
+		public: newID(),
+		listen: listenable(s.store.State(), user.ID),
+		tracks: map[string]*outTrack{},
+		floors: map[string]core.Floor{},
+		sentAt: map[uint64]time.Time{},
+		kick:   make(chan struct{}, 1),
+	}
+	log := s.log.With("user", user.Handle)
+	offer, err := b.startMedia(ctx)
+	if err != nil {
+		log.Error("could not start browser audio", "error", err)
+		return
+	}
+	defer func() { _ = b.pc.Close() }()
+
+	s.mu.Lock()
+	s.browsers[b] = struct{}{}
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.browsers, b)
+		s.mu.Unlock()
+		b.stopTalking("connection lost")
+		for _, tg := range b.listen {
+			s.hub.Leave(tg, b.id)
+		}
+		s.nudgeBrowsers()
+	}()
+	st := s.store.State()
+	for _, tg := range b.listen {
+		err := s.hub.Join(tg, core.Member{
+			ID: b.id, Name: displayName(user, st.Talkgroups[tg].Network), Kind: core.KindUser,
+			Networks: user.Networks, CanTalk: st.Can(user.ID, store.RightTalk, tg), Sink: b,
+		})
+		if err != nil {
+			log.Error("could not join a talkgroup", "talkgroup", tg, "error", err)
+		}
+	}
+	b.stateChanged(s.store.State()) // it may have changed since the start
+	s.nudgeBrowsers()
+
+	go func() { cancel(b.write(ctx, offer)) }()
+	err = b.read(ctx)
+	if cause := context.Cause(ctx); cause != nil {
+		err = cause
+	}
+	log.Info("browser disconnected", "why", err)
+}
+
+// displayName is what other dispatchers see. Contact details stay private.
+func displayName(u store.User, network string) string {
+	switch {
+	case network == store.NetworkRHA68 && u.RHA68Handle != "":
+		return u.Handle + " (" + u.RHA68Handle + ")"
+	case network == store.NetworkHAM && u.Callsign != "":
+		return u.Handle + " (" + u.Callsign + ")"
+	}
+	return u.Handle
+}
+
+func (b *browser) startMedia(ctx context.Context) (offer string, err error) {
+	b.pc, err = b.s.media.NewPeerConnection(webrtc.Configuration{})
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if err != nil {
+			_ = b.pc.Close()
+		}
+	}()
+	_, err = b.pc.AddTransceiverFromKind(webrtc.RTPCodecTypeAudio,
+		webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionRecvonly})
+	if err != nil {
+		return "", err
+	}
+	for _, tg := range b.listen {
+		// The browser finds the talkgroup from the stream ID.
+		t, err := webrtc.NewTrackLocalStaticRTP(opusCodec, "audio", tg)
+		if err != nil {
+			return "", err
+		}
+		tr, err := b.pc.AddTransceiverFromTrack(t,
+			webrtc.RTPTransceiverInit{Direction: webrtc.RTPTransceiverDirectionSendonly})
+		if err != nil {
+			return "", err
+		}
+		go discardRTCP(tr.Sender())
+		b.tracks[tg] = &outTrack{track: t, start: time.Now()}
+	}
+	b.pc.OnTrack(func(t *webrtc.TrackRemote, _ *webrtc.RTPReceiver) { b.readMic(t) })
+	desc, err := b.pc.CreateOffer(nil)
+	if err != nil {
+		return "", err
+	}
+	gathered := webrtc.GatheringCompletePromise(b.pc)
+	if err := b.pc.SetLocalDescription(desc); err != nil {
+		return "", err
+	}
+	select {
+	case <-gathered:
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+	return b.pc.LocalDescription().SDP, nil
+}
+
+func discardRTCP(s *webrtc.RTPSender) {
+	buf := make([]byte, 1500)
+	for {
+		if _, _, err := s.Read(buf); err != nil {
+			return
+		}
+	}
+}
+
+func (b *browser) readMic(t *webrtc.TrackRemote) {
+	for {
+		p, _, err := t.ReadRTP()
+		if err != nil {
+			return
+		}
+		b.mu.Lock()
+		tg := b.talkTo
+		b.mu.Unlock()
+		if tg != "" && len(p.Payload) > 0 {
+			b.s.hub.Audio(tg, b.id, p.Payload)
+		}
+	}
+}
+
+// outTrack sends one talkgroup's audio to a browser.
+type outTrack struct {
+	track *webrtc.TrackLocalStaticRTP
+	start time.Time
+	spurt uint64
+	seq   uint16
+	ts    uint32
+}
+
+// Audio implements core.Sink. The hub's lock protects the outTrack.
+func (b *browser) Audio(talkgroup string, spurt uint64, opus []byte) {
+	o := b.tracks[talkgroup]
+	if o == nil {
+		return
+	}
+	o.seq++
+	o.ts += samplesPerPacket
+	first := spurt != o.spurt
+	if first {
+		// The clock must keep running through silence. Otherwise the browser
+		// takes the pause for network delay and holds the audio back.
+		o.spurt = spurt
+		now := uint32(time.Since(o.start).Milliseconds() * opusClock / 1000) //nolint:gosec // RTP time wraps around
+		if int32(now-o.ts) > 0 {                                             //nolint:gosec // comparison of wrapping time
+			o.ts = now
+		}
+	}
+	_ = o.track.WriteRTP(&rtp.Packet{ // fails only when the browser is gone
+		Header:  rtp.Header{Version: 2, Marker: first, SequenceNumber: o.seq, Timestamp: o.ts},
+		Payload: opus,
+	})
+}
+
+// FloorChanged implements core.Sink.
+func (b *browser) FloorChanged(talkgroup string, f core.Floor) {
+	b.mu.Lock()
+	b.floors[talkgroup] = f
+	if b.talkTo == talkgroup && f.Spurt != b.spurt && b.spurt != 0 {
+		// Someone with priority took over, or the time ran out. The user must
+		// press again to talk.
+		b.s.audit(b.user.ID, "stopped talking", b.s.talkgroupName(talkgroup))
+		b.talkTo, b.spurt = "", 0
+	}
+	b.mu.Unlock()
+	b.nudge()
+}
+
+func (b *browser) nudge() {
+	select {
+	case b.kick <- struct{}{}:
+	default:
+	}
+}
+
+// stateChanged closes the connection if the user's access has changed. The page
+// then connects again and gets what the user may use now.
+func (b *browser) stateChanged(st *store.State) {
+	if u, ok := st.Users[b.user.ID]; !ok || u.Disabled {
+		b.cancel(errors.New("the user is disabled"))
+	} else if len(u.InviteHash) > 0 {
+		b.cancel(errors.New("the user's password was reset"))
+	} else if !slices.Equal(b.listen, listenable(st, b.user.ID)) {
+		b.cancel(errors.New("the user's talkgroups changed"))
+	}
+	b.nudge()
+}
+
+func (b *browser) send(ctx context.Context, m toBrowser) error {
+	data, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
+	defer cancel()
+	return b.conn.Write(ctx, websocket.MessageText, data)
+}
+
+func (b *browser) write(ctx context.Context, offer string) error {
+	if err := b.send(ctx, toBrowser{State: b.view()}); err != nil {
+		return err
+	}
+	if err := b.send(ctx, toBrowser{Offer: offer}); err != nil {
+		return err
+	}
+	ticker := time.NewTicker(link.BeatInterval)
+	defer ticker.Stop()
+	for {
+		var m toBrowser
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+			m.Tick = b.nextTick()
+		case <-b.kick:
+			m.State = b.view()
+		}
+		if err := b.send(ctx, m); err != nil {
+			return err
+		}
+	}
+}
+
+func (b *browser) nextTick() uint64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.tick++
+	now := time.Now()
+	b.sentAt[b.tick] = now
+	for t, at := range b.sentAt {
+		if now.Sub(at) > link.MaxAge {
+			delete(b.sentAt, t)
+		}
+	}
+	return b.tick
+}
+
+func (b *browser) isFresh(tick uint64) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	at, ok := b.sentAt[tick]
+	return ok && time.Since(at) <= link.MaxAge
+}
+
+func (b *browser) read(ctx context.Context) error {
+	for {
+		rctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
+		_, data, err := b.conn.Read(rctx)
+		cancel()
+		if err != nil {
+			return err
+		}
+		var m fromBrowser
+		if err := json.Unmarshal(data, &m); err != nil {
+			return fmt.Errorf("unreadable message: %w", err)
+		}
+		var denied *deniedInfo
+		switch {
+		case m.Answer != "":
+			err := b.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: m.Answer})
+			if err != nil {
+				return fmt.Errorf("browser audio: %w", err)
+			}
+		case m.Beat != 0:
+			b.mu.Lock()
+			tg, spurt := b.talkTo, b.spurt
+			b.mu.Unlock()
+			if spurt != 0 && b.isFresh(m.Beat) {
+				b.s.hub.Beat(tg, b.id, spurt)
+			}
+		case m.PTT != nil && !m.PTT.On:
+			b.stopTalking("")
+		case m.PTT != nil:
+			if err := b.startTalking(*m.PTT); err != nil {
+				denied = &deniedInfo{Talkgroup: m.PTT.Talkgroup, Reason: err.Error()}
+			}
+		case m.Channel != nil:
+			if err := b.changeChannel(ctx, *m.Channel); err != nil {
+				denied = &deniedInfo{Reason: err.Error()}
+			}
+		case m.Place != nil:
+			b.mu.Lock()
+			b.place = cleanPlace(*m.Place)
+			b.mu.Unlock()
+			b.s.nudgeBrowsers()
+		}
+		if denied != nil {
+			if err := b.send(ctx, toBrowser{Denied: denied}); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// cleanPlace makes typed text safe to show on one line.
+func cleanPlace(text string) string {
+	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || !unicode.IsPrint(r)
+	}), " ")
+	if r := []rune(text); len(r) > maxPlace {
+		text = strings.TrimSpace(string(r[:maxPlace]))
+	}
+	return text
+}
+
+func (b *browser) startTalking(p pttRequest) error {
+	if !b.isFresh(p.Tick) {
+		return errors.New("the connection is too slow to talk")
+	}
+	st := b.s.store.State()
+	if !st.Can(b.user.ID, store.RightTalk, p.Talkgroup) {
+		b.s.audit(b.user.ID, "refused to talk", p.Talkgroup)
+		return core.ErrNotAllowed
+	}
+	b.stopTalking("")
+	spurt, err := b.s.hub.Talk(p.Talkgroup, b.id)
+	if err != nil {
+		return err
+	}
+	b.mu.Lock()
+	b.talkTo, b.spurt = p.Talkgroup, spurt
+	lost := b.floors[p.Talkgroup].Spurt != spurt
+	if lost {
+		b.talkTo, b.spurt = "", 0
+	}
+	b.mu.Unlock()
+	if lost {
+		return core.ErrBusy
+	}
+	b.s.audit(b.user.ID, "started talking", b.s.talkgroupName(p.Talkgroup))
+	return nil
+}
+
+func (b *browser) stopTalking(why string) {
+	b.mu.Lock()
+	tg := b.talkTo
+	b.talkTo, b.spurt = "", 0
+	b.mu.Unlock()
+	if tg == "" {
+		return
+	}
+	b.s.hub.Release(tg, b.id)
+	detail := b.s.talkgroupName(tg)
+	if why != "" {
+		detail += ": " + why
+	}
+	b.s.audit(b.user.ID, "stopped talking", detail)
+}
+
+func (b *browser) changeChannel(ctx context.Context, c channelRequest) error {
+	st := b.s.store.State()
+	if !st.CanRadio(b.user.ID, store.RightChannel, c.Radio) {
+		return errors.New("no permission to change this radio's channel")
+	}
+	if err := b.s.setChannel(ctx, c.Radio, c.Channel); err != nil {
+		return err
+	}
+	b.s.audit(b.user.ID, "changed channel", fmt.Sprintf("%s to %d", st.Radios[c.Radio].Name, c.Channel))
+	return nil
+}
+
+func (s *Server) talkgroupName(id string) string { return s.store.State().Talkgroups[id].Name }
+
+// terminals lists the dispatcher terminals of a talkgroup as b's user sees them.
+func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewTerminal {
+	st := s.store.State()
+	list := []viewTerminal{}
+	s.mu.Lock()
+	for x := range s.browsers {
+		if !slices.Contains(x.listen, tg.ID) {
+			continue
+		}
+		x.mu.Lock()
+		place := x.place
+		x.mu.Unlock()
+		list = append(list, viewTerminal{
+			ID: x.public, Name: displayName(x.user, tg.Network), Place: place,
+			CanTalk: st.Can(x.user.ID, store.RightTalk, tg.ID),
+			Talking: f.Spurt != 0 && f.Member == x.id, Self: x == b,
+		})
+	}
+	s.mu.Unlock()
+	slices.SortFunc(list, func(x, y viewTerminal) int {
+		return cmp.Or(strings.Compare(x.Name, y.Name), strings.Compare(x.ID, y.ID))
+	})
+	return list
+}
+
+// view builds what this user may see.
+func (b *browser) view() *viewState {
+	st := b.s.store.State()
+	v := &viewState{
+		Cluster: st.Cluster.Name, Handle: b.user.Handle,
+		Manager: st.Manages(b.user.ID, store.RightClusterManager) ||
+			st.Manages(b.user.ID, store.RightRadioNodeManager),
+		Talkgroups: []viewTalkgroup{},
+	}
+	b.mu.Lock()
+	floors := make(map[string]core.Floor, len(b.floors))
+	for k, f := range b.floors {
+		floors[k] = f
+	}
+	b.mu.Unlock()
+	for _, id := range b.listen {
+		tg, f := st.Talkgroups[id], floors[id]
+		vt := viewTalkgroup{
+			ID: id, Name: tg.Name, Network: tg.Network,
+			CanTalk: st.Can(b.user.ID, store.RightTalk, id),
+			Talker:  f.Name, Mine: f.Spurt != 0 && f.Member == b.id,
+			ByRadio: f.Spurt != 0 && f.Kind == core.KindRadio,
+			Radios:  []viewRadio{}, Terminals: b.s.terminals(b, tg, f),
+		}
+		for _, r := range st.Radios {
+			if r.Talkgroup != id {
+				continue
+			}
+			vr := viewRadio{ID: r.ID, Name: r.Name, CanChannel: st.CanRadio(b.user.ID, store.RightChannel, r.ID)}
+			b.s.mu.Lock()
+			l := b.s.radios[r.ID]
+			b.s.mu.Unlock()
+			if l != nil {
+				hello, status := l.snapshot()
+				vr.Online, vr.Status, vr.Channels = true, status, hello.Capabilities.Channels
+			}
+			vt.Radios = append(vt.Radios, vr)
+		}
+		slices.SortFunc(vt.Radios, func(x, y viewRadio) int { return strings.Compare(x.Name+x.ID, y.Name+y.ID) })
+		v.Talkgroups = append(v.Talkgroups, vt)
+	}
+	return v
+}
