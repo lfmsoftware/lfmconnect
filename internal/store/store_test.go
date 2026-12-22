@@ -301,3 +301,23 @@ func TestRadiosAndTheirInterfaces(t *testing.T) {
 	}
 	commit(t, s, Change{RemoveNode: &Remove{ID: "n2"}})
 }
+
+func TestRadioDetailsSurviveARestart(t *testing.T) {
+	dir := t.TempDir()
+	s := founded(t, dir)
+	commit(t, s, Change{AddNode: &Node{ID: "n", Name: "N"}})
+	commit(t, s, Change{AddRadio: &Radio{ID: "a", Name: "A", Network: NetworkRHA68, Talkgroup: "r", Node: "n"}})
+	d := radio.Details{Model: "Example", Channels: []radio.Channel{{Number: 3, Name: "Rescue", RX: 68_425_000, TX: 68_425_000, Modulation: "fm-25"}}}
+	commit(t, s, Change{SetDetails: &Details{Radio: "a", Details: d}})
+	refuse(t, s, "details of an unknown radio", Change{SetDetails: &Details{Radio: "x", Details: d}})
+	refuse(t, s, "invalid details", Change{SetDetails: &Details{Radio: "a", Details: radio.Details{Current: 1}}})
+	_ = s.Close()
+	s, err := Open(dir, "test", testKey(1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	if c, ok := s.State().Radios["a"].Details.Channel(3); !ok || c.Name != "Rescue" {
+		t.Errorf("details after restart: %+v", s.State().Radios["a"].Details)
+	}
+}

@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { $, el, api, say, onSubmit } from './lib.js';
+import { $, el, api, say, onSubmit, mhz } from './lib.js';
 
 const option = (label, value) => new Option(label, value);
 const field = (label, props) => el('label', {}, `${label} `, el('input', props));
@@ -165,12 +165,16 @@ function nodeCard(d, n) {
     const x = r.interface;
     const card = x ? n.cards.find((c) => c.id === x.card) : null;
     const what = !x ? 'Not set up' : !n.online ? '' : card ? card.name : 'Card not found';
-    return [r.name, `${r.talkgroup} (${r.network})`, r.online ? 'Connected' : 'Not connected', what,
+    const now = r.details.channels?.find((c) => c.number === r.channel);
+    return [r.details.model ? el('span', {}, r.name, el('br'), el('span', { className: 'dim' }, r.details.model)) : r.name,
+      `${r.talkgroup} (${r.network})`, r.online ? 'Connected' : 'Not connected', what,
+      now ? `${now.number}: ${now.name}` : r.channel ? `Channel ${r.channel}` : 'Not known',
       d.radioManager ? limitSelect(`Talk time limit of ${r.name}`, r.talkLimit, 'As the talkgroup', async (seconds) => {
         await api('POST', '/api/admin/radios/limit', { radio: r.id, seconds });
       }) : r.talkLimit ? `${r.talkLimit} seconds` : 'As the talkgroup',
       d.radioManager ? el('div', { className: 'buttons' },
         el('button', { type: 'button', ariaLabel: `Set up ${r.name}`, onclick: () => showInterface(d, n, r) }, 'Set up'),
+        el('button', { type: 'button', ariaLabel: `Details of ${r.name}`, onclick: () => showDetails(d, r) }, 'Details'),
         sure('Remove', 'Remove this radio?', async () => {
           await api('POST', '/api/admin/radios/remove', { radio: r.id });
           await showAdmin();
@@ -180,7 +184,7 @@ function nodeCard(d, n) {
   const parts = [el('h2', {}, n.name),
     el('p', { className: 'dim' }, [state, n.computer, n.version && `version ${n.version}`].filter(Boolean).join(' · ')),
     n.update ? el('p', {}, `Update: ${UPDATE[n.update.state]?.(n.update.version) ?? n.update.state}`) : null,
-    n.radios.length ? table(['Radio', 'Talkgroup', 'State', 'Interface card', 'Talk time limit', ''], rows)
+    n.radios.length ? table(['Radio', 'Talkgroup', 'State', 'Interface card', 'Channel', 'Talk time limit', ''], rows)
       : el('p', {}, 'No radio has been set up, so this node cannot transmit.')];
   if (free.length) {
     parts.push(el('p', {}, 'Cards that no radio uses:'), el('ul', {}, ...free.map((c) =>
@@ -282,6 +286,129 @@ function showInterface(d, n, r) {
   });
   result(form);
   if (r) follow(n, r, form, live, meter);
+}
+
+// hertz reads a frequency typed in MHz, with a decimal point or comma.
+function hertz(text, what) {
+  const t = text.trim().replace(',', '.');
+  if (!/^\d+(\.\d{1,6})?$/.test(t)) throw new Error(`${what}: write the frequency in MHz, for example 68.425.`);
+  return Math.round(Number(t) * 1e6);
+}
+
+// showDetails describes the radio itself and its channels.
+function showDetails(d, r) {
+  say('');
+  const now = r.details;
+  const plan = d.choices.plans[r.network] ?? [];
+  const select = (name, value, options) => {
+    const s = el('select', { name }, ...options);
+    s.value = value;
+    return s;
+  };
+  const list = el('div', { className: 'channels' });
+  const current = el('select', { name: 'current' });
+  const cards = () => [...list.children];
+  const number = (c) => c.querySelector('[name=number]').value;
+  const showCurrent = () => {
+    const was = current.value;
+    current.replaceChildren(option('Not known', 0), ...cards().filter(number)
+      .map((c) => option(`${number(c)}: ${c.querySelector('[name=channelName]').value}`, number(c))));
+    current.value = was;
+    if (current.selectedIndex < 0) current.value = 0;
+  };
+
+  const tones = (name, value) => select(name, value, [option('None', 0), ...d.choices.tones.map((t) => option(`${(t / 10).toFixed(1)} Hz`, t))]);
+  const addChannel = (c) => {
+    const listen = c.rx && !c.tx;
+    const receive = field('Receive, MHz', { name: 'rx', required: true, inputMode: 'decimal', value: c.rx ? mhz(c.rx) : '' });
+    const transmit = field('Transmit, MHz', {
+      name: 'tx', inputMode: 'decimal', placeholder: 'Same as receive', value: c.tx && c.tx !== c.rx ? mhz(c.tx) : '',
+    });
+    const only = check('Only for listening, never transmits', 'listenOnly', listen);
+    const kind = select('modulation', c.modulation, d.choices.modulations.map((m) => option(m.name, m.id)));
+    const rxTone = tones('rxTone', c.rxTone ?? 0);
+    const txTone = tones('txTone', c.txTone ?? 0);
+    const power = field('Transmit power, W', { name: 'power', inputMode: 'decimal', placeholder: 'Not known', value: c.power ? c.power / 1000 : '' });
+    const remove = el('button', { type: 'button' }, 'Remove channel');
+    const root = el('fieldset', {}, el('legend', {}, 'Channel'),
+      field('Number', { name: 'number', type: 'number', min: 1, max: 9999, required: true, value: c.number }),
+      field('Name', { name: 'channelName', required: true, maxLength: 40, value: c.name ?? '' }),
+      receive, transmit, el('label', {}, 'Modulation ', kind), power,
+      el('label', {}, 'Receive CTCSS ', rxTone), el('label', {}, 'Transmit CTCSS ', txTone), only, remove);
+    // Fields that mean nothing for this channel cannot be filled in.
+    const show = () => {
+      const silent = only.querySelector('input').checked;
+      const fm = d.choices.modulations.find((m) => m.id === kind.value)?.tones;
+      transmit.querySelector('input').disabled = silent;
+      transmit.querySelector('input').placeholder = silent ? '' : 'Same as receive';
+      power.querySelector('input').disabled = silent;
+      power.querySelector('input').placeholder = silent ? '' : 'Not known';
+      rxTone.disabled = !fm;
+      txTone.disabled = !fm || silent;
+    };
+    root.addEventListener('input', () => { show(); showCurrent(); });
+    remove.addEventListener('click', () => { root.remove(); showCurrent(); });
+    show();
+    list.append(root);
+    return root;
+  };
+  for (const c of now.channels ?? []) addChannel(c);
+  showCurrent();
+  current.value = now.current ?? 0;
+
+  const next = () => Math.max(0, ...cards().map((c) => Number(number(c)))) + 1;
+  const append = (c) => {
+    const root = addChannel(c);
+    showCurrent();
+    root.querySelector('[name=channelName]').focus();
+  };
+  const add = el('button', { type: 'button', onclick: () => append({ number: next(), modulation: d.choices.modulations[0].id }) }, 'Add a channel');
+  const fromPlan = plan.length ? el('select', { ariaLabel: `Add an ${r.network} channel` }, option(`Add an ${r.network} channel…`, ''),
+    ...plan.map((p) => option(`${p.number}: ${mhz(p.frequency)} MHz, ${p.use}`, p.number))) : null;
+  fromPlan?.addEventListener('change', () => {
+    const p = plan.find((x) => x.number === Number(fromPlan.value));
+    fromPlan.value = '';
+    if (p) append({ number: next(), name: `${r.network} ${p.number}`, rx: p.frequency, tx: p.frequency, modulation: 'fm-25' });
+  });
+  const close = el('button', { type: 'button', onclick: () => { form.remove(); $('result').hidden = true; } }, 'Close');
+  const form = el('form', {}, el('h2', {}, `Details of ${r.name}`),
+    el('p', {}, 'Write down here how the radio itself has been programmed. This does not program the radio or change its frequency or power.'),
+    field('Type of radio, for example Motorola CM360', { name: 'model', maxLength: 40, value: now.model ?? '' }),
+    el('label', {}, 'How the radio can change channel ', select('channelChange', now.channelChange ?? '',
+      [option('Not known', ''), ...d.choices.channelChanges.map((c) => option(c.name, c.id))])),
+    el('p', { className: 'dim' }, r.selectable ? `This interface card can choose channels 1 to ${r.selectable}. Dispatchers can choose only the ones listed here, if there are any.`
+      : r.online ? 'This interface card cannot change channel, so the radio stays on the channel set on it by hand.'
+        : 'The radio is not connected, so it is not known whether its interface card can change channel.'),
+    el('h3', {}, 'Channels'), list,
+    el('div', { className: 'buttons' }, add, fromPlan),
+    plan.length ? el('p', { className: 'dim' }, 'The RHA68 frequencies come from Traficom regulation 15 AW/2026 M, section 11.3. Check there who may use a channel, with what power and where.') : null,
+    r.selectable ? null : el('label', {}, 'The radio is now on channel ', current),
+    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, 'Save'), close));
+  onSubmit(form, async () => {
+    const channels = cards().map((c) => {
+      const v = (name) => c.querySelector(`[name=${name}]`);
+      const on = (name) => (v(name).disabled ? '' : v(name).value.trim());
+      const n = Number(v('number').value);
+      const rx = hertz(v('rx').value, `Channel ${n}`);
+      const watts = on('power').replace(',', '.');
+      if (watts && !/^\d+(\.\d+)?$/.test(watts)) throw new Error(`Channel ${n}: write the power in watts, for example 10.`);
+      return {
+        number: n, name: v('channelName').value, rx,
+        tx: v('listenOnly').checked ? 0 : on('tx') ? hertz(on('tx'), `Channel ${n}`) : rx,
+        rxTone: Number(on('rxTone')), txTone: Number(on('txTone')), modulation: v('modulation').value, power: Math.round(Number(watts) * 1000),
+      };
+    });
+    const f = form.elements;
+    await api('POST', '/api/admin/radios/details', {
+      radio: r.id,
+      details: { model: f.model.value, channelChange: f.channelChange.value, channels, current: r.selectable ? now.current ?? 0 : Number(current.value) },
+    });
+    const fresh = await api('GET', '/api/admin');
+    draw(fresh);
+    form.remove();
+    result(el('p', {}, `The details of ${r.name} are saved.`));
+  });
+  result(form);
 }
 
 // follow shows a radio's readings for as long as its form is on the page.

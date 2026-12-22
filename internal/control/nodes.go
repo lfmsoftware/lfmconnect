@@ -20,6 +20,7 @@ import (
 	"github.com/lfmsoftware/lfmconnect/internal/auth"
 	"github.com/lfmsoftware/lfmconnect/internal/core"
 	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
@@ -187,6 +188,28 @@ func (l *radioLink) snapshot() (link.Hello, link.Status) {
 	return l.hello, l.status
 }
 
+// channelInUse returns the number of the channel that a radio is on, or 0 if
+// nobody knows. A card that cannot change channel does not know it either, so
+// then it is the one that was written down.
+func channelInUse(d radio.Details, h link.Hello, st link.Status) int {
+	if h.Capabilities.Channels > 1 {
+		return st.Channel
+	}
+	return d.Current
+}
+
+// listenOnly reports whether the radio is on a channel without a transmit
+// frequency.
+func (l *radioLink) listenOnly() bool {
+	d := l.s.store.State().Radios[l.radio.ID].Details
+	hello, status := l.snapshot()
+	if hello.Capabilities.Channels > 1 && status.Channel == 0 {
+		return true // the radio has not told its channel yet
+	}
+	c, ok := d.Channel(channelInUse(d, hello, status))
+	return ok && c.TX == 0
+}
+
 // accepts reports whether the link may stay open under the configuration st.
 // A changed card or setting ends it, and the node then connects again.
 func (l *radioLink) accepts(st *store.State) error {
@@ -269,9 +292,13 @@ func (l *radioLink) write(ctx context.Context) error {
 		return l.conn.Write(wctx, kind, b)
 	}
 	beat := func() error {
+		listenOnly := l.listenOnly()
 		l.mu.Lock()
 		m := link.ToNode{Beat: &link.Beat{Tick: l.tick, Spurt: l.spurt}}
 		l.mu.Unlock()
+		if listenOnly {
+			m.Beat.Spurt = 0
+		}
 		b, err := json.Marshal(m)
 		if err != nil {
 			return err
@@ -370,6 +397,12 @@ func (s *Server) setChannel(ctx context.Context, radioID string, channel int) er
 	hello, status := l.snapshot()
 	if channel < 1 || channel > hello.Capabilities.Channels {
 		return errors.New("the radio does not have that channel")
+	}
+	// The other channels may be empty or meant for something else.
+	if d := s.store.State().Radios[radioID].Details; len(d.Channels) > 0 {
+		if _, ok := d.Channel(channel); !ok {
+			return errors.New("that channel is not in the radio's channel list")
+		}
 	}
 	if status.Transmitting {
 		return errors.New("the radio is transmitting")

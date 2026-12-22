@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { $, el, api, say, onSubmit } from './lib.js';
+import { $, el, api, say, onSubmit, mhz } from './lib.js';
 import { showAdmin } from './admin.js';
 import { addPlayer, micReady, micTrack, removePlayer, setQuiet, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
 
@@ -359,8 +359,14 @@ function makeTile(tg) {
   return t;
 }
 
+// channelText names a radio's channel, with its frequency or frequency pair.
+function channelText(c) {
+  const f = !c.tx ? `${mhz(c.rx)} MHz, listening only` : c.tx === c.rx ? `${mhz(c.rx)} MHz` : `receives ${mhz(c.rx)}, transmits ${mhz(c.tx)} MHz`;
+  return `${c.name} (${f})`;
+}
+
 function makeRadio(r) {
-  const x = { text: el('span'), channel: el('select', { ariaLabel: `Channel of ${r.name}` }), channels: 0 };
+  const x = { text: el('span'), channel: el('select', { ariaLabel: `Channel of ${r.name}` }), channels: '' };
   x.channel.addEventListener('change', () => {
     say('');
     send({ channel: { radio: r.id, channel: Number(x.channel.value) } });
@@ -453,12 +459,19 @@ function render() {
         t.radios.set(r.id, x);
         t.list.append(x.root);
       }
-      x.text.textContent = `${r.name}: ${radioText(r)}` + (r.online && !r.canChannel ? `, channel ${r.channel}` : '');
-      if (x.channels !== r.channels) {
-        x.channels = r.channels;
-        x.channel.replaceChildren(...Array.from({ length: r.channels }, (_, i) => new Option(`Channel ${i + 1}`, i + 1)));
+      x.text.textContent = `${r.name}: ${radioText(r)}`;
+      // A radio with one channel here stays on the one set on it by hand.
+      const choose = r.online && r.canChannel && r.channels > 1;
+      if (r.online && r.current) x.text.textContent += choose ? `, ${channelText(r.current)}` : `, channel ${r.current.number}: ${channelText(r.current)}`;
+      else if (r.online && r.channels > 1 && !choose) x.text.textContent += `, channel ${r.channel}`;
+      const list = r.channelList?.map((c) => [c.number, `${c.number}: ${c.name}`])
+        ?? Array.from({ length: r.channels }, (_, i) => [i + 1, `Channel ${i + 1}`]);
+      if (!list.some(([n]) => n === r.channel)) list.unshift([r.channel, `Channel ${r.channel}, not described`]);
+      if (x.channels !== JSON.stringify(list)) {
+        x.channels = JSON.stringify(list);
+        x.channel.replaceChildren(...list.map(([n, name]) => new Option(name, n)));
       }
-      x.channel.hidden = !r.online || !r.canChannel || !r.channels;
+      x.channel.hidden = !choose;
       x.channel.disabled = r.transmitting;
       x.channel.value = r.channel;
     }

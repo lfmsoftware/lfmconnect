@@ -46,6 +46,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/sessions/end", s.needs(cluster, s.endSignIn))
 	mux.HandleFunc("POST /api/admin/radios", s.needs(radios, s.addRadio))
 	mux.HandleFunc("POST /api/admin/radios/interface", s.needs(radios, s.setInterface))
+	mux.HandleFunc("POST /api/admin/radios/details", s.needs(radios, s.setDetails))
 	mux.HandleFunc("POST /api/admin/radios/limit", s.needs(radios, s.setRadioLimit))
 	mux.HandleFunc("POST /api/admin/radios/remove", s.needs(radios, s.removeRadio))
 	mux.HandleFunc("POST /api/admin/radios/test", s.needs(radios, s.testRadio))
@@ -166,6 +167,15 @@ func (s *Server) endSignIn(w http.ResponseWriter, r *http.Request, u store.User)
 	}
 }
 
+// radioChoices is what a manager can choose from in a radio's details.
+type radioChoices struct {
+	ChannelChanges []radio.Option `json:"channelChanges"`
+	Modulations    []radio.Option `json:"modulations"`
+	Tones          []int          `json:"tones"`
+	// Plans holds the channel plan of a network type, if there is one.
+	Plans map[string][]radio.PlanChannel `json:"plans"`
+}
+
 func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.User) {
 	st := s.store.State()
 	out := struct {
@@ -175,6 +185,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		Talkgroups     []store.Talkgroup  `json:"talkgroups"`
 		Nodes          []adminNode        `json:"nodes"`
 		Profiles       []radio.Profile    `json:"profiles"`
+		Choices        radioChoices       `json:"choices"`
 		Users          []adminUser        `json:"users"`
 		Sessions       []adminSession     `json:"sessions"`
 		Audit          []store.AuditEntry `json:"audit"`
@@ -184,7 +195,11 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		Networks:       store.Networks,
 		Nodes:          s.adminNodes(st),
 		Profiles:       radio.Profiles,
-		Talkgroups:     []store.Talkgroup{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
+		Choices: radioChoices{
+			ChannelChanges: radio.ChannelChanges, Modulations: radio.Modulations, Tones: radio.Tones,
+			Plans: map[string][]radio.PlanChannel{store.NetworkRHA68: radio.RHA68Plan},
+		},
+		Talkgroups: []store.Talkgroup{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
 	}
 	for _, t := range st.Talkgroups {
 		out.Talkgroups = append(out.Talkgroups, t)
