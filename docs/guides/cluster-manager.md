@@ -1,10 +1,12 @@
 # LFMconnect: cluster manager guide
 
-Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
+
+**Which release.** The guide describes the release after 0.1.0. Release 0.1.0 does not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -36,7 +38,7 @@ Do all the steps in one sitting. Nothing is saved until the last one succeeds.
 1. Open the setup link.
 2. Type a name for the cluster, for example the name of your organisation.
 3. Fill in your own details. Other dispatchers will see your **cluster handle** when you talk.
-4. Tick every network type you will need, because this cannot be changed later in the test version.
+4. Tick the network types you will use yourself. You can change this later with **Change access**.
 5. Choose a password of at least 12 characters, then **Continue**.
 
 ### 2. Master recovery key
@@ -75,7 +77,28 @@ Add talkgroups first, because users and radio nodes are connected to them.
 2. Type a name that people recognise, for example `Rescue 1`.
 3. Choose the network type, and then **Add talkgroup**.
 
+| Network type | For |
+| --- | --- |
+| RHA68 | Radios on the RHA68 channels |
+| HAM | Amateur radio |
+| TEST | Test nets and practice |
+
+The types are never mixed. A user hears a talkgroup only if they have its network type.
+
 The test version cannot rename or remove a talkgroup, so check the name before you add it.
+
+### Add a parrot for sound tests
+
+A parrot is a helper that repeats what was said, so that people hear how they sound. Only a TEST talkgroup can have one.
+
+1. Under **Management**, find the **Talkgroups** table.
+2. Choose **Add** in the **Parrot** column. **Remove** takes the parrot away again.
+
+![The Talkgroups table with a parrot in Test net](images/parrot-setting.png)
+
+Half a second after a call ends, the parrot repeats up to 30 seconds of it to everyone in the talkgroup. It keeps the call in memory only until then, so nothing is recorded.
+
+**If the talkgroup has a radio, the radio transmits what the parrot says.** Add a radio to a test talkgroup only when it may transmit without a person at the button. A parrot that hears only radios stops after five calls, until a dispatcher talks or 10 minutes pass.
 
 ## Add a user
 
@@ -93,7 +116,19 @@ The test version cannot rename or remove a talkgroup, so check the name before y
 
 ![An example of an invitation link](images/invitation.png)
 
-**Check everything before you add the user.** The test version cannot change a user's details or rights. If they are wrong, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved.
+**Check the name, email, phone number and cluster handle before you add the user.** The test version cannot change them. If they are wrong, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved. Everything else in the form can be changed later.
+
+## Change a user's access
+
+1. Under **Management**, find the person in the **Users** table and choose **Change access**.
+2. Change the network types, the role, the talkgroups, the RHA68 handle or the callsign.
+3. Choose **Save access**.
+
+![The form for changing a user's access](images/change-access.png)
+
+If you take something away, it takes effect at once, even in the middle of a call. If you only add something, the user gets it when nobody is talking in their talkgroups. Their page connects again by itself.
+
+You can change your own access in the same way, for example to join test talkgroups. Management rights stay as they are and cannot be changed here.
 
 ## Help someone who cannot sign in
 
@@ -124,7 +159,7 @@ Sign-ins in a browser end by themselves after 12 hours. In the Android app, ordi
 1. Under **Management**, find the person in the **Users** table.
 2. Choose **Disable**.
 
-The person is signed out at once. Do this as soon as someone leaves. **Enable** gives the access back. You cannot disable yourself.
+The person is signed out at once. Do this as soon as someone leaves. **Enable** gives the access back, and the person must sign in again. You cannot disable yourself.
 
 ## See what has happened
 
