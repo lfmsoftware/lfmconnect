@@ -27,8 +27,8 @@ func newTestUpdater(t *testing.T, h http.HandlerFunc) *Updater {
 	return &Updater{
 		Platform: "pc", Inbox: dir, StateFile: filepath.Join(dir, "state"),
 		Address: strings.TrimPrefix(srv.URL, "https://"), Client: srv.Client(),
-		Busy: func() bool { return false }, Report: func(link.UpdateStatus) {},
-		Log: slog.New(slog.DiscardHandler), quiet: 40 * time.Millisecond,
+		Busy: func() bool { return false },
+		Log:  slog.New(slog.DiscardHandler), quiet: 40 * time.Millisecond,
 	}
 }
 

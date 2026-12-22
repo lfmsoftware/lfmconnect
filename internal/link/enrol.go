@@ -21,8 +21,10 @@ type Enrolment struct {
 	Address string `json:"a"`
 	// CAHash is the SHA-256 of the cluster's CA certificate. The node checks
 	// it, so that the code cannot be sent to an impostor.
-	CAHash  []byte `json:"c"`
-	RadioID string `json:"r"`
+	CAHash []byte `json:"c"`
+	// NodeID is the new node. Its short name dates from when each node had
+	// exactly one radio.
+	NodeID  string `json:"r"`
 	Token   []byte `json:"t"`
 	Expires int64  `json:"e"`
 }
@@ -45,7 +47,7 @@ func ParseEnrolment(code string) (Enrolment, error) {
 	}
 	b, err := base64.RawURLEncoding.DecodeString(body)
 	if err != nil || json.Unmarshal(b, &e) != nil ||
-		e.Address == "" || len(e.CAHash) != 32 || e.RadioID == "" || len(e.Token) == 0 {
+		e.Address == "" || len(e.CAHash) != 32 || e.NodeID == "" || len(e.Token) == 0 {
 		return e, errors.New("the enrolment code is damaged or incomplete")
 	}
 	if time.Now().Unix() > e.Expires {
@@ -56,9 +58,9 @@ func ParseEnrolment(code string) (Enrolment, error) {
 
 // EnrolRequest is posted to EnrolPath by a new radio node.
 type EnrolRequest struct {
-	RadioID string `json:"radioId"`
-	Token   []byte `json:"token"`
-	CSR     []byte `json:"csr"`
+	NodeID string `json:"radioId"`
+	Token  []byte `json:"token"`
+	CSR    []byte `json:"csr"`
 }
 
 // EnrolResponse carries the node's new certificate.
@@ -67,7 +69,13 @@ type EnrolResponse struct {
 }
 
 // Paths served on the control node's radio node port.
+//
+// A node opens one connection to SetupPath, and one to NodePath for each radio
+// that it runs, with the radio's ID in RadioParam. Without RadioParam, the
+// radio has the same ID as its node, which is how nodes before v0.2 connect.
 const (
-	EnrolPath = "/v1/enrol"
-	NodePath  = "/v1/node"
+	EnrolPath  = "/v1/enrol"
+	NodePath   = "/v1/node"
+	SetupPath  = "/v1/setup"
+	RadioParam = "radio"
 )

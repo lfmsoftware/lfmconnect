@@ -6,7 +6,6 @@ package control
 import (
 	"cmp"
 	"context"
-	"encoding/json"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -15,8 +14,6 @@ import (
 	"regexp"
 	"slices"
 	"time"
-
-	"github.com/coder/websocket"
 
 	"github.com/khuopio/lfmconnect/internal/link"
 	"github.com/khuopio/lfmconnect/internal/version"
@@ -73,8 +70,7 @@ func findUpdates(dir string, log *slog.Logger) map[string]nodeUpdate {
 // serveUpdate sends an update file to a connected radio node. Ranges let a node
 // continue after a broken connection.
 func (s *Server) serveUpdate(w http.ResponseWriter, r *http.Request) {
-	if _, _, ok := s.acceptedNode(r); !ok {
-		http.Error(w, "this radio node is not accepted", http.StatusForbidden)
+	if _, _, ok := s.nodeCert(w, r); !ok {
 		return
 	}
 	u, ok := s.updates[r.URL.Query().Get("platform")]
@@ -151,45 +147,30 @@ func (s *Server) runUpdates(ctx context.Context) {
 		case <-tick.C:
 		}
 		s.mu.Lock()
-		links := maps.Clone(s.radios)
+		links := maps.Clone(s.nodes)
 		s.mu.Unlock()
 		nodes := make([]updatable, 0, len(links))
 		for id, l := range links {
-			l.mu.Lock()
-			if l.hello.Platform != "" && l.update.State != "" {
-				nodes = append(nodes, updatable{id: id, platform: l.hello.Platform, version: l.hello.Version, status: l.update})
+			if x := l.snapshot(); x.Update != nil {
+				nodes = append(nodes, updatable{id: id, platform: x.Platform, version: x.Version, status: *x.Update})
 			}
-			l.mu.Unlock()
 		}
 		id, u := nextUpdate(&t, nodes, s.updates, time.Now())
 		if id == "" {
 			continue
 		}
-		s.log.Info("offering an update to a radio node", "radio", links[id].radio.Name, "version", u.version)
-		if err := links[id].send(ctx, link.ToNode{Update: &link.UpdateOffer{Version: u.version, Size: u.size}}); err != nil {
-			s.log.Warn("could not offer the update", "error", err)
+		s.log.Info("offering an update", "node", s.store.State().Nodes[id].Name, "version", u.version)
+		select {
+		case links[id].ask <- link.NodeSetup{Update: &link.UpdateOffer{Version: u.version, Size: u.size}}:
+		default: // busy; it is offered again soon
 		}
 	}
 }
 
-// updating returns the update's state for the Management page, or nil when there
-// is nothing to tell.
-func (l *radioLink) updating() *link.UpdateStatus {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	if l.update.State == "" || l.update.State == link.UpdateIdle {
-		return nil
+// logUpdate records each step of a node's update.
+func (*Server) logUpdate(log *slog.Logger, before, now *link.UpdateStatus) {
+	if now == nil || before != nil && *before == *now || before == nil && now.State == link.UpdateIdle {
+		return
 	}
-	u := l.update
-	return &u
-}
-
-func (l *radioLink) send(ctx context.Context, m link.ToNode) error {
-	b, err := json.Marshal(m)
-	if err != nil {
-		return err
-	}
-	ctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
-	defer cancel()
-	return l.conn.Write(ctx, websocket.MessageText, b)
+	log.Info("update of the radio node", "state", now.State, "version", now.Version)
 }

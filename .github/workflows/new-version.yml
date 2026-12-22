@@ -61,3 +61,5 @@ jobs:
     secrets:
       ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
       ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      NODE_UPDATE_KEY: ${{ secrets.NODE_UPDATE_KEY }}
+      NODE_UPDATE_KEY_PASSWORD: ${{ secrets.NODE_UPDATE_KEY_PASSWORD }}

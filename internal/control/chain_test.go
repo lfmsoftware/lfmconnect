@@ -88,43 +88,102 @@ func startServer(t *testing.T) (*Server, context.CancelFunc) {
 func (s *Server) testCode(t *testing.T, radioID string) string {
 	t.Helper()
 	token, expires := auth.RandomToken(32), time.Now().Add(time.Hour)
-	err := s.store.Commit("test", store.Change{OfferEnrolment: &store.Offer{Radio: radioID, TokenHash: auth.Hash(token), Expires: expires}}, nil)
+	err := s.store.Commit("test", store.Change{OfferEnrolment: &store.Offer{Node: radioID, TokenHash: auth.Hash(token), Expires: expires}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return link.Enrolment{
-		Address: s.cfg.NodeHost, CAHash: s.id.caHash(), RadioID: radioID, Token: token, Expires: expires.Unix(),
+		Address: s.cfg.NodeHost, CAHash: s.id.caHash(), NodeID: radioID, Token: token, Expires: expires.Unix(),
 	}.String()
 }
 
-func startNode(t *testing.T, s *Server, radioID string, maxTX time.Duration) *radio.Sim {
+// testHardware is a node's interface cards, made of software. The card named
+// "a" belongs to profile rim-lite, as a real one would.
+type testHardware struct {
+	mu   sync.Mutex
+	sims map[string]*radio.Sim
+	// released lists the cards that were released without being in use.
+	released []string
+}
+
+func (h *testHardware) sim(card string) *radio.Sim {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.sims[card]
+}
+
+func (h *testHardware) Cards() []radio.Card {
+	return []radio.Card{{ID: "a", Name: "Card A"}, {ID: "b", Name: "Card B", ByPort: true}}
+}
+
+func (h *testHardware) Open(_ radio.Profile, s radio.Settings, _ *slog.Logger) (radio.Port, error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.sims[s.Card] = radio.NewSim(radio.SimOptions{})
+	return h.sims[s.Card], nil
+}
+
+func (h *testHardware) Release(_ radio.Profile, card string) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.released = append(h.released, card)
+	return nil
+}
+
+func onCard(card string) *radio.Settings {
+	return &radio.Settings{Card: card, Profile: "rim-lite", RXLevel: 50, TXLevel: 20}
+}
+
+func (s *Server) change(t *testing.T, c store.Change) {
 	t.Helper()
-	err := s.store.Commit("test", store.Change{AddRadio: &store.Radio{
-		ID: radioID, Name: radioID, Network: store.NetworkRHA68, Talkgroup: "tg",
-	}}, nil)
-	if err != nil {
+	if err := s.store.Commit("test", c, nil); err != nil {
 		t.Fatal(err)
 	}
-	var id *node.Identity
-	code := s.testCode(t, radioID)
+}
+
+// startComputer enrols and runs a node that has no radios yet.
+func startComputer(t *testing.T, s *Server, nodeID string, maxTX time.Duration) *testHardware {
+	t.Helper()
+	s.change(t, store.Change{AddNode: &store.Node{ID: nodeID, Name: nodeID}})
+	hw := &testHardware{sims: map[string]*radio.Sim{}}
+	var (
+		id   *node.Identity
+		err  error
+		dir  = t.TempDir()
+		code = s.testCode(t, nodeID)
+	)
 	eventually(t, "the node enrols", func() bool {
-		id, err = node.Enrol(t.Context(), t.TempDir(), code)
+		id, err = node.Enrol(t.Context(), dir, code)
 		return err == nil
 	})
-	sim := radio.NewSim(radio.SimOptions{})
-	agent, err := node.NewAgent(id, sim, maxTX, slog.New(slog.DiscardHandler))
+	m, err := node.NewManager(id, dir, hw, maxTX, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan struct{})
-	go func() { defer close(done); _ = agent.Run(ctx) }()
-	t.Cleanup(func() { cancel(); <-done; _ = sim.Close() })
-	eventually(t, "the node reports its status", func() bool {
+	go func() { defer close(done); _ = m.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	return hw
+}
+
+// startNode runs a node with one radio.
+func startNode(t *testing.T, s *Server, radioID string, maxTX time.Duration) *radio.Sim {
+	t.Helper()
+	hw := startComputer(t, s, radioID, maxTX)
+	s.change(t, store.Change{AddRadio: &store.Radio{
+		ID: radioID, Name: radioID, Network: store.NetworkRHA68, Talkgroup: "tg", Node: radioID, Interface: onCard("a"),
+	}})
+	s.waitRadio(t, radioID)
+	return hw.sim("a")
+}
+
+func (s *Server) waitRadio(t *testing.T, radioID string) {
+	t.Helper()
+	eventually(t, "the radio reports its status", func() bool {
 		_, status, ok := s.radioStatus(radioID)
 		return ok && status.DeviceOK
 	})
-	return sim
 }
 
 func (s *Server) radioStatus(id string) (link.Hello, link.Status, bool) {

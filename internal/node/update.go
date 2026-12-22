@@ -48,19 +48,17 @@ type Updater struct {
 	Client  *http.Client
 	// Busy reports whether any radio transmits or receives.
 	Busy func() bool
-	// Report tells the control node how it goes.
-	Report func(link.UpdateStatus)
-	Log    *slog.Logger
+	Log  *slog.Logger
 
 	quiet time.Duration // replaces updateQuiet in tests
 
 	mu       sync.Mutex
 	fetching string // the version being downloaded
 	fetched  string // the version handed to the installer
-	last     link.UpdateStatus
 }
 
-// Run follows the installer until ctx ends.
+// Run asks for the restart into an installed version once the radios have been
+// quiet for long enough. It ends with ctx.
 func (u *Updater) Run(ctx context.Context) {
 	quiet := u.quiet
 	if quiet == 0 {
@@ -78,7 +76,7 @@ func (u *Updater) Run(ctx context.Context) {
 		if u.Busy() {
 			busyAt = time.Now()
 		}
-		s := u.follow()
+		s := u.Status()
 		if s.State != link.UpdateReady {
 			asked = false
 			continue
@@ -124,18 +122,6 @@ func (u *Updater) status() link.UpdateStatus {
 	if _, err := os.Lstat(filepath.Join(u.Inbox, "bundle.raucb")); err == nil {
 		// The installer has not noticed the update yet.
 		return link.UpdateStatus{State: link.UpdateInstalling, Version: u.fetched}
-	}
-	return s
-}
-
-func (u *Updater) follow() link.UpdateStatus {
-	u.mu.Lock()
-	s := u.status()
-	changed := s != u.last
-	u.last = s
-	u.mu.Unlock()
-	if changed {
-		u.Report(s)
 	}
 	return s
 }

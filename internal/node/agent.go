@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// Package node is the radio node: it connects one radio to a control node.
+// Package node is the radio node: it connects radios to a control node.
 package node
 
 import (
@@ -10,8 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"math/rand/v2"
 	"net/http"
+	"net/url"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -32,31 +35,49 @@ const (
 
 // Agent runs one radio.
 type Agent struct {
-	id    *Identity
-	port  radio.Port
-	keyer *keyer
-	log   *slog.Logger
-	enc   *opus.Encoder
-	// updates is nil on nodes that do not update themselves.
-	updates *Updater
+	id      *Identity
+	radioID string
+	port    radio.Port
+	caps    radio.Capabilities
+	keyer   *keyer
+	log     *slog.Logger
+	enc     *opus.Encoder
 
 	// out holds messages for the current connection.
 	out chan outMessage
 
 	// These belong to the radio loop.
-	receiving bool
-	busy      atomic.Bool // also read by the updater
-	deviceOK  bool
-	encoded   []byte
+	squelch    bool // open, as the card reports it
+	receiving  bool // open, and not caused by our own transmission
+	deviceOK   bool
+	releasedAt time.Time
+	meter      meter
+	encoded    []byte
+
+	// looped is when the radio loop last ran, in Unix nanoseconds.
+	looped atomic.Int64
+
+	mu    sync.Mutex
+	state link.RadioState
+	notes []string
 }
+
+const (
+	// afterTX is how long the squelch of a one-way radio is ignored after a
+	// transmission. It may open for a moment when the radio changes over.
+	afterTX = 150 * time.Millisecond
+	// stuckAfter is when a radio loop that has not run counts as stuck.
+	stuckAfter = 2 * time.Second
+	keepNotes  = 60
+)
 
 type outMessage struct {
 	kind websocket.MessageType
 	data []byte
 }
 
-// NewAgent prepares a radio node. maxTX is the time-out timer.
-func NewAgent(id *Identity, port radio.Port, maxTX time.Duration, log *slog.Logger) (*Agent, error) {
+// NewAgent prepares a radio. maxTX is the time-out timer.
+func NewAgent(id *Identity, radioID string, port radio.Port, maxTX time.Duration, log *slog.Logger) (*Agent, error) {
 	if maxTX <= 0 {
 		return nil, errors.New("the transmit time-out must be more than zero")
 	}
@@ -65,40 +86,26 @@ func NewAgent(id *Identity, port radio.Port, maxTX time.Duration, log *slog.Logg
 		return nil, err
 	}
 	a := &Agent{
-		id: id, port: port, log: log, enc: enc, deviceOK: true,
+		id: id, radioID: radioID, port: port, caps: port.Capabilities(), log: log, enc: enc, deviceOK: true,
 		keyer:   newKeyer(port, maxTX, log),
 		out:     make(chan outMessage, 64),
 		encoded: make([]byte, 1500),
+		state:   link.RadioState{ID: radioID, Level: silence, Peak: silence},
 	}
+	a.looped.Store(time.Now().UnixNano())
 	a.keyer.onTimeout = func(spurt uint64) { a.send(link.FromNode{Timeout: spurt}) }
 	return a, nil
-}
-
-// UpdateFrom lets the node update itself. Call it before Run.
-func (a *Agent) UpdateFrom(platform, inbox, stateFile string) {
-	a.updates = &Updater{
-		Platform: platform, Inbox: inbox, StateFile: stateFile, Log: a.log,
-		Busy:   a.busy.Load,
-		Report: func(s link.UpdateStatus) { a.send(link.FromNode{Update: &s}) },
-	}
 }
 
 // Run keeps the radio connected until ctx ends. It always releases PTT before
 // it returns.
 func (a *Agent) Run(ctx context.Context) error {
-	tlsConf, err := a.id.tlsConfig()
+	client, err := a.id.client()
 	if err != nil {
 		return err
 	}
-	client := &http.Client{Transport: &http.Transport{TLSClientConfig: tlsConf}}
-
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	if u := a.updates; u != nil {
-		u.Address, u.Client = a.id.Address, client
-		u.Linked(false)
-		go u.Run(ctx)
-	}
 	radioDone := make(chan struct{})
 	go func() {
 		defer close(radioDone)
@@ -106,41 +113,68 @@ func (a *Agent) Run(ctx context.Context) error {
 	}()
 	defer func() { <-radioDone }()
 	defer a.keyer.drop()
+	stayConnected(ctx, a.log, func() error {
+		defer a.keyer.drop()
+		return a.connect(ctx, client)
+	})
+	return nil
+}
 
+// client returns an HTTP client that is signed in as this node.
+func (id *Identity) client() (*http.Client, error) {
+	tlsConf, err := id.tlsConfig()
+	if err != nil {
+		return nil, err
+	}
+	return &http.Client{Transport: &http.Transport{TLSClientConfig: tlsConf}}, nil
+}
+
+// stayConnected calls connect again and again until ctx ends.
+func stayConnected(ctx context.Context, log *slog.Logger, connect func() error) {
 	backoff := time.Second
 	for {
 		started := time.Now()
-		err := a.connect(ctx, client)
-		a.keyer.drop()
+		err := connect()
 		if ctx.Err() != nil {
-			return nil //nolint:nilerr // stopping on request is not a failure
+			return
 		}
 		if time.Since(started) > time.Minute {
 			backoff = time.Second
 		}
 		// A random part keeps many nodes from reconnecting at the same moment.
 		wait := backoff/2 + rand.N(backoff) //nolint:gosec // not a secret
-		a.log.Warn("not connected to the control node", "error", err, "retryIn", wait.Round(time.Millisecond))
+		log.Warn("not connected to the control node", "error", err, "retryIn", wait.Round(time.Millisecond))
 		select {
 		case <-ctx.Done():
-			return nil
+			return
 		case <-time.After(wait):
 		}
 		backoff = min(backoff*2, maxBackoff)
 	}
 }
 
-func (a *Agent) connect(ctx context.Context, client *http.Client) error {
-	dialCtx, cancelDial := context.WithTimeout(ctx, 10*time.Second)
-	defer cancelDial()
-	conn, res, err := websocket.Dial(dialCtx, "wss://"+a.id.Address+link.NodePath, &websocket.DialOptions{HTTPClient: client})
+// dial connects to the control node.
+func (id *Identity) dial(ctx context.Context, client *http.Client, path string) (*websocket.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	conn, res, err := websocket.Dial(ctx, "wss://"+id.Address+path, &websocket.DialOptions{HTTPClient: client})
 	if res != nil && res.Body != nil {
 		defer func() { _ = res.Body.Close() }()
 	}
-	if err != nil {
-		if res != nil && res.StatusCode == http.StatusForbidden {
-			return errors.New("the control node does not accept this node; it may have been replaced")
+	if err != nil && res != nil {
+		switch res.StatusCode {
+		case http.StatusForbidden:
+			return nil, errors.New("the control node does not accept this node; it may have been replaced")
+		case http.StatusNotFound:
+			return nil, errors.New("the control node is too old for this node; update the control node first")
 		}
+	}
+	return conn, err
+}
+
+func (a *Agent) connect(ctx context.Context, client *http.Client) error {
+	conn, err := a.id.dial(ctx, client, link.NodePath+"?"+link.RadioParam+"="+url.QueryEscape(a.radioID))
+	if err != nil {
 		return err
 	}
 	defer func() { _ = conn.CloseNow() }()
@@ -149,18 +183,8 @@ func (a *Agent) connect(ctx context.Context, client *http.Client) error {
 	for len(a.out) > 0 {
 		<-a.out // left over from the previous connection
 	}
-	hello := link.Hello{Version: version.Version, Capabilities: a.port.Capabilities()}
-	if a.updates != nil {
-		hello.Platform = a.updates.Platform
-	}
-	a.send(link.FromNode{Hello: &hello})
+	a.send(link.FromNode{Hello: &link.Hello{Version: version.Version, Capabilities: a.caps}})
 	a.log.Info("connected to the control node", "address", a.id.Address)
-	if a.updates != nil {
-		status := a.updates.Status()
-		a.send(link.FromNode{Update: &status})
-		a.updates.Linked(true)
-		defer a.updates.Linked(false)
-	}
 
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -234,8 +258,6 @@ func (a *Agent) read(ctx context.Context, conn *websocket.Conn) error {
 			return fmt.Errorf("unreadable message from the control node: %w", err)
 		}
 		switch {
-		case m.Update != nil && a.updates != nil:
-			a.updates.Offer(ctx, *m.Update)
 		case m.Beat != nil:
 			a.keyer.beat(*m.Beat)
 		case m.SetChannel != 0:
@@ -256,41 +278,126 @@ func (a *Agent) radioLoop(ctx context.Context) {
 	defer full.Stop()
 	var last link.Status
 	report := func(always bool) {
+		ptt := a.port.PTT()
+		if last.Transmitting && !ptt {
+			a.releasedAt = time.Now()
+		}
+		a.receiving = a.squelch && (a.caps.FullDuplex || !ptt && time.Since(a.releasedAt) > afterTX)
 		s := link.Status{
-			Receiving: a.receiving, Transmitting: a.port.PTT(),
+			Receiving: a.receiving, Transmitting: ptt,
 			DeviceOK: a.deviceOK, Channel: a.port.Channel(),
+		}
+		if s.Transmitting != last.Transmitting {
+			a.note("transmitting", ptt)
+		}
+		if s.Receiving != last.Receiving {
+			a.note(fmt.Sprintf("receiving, sound at %.0f dB, peak %.0f dB", a.meter.level, a.meter.peak), a.receiving)
 		}
 		if always || s != last {
 			last = s
 			a.send(link.FromNode{Status: &s})
+			a.publish(s)
 		}
 	}
 	for {
+		a.looped.Store(time.Now().UnixNano())
 		select {
 		case <-ctx.Done():
 			return
 		case e := <-a.port.Events():
 			switch e.Kind {
 			case radio.EventCOS:
-				a.receiving = e.On
+				a.squelch = e.On
 			case radio.EventDevice:
 				a.deviceOK = e.On
-				a.log.Warn("radio interface card", "available", e.On)
+				a.log.Info("radio interface card", "available", e.On)
+				a.note("card available", e.On)
 			case radio.EventCTCSS:
 			}
 			report(false)
 		case f := <-a.port.Receive():
+			a.keyer.frame()
+			if a.meter.add(&f) {
+				a.publish(last)
+			}
 			if a.receiving {
 				a.sendAudio(&f)
 			}
 		case <-check.C:
 			a.keyer.check()
-			a.busy.Store(a.receiving || a.port.PTT())
 			report(false)
 		case <-full.C:
 			report(true)
 		}
 	}
+}
+
+// publish makes the radio's state readable for State.
+func (a *Agent) publish(s link.Status) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.state.DeviceOK, a.state.Squelch, a.state.Transmitting = s.DeviceOK, a.squelch, s.Transmitting
+	a.state.Level, a.state.Peak = a.meter.level, a.meter.peak
+}
+
+// State returns the radio's latest readings. It never waits for the card.
+func (a *Agent) State() link.RadioState {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	s := a.state
+	if a.stuck() {
+		s.DeviceOK, s.Problem = false, "the card does not answer"
+	}
+	return s
+}
+
+func (a *Agent) stuck() bool {
+	return time.Since(time.Unix(0, a.looped.Load())) > stuckAfter
+}
+
+// stuckOnAir reports a radio that may be transmitting while its card blocks the
+// program. Only stopping the whole program can then release PTT.
+func (a *Agent) stuckOnAir() bool { return a.keyer.onAir.Load() && a.stuck() }
+
+// note remembers what happened, for a report.
+func (a *Agent) note(what string, on bool) {
+	word := "stop"
+	if on {
+		word = "start"
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.notes = append(a.notes, fmt.Sprintf("%s %s: %s", time.Now().UTC().Format("15:04:05.000"), word, what))
+	if len(a.notes) > keepNotes {
+		a.notes = a.notes[len(a.notes)-keepNotes:]
+	}
+}
+
+// silence is the level shown for no sound at all.
+const silence = -96
+
+// meter measures the received sound over 200 ms at a time.
+type meter struct {
+	sum         float64
+	max         float64
+	frames      int
+	level, peak float64
+}
+
+// add reports whether there is a new reading.
+func (m *meter) add(f *radio.Frame) bool {
+	for _, v := range f {
+		x := float64(v) / 32768
+		m.sum += x * x
+		m.max = max(m.max, math.Abs(x))
+	}
+	if m.frames++; m.frames < 10 {
+		return false
+	}
+	db := func(x float64) float64 { return max(silence, math.Round(200*math.Log10(x))/10) }
+	m.level, m.peak = db(math.Sqrt(m.sum/float64(m.frames*radio.FrameSamples))), db(m.max)
+	m.sum, m.max, m.frames = 0, 0, 0
+	return true
 }
 
 func (a *Agent) sendAudio(f *radio.Frame) {

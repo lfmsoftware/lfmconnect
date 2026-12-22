@@ -28,7 +28,7 @@ mksquashfs "$root" "$work/bundle/system.img" -comp xz -b 256K -Xbcj x86 -noappen
 mkdir "$work/drive"
 cp -r "$root/usr/lib/lfmconnect/efi/EFI" "$work/drive/"
 cp "$here/stick/grub-stick.cfg" "$work/drive/EFI/debian/grub.cfg"
-sed 's/$/\r/' "$here/stick/README.txt" >"$work/drive/README.txt"
+sed '/^# SPDX/d; s/$/\r/' "$here/stick/README.txt" >"$work/drive/README.txt"
 truncate -s 64M "$work/fat"
 mkfs.vfat -F 32 -n LFMCONNECT "$work/fat" >/dev/null
 mcopy -s -i "$work/fat" "$work"/drive/* ::

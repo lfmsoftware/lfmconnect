@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
 LFMconnect radio node: memory card for the Raspberry Pi 4 or 5
 (c) 2026 Kauto Huopio OH2LFM. Free software, GNU GPL version 2 or later.
 

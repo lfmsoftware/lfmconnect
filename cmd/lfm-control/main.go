@@ -51,7 +51,7 @@ func run() error {
 		tlsCert   = setting("tls-cert", "LFM_TLS_CERT", "", "certificate file for the web address, instead of Let's Encrypt")
 		tlsKey    = setting("tls-key", "LFM_TLS_KEY", "", "key file for -tls-cert")
 		proxies   = setting("trusted-proxies", "LFM_TRUSTED_PROXIES", "", "networks of reverse proxies in front of the web address, separated by commas")
-		updates   = setting("node-updates", "LFM_NODE_UPDATES", "", "folder with updates for radio nodes; empty turns their updating off")
+		updates   = setting("node-updates", "LFM_NODE_UPDATES", "", "folder with updates for radio nodes; without it, they are not updated")
 		showDebug = flag.Bool("debug", false, "log more")
 	)
 	flag.Parse()

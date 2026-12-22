@@ -39,7 +39,8 @@ func (s *Server) nodeTLS() *tls.Config {
 func (s *Server) nodeHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+link.EnrolPath, s.enrolNode)
-	mux.HandleFunc("GET "+link.NodePath, s.serveNode)
+	mux.HandleFunc("GET "+link.NodePath, s.serveRadio)
+	mux.HandleFunc("GET "+link.SetupPath, s.serveNodeSetup)
 	mux.HandleFunc("GET "+link.UpdatePath, s.serveUpdate)
 	return mux
 }
@@ -55,17 +56,17 @@ func (s *Server) enrolNode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unreadable request", http.StatusBadRequest)
 		return
 	}
-	cert, err := s.id.nodeCert(req.RadioID, req.CSR)
+	cert, err := s.id.nodeCert(req.NodeID, req.CSR)
 	if err != nil {
 		http.Error(w, "unusable certificate request", http.StatusBadRequest)
 		return
 	}
-	err = s.store.Commit("radio:"+req.RadioID,
-		store.Change{EnrolRadio: &store.Enrol{Radio: req.RadioID, KeyHash: link.KeyHash(cert)}},
+	err = s.store.Commit("node:"+req.NodeID,
+		store.Change{EnrolRadio: &store.Enrol{Node: req.NodeID, KeyHash: link.KeyHash(cert)}},
 		func(st *store.State) error {
-			rd := st.Radios[req.RadioID]
-			valid := len(rd.EnrolHash) > 0 && time.Now().Before(rd.EnrolExpires) &&
-				subtle.ConstantTimeCompare(auth.Hash(req.Token), rd.EnrolHash) == 1
+			n := st.Nodes[req.NodeID]
+			valid := len(n.EnrolHash) > 0 && time.Now().Before(n.EnrolExpires) &&
+				subtle.ConstantTimeCompare(auth.Hash(req.Token), n.EnrolHash) == 1
 			if !valid {
 				return errBadEnrolment
 			}
@@ -73,7 +74,7 @@ func (s *Server) enrolNode(w http.ResponseWriter, r *http.Request) {
 		})
 	if errors.Is(err, errBadEnrolment) {
 		s.limiter.Failed("enrol|"+ip, time.Now())
-		s.log.Warn("refused an enrolment", "radio", req.RadioID, "from", ip)
+		s.log.Warn("refused an enrolment", "node", req.NodeID, "from", ip)
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
 	}
@@ -82,19 +83,35 @@ func (s *Server) enrolNode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the control node could not save the enrolment", http.StatusInternalServerError)
 		return
 	}
-	s.log.Info("radio node enrolled", "radio", req.RadioID, "from", ip)
+	s.log.Info("radio node enrolled", "node", req.NodeID, "from", ip)
 	writeJSON(w, link.EnrolResponse{Certificate: cert.Raw})
 }
 
 var errBadEnrolment = errors.New("the enrolment code has been used, replaced or has expired")
 
-func acceptsKey(st *store.State, radioID string, keyHash []byte) bool {
-	rd, ok := st.Radios[radioID]
-	return ok && len(rd.KeyHash) > 0 && subtle.ConstantTimeCompare(rd.KeyHash, keyHash) == 1
+// acceptsKey reports whether the key belongs to the node's current computer.
+func acceptsKey(st *store.State, nodeID string, keyHash []byte) bool {
+	n, ok := st.Nodes[nodeID]
+	return ok && len(n.KeyHash) > 0 && subtle.ConstantTimeCompare(n.KeyHash, keyHash) == 1
 }
 
-// radioLink is the connection to one radio node. It is the radio's member in
-// its talkgroup.
+// nodeCert returns the node that a request comes from, or refuses it.
+func (s *Server) nodeCert(w http.ResponseWriter, r *http.Request) (nodeID string, keyHash []byte, ok bool) {
+	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
+		http.Error(w, "a radio node certificate is required", http.StatusForbidden)
+		return "", nil, false
+	}
+	cert := r.TLS.PeerCertificates[0]
+	nodeID, keyHash = cert.Subject.CommonName, link.KeyHash(cert)
+	if !acceptsKey(s.store.State(), nodeID, keyHash) {
+		http.Error(w, "this radio node is not accepted", http.StatusForbidden)
+		return "", nil, false
+	}
+	return nodeID, keyHash, true
+}
+
+// radioLink is the connection to one radio on its node. It is the radio's
+// member in its talkgroup.
 type radioLink struct {
 	radio   store.Radio
 	keyHash []byte
@@ -109,7 +126,10 @@ type radioLink struct {
 	spurt  uint64
 	hello  link.Hello
 	status link.Status
-	update link.UpdateStatus
+	// floor is what the talkgroup wants the radio to transmit. While test is
+	// not zero, the radio transmits a test tone instead.
+	floor uint64
+	test  uint64
 }
 
 func (l *radioLink) member() string { return "radio:" + l.radio.ID }
@@ -124,8 +144,18 @@ func (l *radioLink) FloorChanged(_ string, f core.Floor) {
 		spurt = 0
 	}
 	l.mu.Lock()
-	l.spurt = spurt
+	l.floor = spurt
+	if spurt != 0 {
+		l.test = 0 // people come before tests
+	}
+	if l.test == 0 {
+		l.spurt = spurt
+	}
 	l.mu.Unlock()
+	l.beatNow()
+}
+
+func (l *radioLink) beatNow() {
 	select {
 	case l.beat <- struct{}{}:
 	default:
@@ -146,20 +176,34 @@ func (l *radioLink) snapshot() (link.Hello, link.Status) {
 	return l.hello, l.status
 }
 
-// acceptedNode checks the certificate of a radio node.
-func (s *Server) acceptedNode(r *http.Request) (radioID string, keyHash []byte, ok bool) {
-	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
-		return "", nil, false
+// accepts reports whether the link may stay open under the configuration st.
+// A changed card or setting ends it, and the node then connects again.
+func (l *radioLink) accepts(st *store.State) error {
+	rd, ok := st.Radios[l.radio.ID]
+	switch {
+	case !ok:
+		return errors.New("this radio has been removed")
+	case rd.Node != l.radio.Node || !acceptsKey(st, rd.Node, l.keyHash):
+		return errors.New("this radio node has been replaced")
+	case (rd.Interface == nil) != (l.radio.Interface == nil) || rd.Interface != nil && *rd.Interface != *l.radio.Interface:
+		return errors.New("the radio's interface has been changed")
 	}
-	cert := r.TLS.PeerCertificates[0]
-	radioID, keyHash = cert.Subject.CommonName, link.KeyHash(cert)
-	return radioID, keyHash, acceptsKey(s.store.State(), radioID, keyHash)
+	return nil
 }
 
-func (s *Server) serveNode(w http.ResponseWriter, r *http.Request) {
-	radioID, keyHash, ok := s.acceptedNode(r)
+func (s *Server) serveRadio(w http.ResponseWriter, r *http.Request) {
+	nodeID, keyHash, ok := s.nodeCert(w, r)
 	if !ok {
-		http.Error(w, "this radio node is not accepted", http.StatusForbidden)
+		return
+	}
+	radioID := r.URL.Query().Get(link.RadioParam)
+	needsInterface := radioID != ""
+	if !needsInterface {
+		radioID = nodeID // a node from before v0.2
+	}
+	rd, ok := s.store.State().Radios[radioID]
+	if !ok || rd.Node != nodeID || needsInterface && rd.Interface == nil {
+		http.Error(w, "this node does not run that radio", http.StatusForbidden)
 		return
 	}
 	conn, err := websocket.Accept(w, r, nil)
@@ -172,7 +216,7 @@ func (s *Server) serveNode(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancelCause(r.Context())
 	defer cancel(nil)
 	l := &radioLink{
-		radio: s.store.State().Radios[radioID], keyHash: keyHash, conn: conn, cancel: cancel,
+		radio: rd, keyHash: keyHash, conn: conn, cancel: cancel,
 		audio: make(chan []byte, 50), beat: make(chan struct{}, 1),
 	}
 	s.mu.Lock()
@@ -182,14 +226,14 @@ func (s *Server) serveNode(w http.ResponseWriter, r *http.Request) {
 	s.radios[radioID] = l
 	s.mu.Unlock()
 	// The configuration may have changed since the check above.
-	if !acceptsKey(s.store.State(), radioID, keyHash) {
-		l.close("this radio node has been replaced")
+	if err := l.accepts(s.store.State()); err != nil {
+		l.cancel(err)
 	}
 
 	log := s.log.With("radio", l.radio.Name)
-	log.Info("radio node connected", "from", s.clientIP(r))
+	log.Info("radio connected", "from", s.clientIP(r))
 	go func() { cancel(l.write(ctx)) }()
-	err = s.readNode(ctx, l)
+	err = s.readRadio(ctx, l)
 	if cause := context.Cause(ctx); cause != nil {
 		err = cause
 	}
@@ -203,7 +247,7 @@ func (s *Server) serveNode(w http.ResponseWriter, r *http.Request) {
 	if current {
 		s.hub.Leave(l.radio.Talkgroup, l.member())
 	}
-	log.Warn("radio node disconnected", "why", err)
+	log.Warn("radio disconnected", "why", err)
 	s.nudgeBrowsers()
 }
 
@@ -252,7 +296,7 @@ func (l *radioLink) write(ctx context.Context) error {
 	}
 }
 
-func (s *Server) readNode(ctx context.Context, l *radioLink) error {
+func (s *Server) readRadio(ctx context.Context, l *radioLink) error {
 	joined := false
 	for {
 		rctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
@@ -296,12 +340,6 @@ func (s *Server) readNode(ctx context.Context, l *radioLink) error {
 			if changed {
 				s.nudgeBrowsers()
 			}
-		case m.Update != nil:
-			l.mu.Lock()
-			l.update = *m.Update
-			l.mu.Unlock()
-			s.log.Info("update of a radio node", "radio", l.radio.Name, "state", m.Update.State, "version", m.Update.Version)
-			s.nudgeBrowsers()
 		case m.Timeout != 0:
 			s.log.Warn("the time-out timer cut a transmission", "radio", l.radio.Name)
 			s.audit(l.member(), "transmit time-out", l.radio.Name)

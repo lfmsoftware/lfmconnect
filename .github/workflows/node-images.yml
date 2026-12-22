@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+name: Radio node images
+
+# Builds the images when something about them changes, and signs with a throwaway
+# key. The release workflow makes the real ones.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/node-images.yml
+      - deploy/node/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: node-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - { platform: pc, arch: amd64, runner: ubuntu-24.04 }
+          - { platform: rpi, arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Build and sign
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+          NODE_UPDATE_KEY_PASSWORD: throwaway
+        run: |
+          deploy/node/image/install-tools.sh
+          deploy/node/build-deb.sh "$ARCH" v0.0.1
+          openssl req -x509 -newkey rsa:4096 -nodes -keyout /tmp/key.pem -out /tmp/cert.pem -days 2 \
+            -subj "/CN=throwaway" -addext keyUsage=critical,digitalSignature -addext basicConstraints=CA:FALSE
+          NODE_UPDATE_KEY=$(openssl pkcs12 -export -inkey /tmp/key.pem -in /tmp/cert.pem -passout env:NODE_UPDATE_KEY_PASSWORD | base64 -w0)
+          export NODE_UPDATE_KEY
+          sudo deploy/node/image/build.sh "$PLATFORM" v0.0.1 /tmp/cert.pem
+          deploy/node/image/sign.sh "$PLATFORM" v0.0.1 /tmp/cert.pem

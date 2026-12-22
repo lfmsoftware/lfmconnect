@@ -33,7 +33,7 @@ var ErrNotEnrolled = errors.New("this radio node is not enrolled yet")
 // is created here and never leaves the node.
 type Identity struct {
 	Address     string `json:"address"`
-	RadioID     string `json:"radioId"`
+	NodeID      string `json:"radioId"`
 	Key         string `json:"key"`
 	Certificate []byte `json:"certificate"`
 	CA          []byte `json:"ca"`
@@ -63,8 +63,13 @@ func (id *Identity) save(dir string) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	tmp := filepath.Join(dir, identityFile+".new")
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) //nolint:gosec // the administrator chooses dir
+	return writeFile(filepath.Join(dir, identityFile), b)
+}
+
+// writeFile replaces a file so that a power cut leaves the old or the new one.
+func writeFile(path string, b []byte) error {
+	tmp := path + ".new"
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) //nolint:gosec // the administrator chooses the folder
 	if err != nil {
 		return err
 	}
@@ -72,7 +77,7 @@ func (id *Identity) save(dir string) error {
 	if err = errors.Join(err, f.Sync(), f.Close()); err != nil {
 		return err
 	}
-	return os.Rename(tmp, filepath.Join(dir, identityFile))
+	return os.Rename(tmp, path)
 }
 
 func (id *Identity) tlsConfig() (*tls.Config, error) {
@@ -108,7 +113,7 @@ func Enrol(ctx context.Context, dir, code string) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	body, err := json.Marshal(link.EnrolRequest{RadioID: e.RadioID, Token: e.Token, CSR: csr})
+	body, err := json.Marshal(link.EnrolRequest{NodeID: e.NodeID, Token: e.Token, CSR: csr})
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +166,7 @@ func Enrol(ctx context.Context, dir, code string) (*Identity, error) {
 	if err != nil {
 		return nil, err
 	}
-	id := &Identity{Address: e.Address, RadioID: e.RadioID, Key: string(pemKey), Certificate: reply.Certificate, CA: ca.Raw}
+	id := &Identity{Address: e.Address, NodeID: e.NodeID, Key: string(pemKey), Certificate: reply.Certificate, CA: ca.Raw}
 	return id, id.save(dir)
 }
 

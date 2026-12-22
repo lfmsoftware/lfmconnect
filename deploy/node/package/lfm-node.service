@@ -18,6 +18,13 @@ Environment=LFM_DATA=/var/lib/lfmconnect LFM_ENROL_FILE=/var/lib/lfmconnect/enro
 # Runs as root: takes over an enrolment file that the installer left behind.
 ExecStartPre=+/usr/lib/lfmconnect/take-enrolment
 ExecStart=/usr/bin/lfm-node $LFM_OPTIONS
+# Interface cards keep PTT as it was when the program stops for any reason, so
+# this releases it. Never remove it.
+ExecStopPost=/usr/bin/lfm-node $LFM_OPTIONS -release
+# The program stops reporting when a card hangs while it may be transmitting.
+WatchdogSec=5
+WatchdogSignal=SIGKILL
+TimeoutStopSec=5
 Restart=always
 RestartSec=5
 

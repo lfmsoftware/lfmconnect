@@ -46,6 +46,9 @@ code as a file, for example `enrol.txt`, and start the node:
 The file is deleted once it has been used. Later, start the node without
 `-enrol`.
 
+Choose **Refresh**. The node is now online with one simulated card. Choose **Add a
+radio** on it, and give the radio a name, your talkgroup and that card.
+
 ## 5. Talk through the radio
 
 Hold the talk button or the space bar. With `-sim-parrot`, the simulated radio
@@ -54,13 +57,14 @@ seconds.
 
 ## What this version does not do yet
 
-- Real radio interface cards. Only the simulated driver exists.
+- Real radio interface cards have a driver, but it has not been tried with real
+  hardware. See [First test with a real radio](first-radio-test.md).
 - Passkeys. Managers sign in with a password and a one-time code, and the
   control node signs their changes. Passkeys must come before a second control
   node can join.
 - More than one control node, recording, patches, emergency cross-connect and
   audio mixing. Each talkgroup has a single talker at a time.
-- Changing management rights, and deleting or renaming anything.
+- Changing management rights, renaming anything, and deleting users or talkgroups.
 - More than one cluster manager. If the only manager loses both the phone and
   the saved authenticator key, nobody can manage the cluster.
 - Using the recovery key. It is made and tested, but nothing accepts it yet.

@@ -34,7 +34,7 @@ mkfs.vfat -F 32 -n LFM-BOOT "$work/bundle/boot.img" >/dev/null
 mcopy -s -i "$work/bundle/boot.img" "$work"/boot/* ::
 
 sh "$root/usr/lib/lfmconnect/autoboot" A >"$work/drive/autoboot.txt"
-sed 's/$/\r/' "$here/card/README.txt" >"$work/drive/README.txt"
+sed '/^# SPDX/d; s/$/\r/' "$here/card/README.txt" >"$work/drive/README.txt"
 truncate -s 64M "$work/fat"
 mkfs.vfat -F 32 -n LFMCONNECT "$work/fat" >/dev/null
 mcopy -i "$work/fat" "$work"/drive/* ::

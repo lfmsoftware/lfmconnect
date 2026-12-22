@@ -15,7 +15,7 @@
 # here: sign.sh uses it afterwards.
 #
 # Run it as root on Debian 13 or Ubuntu 24.04, after build-deb.sh. It takes the
-# radio node from dist/ and writes to dist/. README.md lists what it needs.
+# radio node from dist/ and writes to dist/. install-tools.sh installs what it needs.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 top=$(cd "$here/../../.." && pwd)
@@ -34,7 +34,7 @@ work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
 root=$work/root
 packages=systemd-sysv,systemd-resolved,systemd-timesyncd,libpam-systemd,udev,dbus,kmod,initramfs-tools,zstd
-packages=$packages,nftables,netbase,ca-certificates,openssl,rauc,fdisk,dosfstools,e2fsprogs
+packages=$packages,nftables,netbase,ca-certificates,openssl,rauc,rauc-service,fdisk,dosfstools,e2fsprogs
 packages=$packages,sudo,iproute2,iputils-ping,usbutils,alsa-utils,procps,less
 case $platform in
 pc) packages=$packages,linux-image-amd64,firmware-realtek,intel-microcode,amd64-microcode,grub-common,shim-signed,grub-efi-amd64-signed ;;
