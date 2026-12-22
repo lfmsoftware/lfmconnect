@@ -1,8 +1,8 @@
 # LFMconnect: dispatcher guide
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
 
-As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a web browser and a headset. This guide also covers using a phone as a mobile dispatcher terminal.
+As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. The test version has only simulated radios, so do not rely on it for real operations.
 
@@ -15,6 +15,23 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 | Cluster handle | Your short name in LFMconnect. Other dispatchers see it when you talk |
 | Radio node | The small computer next to a radio that connects it to LFMconnect |
 | Network type | The kind of radio network, such as RHA68 or amateur radio (HAM). Different types are never connected in normal use |
+
+## Prepare your computer
+
+**Use an up-to-date Chrome or Edge.** LFMconnect has been tested in Chromium, the browser that both are built on.
+
+| Browser | Choosing the speaker on the page | Tested with LFMconnect |
+| --- | --- | --- |
+| Chrome or Edge | Yes | In Chromium |
+| Firefox | Yes, from version 116 | Not yet |
+| Safari on a Mac | Yes, from version 18.4 | Not yet |
+
+On a computer that you use for dispatching:
+
+- **Allow the microphone for good.** When the browser asks, choose to allow it on every visit, not only this time.
+- **Give LFMconnect its own window.** Then other tabs do not hide it.
+- **Keep the page awake.** In the settings of Chrome or Edge, search for **Always keep these sites active** and add your cluster's web address.
+- **Turn off sleep mode** in the computer's power settings. A sleeping computer cannot receive calls.
 
 ## First time: choose your password
 
@@ -37,11 +54,28 @@ Do not write the password where others could find it. A password manager is the 
 
 The browser remembers your location or role on this computer. Change it when you move or hand over, and leave it empty if you do not want to show anything. LFMconnect never reads your position from the device.
 
-You now hear all your talkgroups at the same time. Set how loud each one is with its **Volume** slider. Use a headset, because sound from a loudspeaker can get back into your microphone.
+You now hear all your talkgroups at the same time. Set how loud each one is with its **Volume** slider, or silence one with **Mute**. The button turns yellow and says **Muted** until you press it again. Use a headset, because sound from a loudspeaker can get back into your microphone.
 
 ![The dispatcher screen while the radio Hilltop is receiving](images/dispatcher-receiving.png)
 
 *Each talkgroup has its own panel on the screen, with its radios and dispatcher terminals. Here the radio Hilltop is receiving a call in Rescue 1.*
+
+## Set up your sound
+
+Do this before your first turn, and whenever you change headsets. Choose **Sound settings** above the talkgroup panels to open them.
+
+![The sound settings](images/sound-settings.png)
+
+1. Under **Microphone** and **Speaker**, choose your headset.
+2. Choose **Test speaker**. You should hear two low tones. Set **Volume of everything** to suit you.
+3. Speak normally and look at **Your voice**. Move **Microphone level** until the bar stays green while you speak.
+4. Choose **Test microphone** and speak for 3 seconds. You then hear your own voice. Nobody else hears the test.
+
+The browser remembers these choices on this computer.
+
+- **Firefox** may show only the default speaker at first. Choose **Other speakers…** to pick another.
+- **Some browsers cannot choose the speaker,** for example on Android phones. The page then says so. Choose the speaker in the computer's own sound settings.
+- **If your headset is unplugged while you talk,** your turn ends, so that you do not talk without being heard. LFMconnect changes to the default microphone and tells you. When you plug the headset in again, it is used again.
 
 ## Talk
 
@@ -100,9 +134,9 @@ The change affects everyone who uses that radio, so tell the others first.
 
 ## Use a phone or tablet
 
-### Today: the phone's browser
+### In the phone's browser
 
-The same web address works in a phone's browser, with the same buttons. Keep the page open and the screen on. If you lock the phone or switch to another app, talking ends and the sound may stop.
+The same web address works in the browser of any phone or tablet, with the same buttons. Keep the page open and the screen on. If you lock the phone or switch to another app, talking ends and the sound may stop.
 
 ![The dispatcher screen in a phone-sized window](images/dispatcher-phone.png)
 
@@ -110,26 +144,64 @@ The same web address works in a phone's browser, with the same buttons. Keep the
 
 This has been checked in a phone-sized browser window, but not yet on real phones.
 
-### Planned: the Android app
+### The Android app (test build)
 
-An Android app is being built. It will be a mobile dispatcher terminal: sign in, listen, talk and change channels. The aim is that it also keeps the sound on with the screen off, and works with a Bluetooth headset's talk button. This guide will get step-by-step instructions when the app is ready to install.
+The app is a mobile dispatcher terminal for phones with Android 8 or newer. It keeps playing your talkgroups when the screen is off.
+
+**This is an early test build.** It has been tried on a simulated Android phone, but not yet on a real one. Changing channels, volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
+
+**Install the app**
+
+1. Get the file `LFMconnect Android v0.1.0 test.apk`, or a newer one, from the person who runs your cluster. Do not install it from anywhere else.
+2. Copy it to the phone and open it.
+3. Android asks if it may install apps from this source. Allow it, and choose to install.
+
+**Sign in**
+
+1. If you have a new invitation, first open its link in a web browser and choose your password. The app cannot do this.
+2. Open the app. Type the web address of your cluster, for example `lfmconnect.example.org`, your email or cluster handle, and your password. Fill in the one-time code only if you use an authenticator app.
+3. Choose **Sign in**. Allow the microphone, so that you can talk, and notifications, so that you see if listening stops.
+
+If the app shows **Unknown certificate**, choose **Cancel** and ask the control node admin. Continue only if they confirm the code on the screen.
+
+**Listen and talk**
+
+![The Android app](images/android-app.png)
+
+*Left: receiving another user. Right: you are talking.*
+
+1. Tap a talkgroup panel to choose it. Its name appears above the large button.
+2. Hold **Hold to talk**. Wait until the button says **Talk now**, then speak.
+3. Release the button when you have finished.
+
+Tap **Set your location or role** to tell others where you are or what you do. Tap a radio's channel to change it.
+
+- **Keep the app on the screen while you talk.** Your turn ends if the screen turns off, another app opens or a phone call starts.
+- **If your turn is cut off,** the button says **Release the button**. Release it and press again.
+- **After 12 hours you are signed out.** The phone stops listening and shows a notification. Sign in again. A later version of the app will keep ordinary dispatchers signed in for 30 days.
+- **After the phone restarts,** open the app again. It does not start by itself.
+
+The app cannot yet use a headset's talk button, talk with the screen off, or manage users and radios.
 
 ## Finish
 
-Choose **Sign out**, especially on a shared computer. You are signed out automatically 12 hours after signing in. You may also have to sign in again after the system has been updated.
+Choose **Sign out**, especially on a shared computer. You are signed out automatically 12 hours after signing in. A cluster manager can also sign you out. If the system is restarted or updated, the sound breaks for a moment, but you stay signed in.
 
 ## If something goes wrong
 
 | Problem | What to do |
 | --- | --- |
-| No sound | Check the talkgroup's volume, the computer's volume and that the right headset is chosen. Then click anywhere on the page |
-| The talk button is grey | The browser cannot use the microphone. Allow it in the browser's settings for this page, then reload |
+| No sound | Check that the talkgroup is not muted. Then open **Sound settings**, check the speaker and the volume, and choose **Test speaker**. Check the computer's own volume too |
+| The talk button is grey | The browser cannot use a microphone. Connect one, or allow it in the browser's settings for this page. Then choose it under **Sound settings** |
+| Others hear you badly | Open **Sound settings**. Check that the right microphone is chosen, set its level and use **Test microphone** |
+| "The microphone you chose is not available" | Your headset is disconnected, so the default microphone is used. Connect the headset again or choose another |
 | "Someone else is talking" | Wait until they have finished |
 | "Your transmission was cut off" | You reached the time limit or the connection broke. Release and press again |
 | "Offline, reconnecting…" | Check your internet connection. LFMconnect keeps trying by itself |
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
 | "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |
 | "You have no talkgroups yet" | Ask a cluster manager for access |
+| You lost your phone or computer | Tell a cluster manager at once. They can sign it out at once. If someone may know your password, ask for a new invitation too |
 | Forgotten password | Contact a cluster manager. They send you a new invitation link, and you choose a new password |
 
 If LFMconnect does not work, use your organisation's normal backup, such as a radio at hand or the phone.
@@ -138,6 +210,7 @@ If LFMconnect does not work, use your organisation's normal backup, such as a ra
 
 These are in the design but not in the test version:
 
+- Staying signed in for 30 days in the phone app. Anyone with admin rights will still sign in again after 12 hours.
 - Looking up another user's contact details by their cluster handle.
 - Joining talkgroups together for a time, called a patch.
 - Choosing another key or a foot pedal for talking.

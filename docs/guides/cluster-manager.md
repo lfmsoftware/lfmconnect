@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
@@ -108,12 +108,23 @@ Use this when a user has forgotten their password, or when an invitation was los
 
 You cannot do this for yourself. If you are the only cluster manager, keep your own password and authenticator key safe.
 
+## Sign someone out at once
+
+Use this when someone has lost a phone or left a shared computer signed in. Under **Management**, **Active sign-ins** shows every sign-in: who, on what device, and when it ends.
+
+![The active sign-ins table](images/active-sign-ins.png)
+
+1. Find the right row and choose **End now**. The connection breaks at once, and so does any transmission.
+2. If someone else may know the password, also choose **New invitation** for that user. With only **End now**, anyone who knows the password can sign in again.
+
+Sign-ins end by themselves after 12 hours. In the phone app, ordinary dispatchers will stay signed in for 30 days once the app has been updated, so check this list when a phone is lost.
+
 ## Remove someone's access
 
 1. Under **Management**, find the person in the **Users** table.
 2. Choose **Disable**.
 
-The person is signed out at once. Do this as soon as someone leaves, or loses a device that is signed in. **Enable** gives the access back. You cannot disable yourself.
+The person is signed out at once. Do this as soon as someone leaves. **Enable** gives the access back. You cannot disable yourself.
 
 ## See what has happened
 

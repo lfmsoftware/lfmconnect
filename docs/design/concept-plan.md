@@ -1,6 +1,6 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.23 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.24 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 ## Vision and goals
 
@@ -77,6 +77,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | A front proxy such as Cloudflare’s free plan to be considered for the user web address |
 | 22 Dec 2026 | Very first test: one control node and two dispatcher terminals. Android client starts now, also as a mobile dispatcher terminal. User guides for five roles: cluster manager, dispatcher, talkgroup admin, control node admin, radio node admin |
 | 22 Dec 2026 | Dispatcher UI: each talkgroup is a panel (a dedicated area of the screen) showing its radios and other dispatcher terminals. Dispatcher terminals show a manually entered location or role name to other dispatchers; no GPS position at this stage |
+| 22 Dec 2026 | Phone sign-ins last 30 days for ordinary dispatchers, 12 hours with admin rights. Control node admins can end a user’s sign-in and connection at once |
 
 ## System architecture
 
@@ -216,6 +217,8 @@ A right granted at network-type level covers every talkgroup and radio node of t
 
 A user signs in with either their email or their cluster handle, plus their password or passkey and MFA where their rights require it. Both sign-in names must therefore be **unique across the whole cluster**, compared without regard to letter case.
 
+**Sign-in duration (decided).** On phones, an ordinary dispatcher’s sign-in lasts 30 days, so a mobile terminal keeps listening through long duties. Anyone with admin rights signs in again after 12 hours. A control node admin can end any user’s sign-in and drop their connection at once, for example when a phone is lost.
+
 **Personal data.** Name, email and phone are personal data. Cluster dispatchers can look up a user’s details by their cluster handle (decided). As a proposal: dispatcher screens show only the cluster handle and, where relevant, the callsign or RHA68 handle by default, and full details appear only on an explicit lookup. Each lookup is logged. Users without dispatcher or management rights cannot see other users’ contact details. These rules are covered by the GDPR study together with recordings.
 
 **Master sysop is a scoped right.** Master sysop is not a global role. It is granted on a talkgroup or on a network type.
@@ -233,7 +236,7 @@ A user signs in with either their email or their cluster handle, plus their pass
 | Cluster manager (“cluster master”) | Cluster management, at cluster level | Approves control nodes, appoints cluster managers, master sysops and other admins, grants the cross-connect right, holds part of the recovery key |
 | Dispatcher | Listen, talk and change channel on their talkgroups and radio nodes; look up user details by cluster handle | Runs traffic from a web dispatcher workstation or the Android app as a mobile dispatcher terminal |
 | Talkgroup admin | Manage talkgroups, scoped to talkgroups or a network type | Creates and edits talkgroups, sets floor mode, adds members and grants listen and talk on them |
-| Control node admin (“core node admin”) | Control node operation (new individually grantable management right) | Has server access (operating system and container) to install, update and back up control nodes, and the in-system right to see their health and start updates. Cannot approve a node joining or grant rights; those stay with cluster managers |
+| Control node admin (“core node admin”) | Control node operation (new individually grantable management right) | Has server access (operating system and container) to install, update and back up control nodes, and the in-system right to see their health, start updates, and end any user’s sign-in and connection at once. Cannot approve a node joining or grant rights; those stay with cluster managers |
 | Radio node admin | Radio node management, scoped to radio nodes or a network type | Enrols and replaces radio nodes, assigns card and radio profiles, runs on-air tests with site volunteers |
 
 Master sysop stays a separate right that only cluster managers grant; a talkgroup admin does not get it automatically, but often holds it too. Master sysop is not a separate guide in this list. Its tasks (emergency cross-connect and recording activation) are covered in the talkgroup admin and cluster manager guides.
