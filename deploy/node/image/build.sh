@@ -123,5 +123,5 @@ mv "$work/bundle" "$bundle"
 	[ ! -f "$bundle/boot.img" ] || printf '\n[image.boot]\nfilename=boot.img\n'
 } >"$bundle/manifest.raucm"
 # Signing is done without root.
-[ -z "${SUDO_UID:-}" ] || chown -R "$SUDO_UID:$SUDO_GID" "$bundle" "$out".*
+[ -z "${SUDO_UID:-}" ] || chown -R "$SUDO_UID:${SUDO_GID:-}" "$bundle" "$out".*
 ls -l "$out".* "$bundle"
