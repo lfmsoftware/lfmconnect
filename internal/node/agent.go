@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -36,12 +37,15 @@ type Agent struct {
 	keyer *keyer
 	log   *slog.Logger
 	enc   *opus.Encoder
+	// updates is nil on nodes that do not update themselves.
+	updates *Updater
 
 	// out holds messages for the current connection.
 	out chan outMessage
 
 	// These belong to the radio loop.
 	receiving bool
+	busy      atomic.Bool // also read by the updater
 	deviceOK  bool
 	encoded   []byte
 }
@@ -70,6 +74,15 @@ func NewAgent(id *Identity, port radio.Port, maxTX time.Duration, log *slog.Logg
 	return a, nil
 }
 
+// UpdateFrom lets the node update itself. Call it before Run.
+func (a *Agent) UpdateFrom(platform, inbox, stateFile string) {
+	a.updates = &Updater{
+		Platform: platform, Inbox: inbox, StateFile: stateFile, Log: a.log,
+		Busy:   a.busy.Load,
+		Report: func(s link.UpdateStatus) { a.send(link.FromNode{Update: &s}) },
+	}
+}
+
 // Run keeps the radio connected until ctx ends. It always releases PTT before
 // it returns.
 func (a *Agent) Run(ctx context.Context) error {
@@ -81,6 +94,11 @@ func (a *Agent) Run(ctx context.Context) error {
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	if u := a.updates; u != nil {
+		u.Address, u.Client = a.id.Address, client
+		u.Linked(false)
+		go u.Run(ctx)
+	}
 	radioDone := make(chan struct{})
 	go func() {
 		defer close(radioDone)
@@ -131,8 +149,18 @@ func (a *Agent) connect(ctx context.Context, client *http.Client) error {
 	for len(a.out) > 0 {
 		<-a.out // left over from the previous connection
 	}
-	a.send(link.FromNode{Hello: &link.Hello{Version: version.Version, Capabilities: a.port.Capabilities()}})
+	hello := link.Hello{Version: version.Version, Capabilities: a.port.Capabilities()}
+	if a.updates != nil {
+		hello.Platform = a.updates.Platform
+	}
+	a.send(link.FromNode{Hello: &hello})
 	a.log.Info("connected to the control node", "address", a.id.Address)
+	if a.updates != nil {
+		status := a.updates.Status()
+		a.send(link.FromNode{Update: &status})
+		a.updates.Linked(true)
+		defer a.updates.Linked(false)
+	}
 
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -206,6 +234,8 @@ func (a *Agent) read(ctx context.Context, conn *websocket.Conn) error {
 			return fmt.Errorf("unreadable message from the control node: %w", err)
 		}
 		switch {
+		case m.Update != nil && a.updates != nil:
+			a.updates.Offer(ctx, *m.Update)
 		case m.Beat != nil:
 			a.keyer.beat(*m.Beat)
 		case m.SetChannel != 0:
@@ -255,6 +285,7 @@ func (a *Agent) radioLoop(ctx context.Context) {
 			}
 		case <-check.C:
 			a.keyer.check()
+			a.busy.Store(a.receiving || a.port.PTT())
 			report(false)
 		case <-full.C:
 			report(true)

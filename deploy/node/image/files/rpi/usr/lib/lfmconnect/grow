@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Gives the rest of the memory card to the data partition, at the first start.
+# The card has the old kind of partition table, because every Raspberry Pi can
+# start from it.
+set -eu
+disk=/dev/$(lsblk -nro PKNAME /dev/disk/by-partuuid/4c464d32-05 | head -n 1)
+case $disk in *[0-9]) data=${disk}p7 ;; *) data=${disk}7 ;; esac
+total=$(blockdev --getsz "$disk")
+start=$(cat "/sys/class/block/${data#/dev/}/start")
+now=$(cat "/sys/class/block/${data#/dev/}/size")
+if [ $((total - start - now)) -gt 65536 ]; then
+	echo ', +' | sfdisk -q --no-reread --force -N 4 "$disk"
+	echo ', +' | sfdisk -q --no-reread --force -N 7 "$disk"
+	partx -u --nr 7 "$disk"
+fi
+# Also after a power cut between the two steps. It does nothing when it fits.
+e2fsck -fp "$data" || [ $? -le 1 ]
+resize2fs "$data"

@@ -1,0 +1,123 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Runs from the USB stick: copies the radio node to the computer's own disk.
+# Nothing is erased before a person has typed the word ERASE.
+set -u
+stick=$(lsblk -nrpo PKNAME "$(findmnt -nvo SOURCE /)" 2>/dev/null | head -n 1)
+[ -n "$stick" ] || stick=/dev/$(basename "$(readlink -f "/sys/dev/block/$(mountpoint -d /)/..")")
+
+finish() {
+	printf '\n%s\nPress Enter to turn the computer off.\n' "$1"
+	read -r _
+	systemctl poweroff
+	exit 0
+}
+fail() { finish "The installation did not succeed: $1"; }
+
+disks() { # path, size in bytes and model of each usable internal disk
+	for d in $(lsblk -dnrpo PATH,TYPE | awk '$2 == "disk" { print $1 }'); do
+		name=${d#/dev/}
+		[ "$d" != "$stick" ] || continue
+		case $name in *boot[0-9]* | *rpmb* | loop* | ram* | zram* | nbd* | fd*) continue ;; esac
+		[ "$(cat "/sys/block/$name/removable")" = 0 ] || continue
+		[ "$(cat "/sys/block/$name/ro")" = 0 ] || continue
+		[ "$(lsblk -dnro TRAN "$d")" != usb ] || continue
+		size=$(blockdev --getsize64 "$d") || continue
+		[ "$size" -ge 7000000000 ] || continue
+		echo "$d $size $(lsblk -dno MODEL "$d" | tr -s ' ')"
+	done
+}
+
+printf '\033[2J\033[H'
+cat <<TEXT
+LFMconnect radio node $(. /usr/lib/lfmconnect/image.env && echo "$LFM_IMAGE_VERSION"): installation
+(c) 2026 Kauto Huopio OH2LFM. Free software, GNU GPL version 2 or later.
+No warranty, to the extent permitted by law.
+
+This turns the computer into an LFMconnect radio node. The computer can then no
+longer be used for anything else.
+
+TEXT
+
+list=$(disks)
+count=$(printf %s "$list" | grep -c .)
+if [ "$count" = 0 ]; then
+	fail "no internal disk of at least 8 GB was found."
+fi
+echo "Internal disks:"
+n=0
+printf '%s\n' "$list" | while read -r d size model; do
+	n=$((n + 1))
+	echo
+	echo "  $n) ${model:-disk} ($((size / 1000000000)) GB, $d)"
+	lsblk -nrpo TYPE,SIZE,FSTYPE,LABEL "$d" | awk '$1 == "part" { printf "       now has: %s %s %s\n", $2, $3, $4 }'
+done
+echo
+choice=1
+if [ "$count" -gt 1 ]; then
+	printf 'Which disk? Type its number: '
+	read -r choice
+fi
+case $choice in '' | *[!0-9]*) fail "no disk was chosen." ;; esac
+line=$(printf '%s\n' "$list" | sed -n "${choice}p")
+[ -n "$line" ] || fail "there is no disk $choice."
+disk=${line%% *}
+
+cat <<TEXT
+
+EVERYTHING on disk $choice will be erased, and it cannot be undone.
+To go on, type the word ERASE and press Enter. To stop, only press Enter.
+
+TEXT
+printf '> '
+read -r answer
+[ "$answer" = ERASE ] || finish "Nothing was changed."
+
+case $disk in *[0-9]) p=${disk}p ;; *) p=$disk ;; esac
+case $stick in *[0-9]) s=${stick}p ;; *) s=$stick ;; esac
+set -e
+trap 'fail "see the message above. The disk may be erased already."' EXIT
+echo "Preparing the disk..."
+for part in $(lsblk -nrpo PATH "$disk" | tac); do wipefs -qa "$part"; done
+sfdisk -q --wipe always --wipe-partitions always "$disk" <<TABLE
+label: gpt
+size=256MiB, type=uefi, name=lfm-esp
+size=2GiB, type=linux, name=lfm-a
+size=2GiB, type=linux, name=lfm-b
+type=linux, name=lfm-data
+TABLE
+udevadm settle
+mkfs.vfat -F 32 -n LFM-BOOT "${p}1" >/dev/null
+mkfs.ext4 -qF -L lfm-data "${p}4"
+
+echo "Copying the system. This takes a few minutes..."
+size=$(blockdev --getsize64 "${s}2")
+dd if="${s}2" of="${p}2" bs=4M conv=fsync status=none
+echo "Checking the copy..."
+echo 3 >/proc/sys/vm/drop_caches
+cmp -n "$size" "${s}2" "${p}2"
+
+mkdir -p /run/lfm/efi
+mount "${p}1" /run/lfm/efi
+cp -r /usr/lib/lfmconnect/efi/EFI /run/lfm/efi/
+grub-editenv /run/lfm/efi/EFI/debian/grubenv create
+grub-editenv /run/lfm/efi/EFI/debian/grubenv set "ORDER=A B" A_OK=1 A_TRY=0 B_OK=0 B_TRY=0 GOOD=A
+umount /run/lfm/efi
+
+# The enrolment code moves to the disk, so the stick can be used again.
+mount "${p}4" /data
+/usr/lib/lfmconnect/setup installer
+found=$(cat /data/node/enrol.txt 2>/dev/null || true)
+umount /data
+sync
+trap - EXIT
+set +e
+if [ -n "$found" ]; then
+	finish "Ready. When the computer is off, remove the USB stick, connect the network
+cable and turn the computer on. It then joins your LFMconnect network by itself."
+fi
+finish "Ready, but there was no enrolment code on the USB stick. Copy the file
+lfmconnect-enrol.txt to another USB stick, put that stick in this computer and
+turn the computer on."

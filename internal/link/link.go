@@ -40,12 +40,17 @@ type FromNode struct {
 	Status *Status `json:"status,omitempty"`
 	// Timeout names a talk spurt that the node's time-out timer cut off.
 	Timeout uint64 `json:"timeout,omitempty"`
+	// Update is sent by nodes that can update themselves, on every change.
+	Update *UpdateStatus `json:"update,omitempty"`
 }
 
 // Hello introduces a radio node.
 type Hello struct {
 	Version      string             `json:"version"`
 	Capabilities radio.Capabilities `json:"capabilities"`
+	// Platform is the kind of image the node was installed from, if any. Only
+	// those nodes update themselves.
+	Platform string `json:"platform,omitempty"`
 }
 
 // Status is the radio's actual state, sent on every change.
@@ -60,6 +65,8 @@ type Status struct {
 type ToNode struct {
 	Beat       *Beat `json:"beat,omitempty"`
 	SetChannel int   `json:"setChannel,omitempty"`
+	// Update offers a newer version.
+	Update *UpdateOffer `json:"update,omitempty"`
 }
 
 // Beat is the control node's heartbeat.

@@ -40,6 +40,7 @@ func (s *Server) nodeHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+link.EnrolPath, s.enrolNode)
 	mux.HandleFunc("GET "+link.NodePath, s.serveNode)
+	mux.HandleFunc("GET "+link.UpdatePath, s.serveUpdate)
 	return mux
 }
 
@@ -108,6 +109,7 @@ type radioLink struct {
 	spurt  uint64
 	hello  link.Hello
 	status link.Status
+	update link.UpdateStatus
 }
 
 func (l *radioLink) member() string { return "radio:" + l.radio.ID }
@@ -144,14 +146,19 @@ func (l *radioLink) snapshot() (link.Hello, link.Status) {
 	return l.hello, l.status
 }
 
-func (s *Server) serveNode(w http.ResponseWriter, r *http.Request) {
+// acceptedNode checks the certificate of a radio node.
+func (s *Server) acceptedNode(r *http.Request) (radioID string, keyHash []byte, ok bool) {
 	if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
-		http.Error(w, "a radio node certificate is required", http.StatusForbidden)
-		return
+		return "", nil, false
 	}
 	cert := r.TLS.PeerCertificates[0]
-	radioID, keyHash := cert.Subject.CommonName, link.KeyHash(cert)
-	if !acceptsKey(s.store.State(), radioID, keyHash) {
+	radioID, keyHash = cert.Subject.CommonName, link.KeyHash(cert)
+	return radioID, keyHash, acceptsKey(s.store.State(), radioID, keyHash)
+}
+
+func (s *Server) serveNode(w http.ResponseWriter, r *http.Request) {
+	radioID, keyHash, ok := s.acceptedNode(r)
+	if !ok {
 		http.Error(w, "this radio node is not accepted", http.StatusForbidden)
 		return
 	}
@@ -289,6 +296,12 @@ func (s *Server) readNode(ctx context.Context, l *radioLink) error {
 			if changed {
 				s.nudgeBrowsers()
 			}
+		case m.Update != nil:
+			l.mu.Lock()
+			l.update = *m.Update
+			l.mu.Unlock()
+			s.log.Info("update of a radio node", "radio", l.radio.Name, "state", m.Update.State, "version", m.Update.Version)
+			s.nudgeBrowsers()
 		case m.Timeout != 0:
 			s.log.Warn("the time-out timer cut a transmission", "radio", l.radio.Name)
 			s.audit(l.member(), "transmit time-out", l.radio.Name)

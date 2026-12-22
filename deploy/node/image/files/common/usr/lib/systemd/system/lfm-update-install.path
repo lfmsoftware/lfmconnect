@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[Unit]
+Description=Install a new version
+# Without this, the unit would have to start before the services it waits for.
+DefaultDependencies=no
+Conflicts=shutdown.target
+Before=shutdown.target
+After=lfm-boot.service
+Requires=lfm-boot.service
+
+[Path]
+PathExists=/data/node/update/bundle.raucb
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,154 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Installs new versions, and goes back when a new version does not work. Runs as
+# root; the radio node itself has no rights to change the system.
+#
+#   updater boot      at every start: which version runs, and is it on trial?
+#   updater install   verifies and installs the update file from the radio node
+#   updater restart   starts the new version
+#   updater trial     keeps the new version if it reaches its control node, and
+#                     otherwise restarts into the previous one
+#
+# RAUC verifies the signature and writes the unused system partition. The state
+# for the radio node is in /run/lfmconnect/update, which only root can write.
+set -eu
+. /usr/lib/lfmconnect/image.env
+state=/data/system
+inbox=/data/node/update
+trial_time=900 # seconds to reach the control node
+
+say() { # say STATE [VERSION]
+	printf '%s %s\n' "$1" "${2:-}" >/run/lfmconnect/update.new
+	chmod 0644 /run/lfmconnect/update.new
+	mv /run/lfmconnect/update.new /run/lfmconnect/update
+}
+read_file() { cat "$1" 2>/dev/null || true; }
+save() { # save TEXT FILE, safely against a power cut
+	printf '%s\n' "$1" >"$2.new"
+	sync "$2.new"
+	mv "$2.new" "$2"
+	sync "$state"
+}
+slot=$(sed -n 's/.*rauc\.slot=\([AB]\).*/\1/p' /proc/cmdline)
+
+keep() {
+	rauc status mark-active booted
+	rauc status mark-good booted
+	/usr/lib/lfmconnect/keep-slot "$slot"
+	save "$LFM_IMAGE_VERSION" "$state/confirmed-$slot"
+	rm -f "$state/pending" "$state/installed" "$state/attempted"
+}
+failed() { # failed VERSION
+	save "$1 $(date +%s)" "$state/failed"
+	rm -f "$state/pending" "$state/installed" "$state/attempted"
+	say failed "$1"
+}
+
+case ${1:-} in
+boot)
+	rm -f "$inbox/restart" "$inbox/linked"
+	pending=$(read_file "$state/pending")
+	other=B
+	[ "$slot" = B ] && other=A
+	if [ -n "$pending" ] && [ "$pending" = "$LFM_IMAGE_VERSION" ] && [ -f "$state/confirmed-$other" ]; then
+		echo "version $LFM_IMAGE_VERSION is on trial"
+		say trial "$LFM_IMAGE_VERSION"
+		systemctl start --no-block lfm-update-trial.service
+		exit 0
+	fi
+	if [ "$pending" != "$LFM_IMAGE_VERSION" ] && [ ! -f "$state/installed" ]; then
+		pending= # the power was cut while installing; the update starts over
+	fi
+	if [ -n "$pending" ] && [ "$pending" != "$LFM_IMAGE_VERSION" ] && [ ! -f "$state/attempted" ] && [ "$LFM_PLATFORM" = rpi ]; then
+		# The power was cut before the restart. A Raspberry Pi starts the new
+		# version only when it is asked to.
+		say ready "$pending"
+		exit 0
+	fi
+	keep
+	if [ -n "$pending" ] && [ "$pending" != "$LFM_IMAGE_VERSION" ]; then
+		echo "version $pending did not work, so this is $LFM_IMAGE_VERSION again"
+		failed "$pending"
+	elif [ -s "$state/failed" ]; then
+		say failed "$(cut -d' ' -f1 "$state/failed")"
+	else
+		say idle
+	fi
+	;;
+install)
+	# Out of reach of the radio node, on the same file system.
+	rm -f "$state/bundle.raucb"
+	mv -T "$inbox/bundle.raucb" "$state/bundle.raucb"
+	trap 'rm -f "$state/bundle.raucb"' EXIT
+	if [ -L "$state/bundle.raucb" ] || [ ! -f "$state/bundle.raucb" ]; then
+		echo "the update is not a file"
+		exit 1
+	fi
+	chown root:root "$state/bundle.raucb"
+	chmod 0600 "$state/bundle.raucb"
+	if [ -f "$state/pending" ]; then
+		echo "another version is already waiting"
+		exit 1
+	fi
+	say installing
+	if ! info=$(rauc info --output-format=shell "$state/bundle.raucb"); then
+		echo "the update is damaged, or its signature is wrong"
+		failed unknown
+		exit 1
+	fi
+	version=$(printf '%s\n' "$info" | sed -n "s/^RAUC_MF_VERSION='\(.*\)'$/\1/p")
+	case $version in
+	v[0-9]*) ;;
+	*) echo "the update has no usable version" && failed unknown && exit 1 ;;
+	esac
+	# An old version is properly signed too, but may have known faults.
+	if ! dpkg --compare-versions "${version#v}" gt "${LFM_IMAGE_VERSION#v}"; then
+		echo "refused $version, because it is not newer than $LFM_IMAGE_VERSION"
+		failed "$version"
+		exit 1
+	fi
+	other=B
+	[ "$slot" = B ] && other=A
+	rm -f "$state/confirmed-$other" "$state/installed" "$state/attempted" "$state/failed"
+	# With this written first, a power cut after RAUC has finished still
+	# counts as a trial.
+	save "$version" "$state/pending"
+	if ! rauc install "$state/bundle.raucb" || ! /usr/lib/lfmconnect/after-install "$other"; then
+		failed "$version"
+		exit 1
+	fi
+	save "$version" "$state/installed"
+	say ready "$version"
+	;;
+restart)
+	rm -f "$inbox/restart"
+	pending=$(read_file "$state/pending")
+	[ -n "$pending" ] || exit 0
+	systemctl stop lfm-node.service # releases PTT
+	save "$pending" "$state/attempted"
+	say restarting "$pending"
+	/usr/lib/lfmconnect/restart-into-new
+	;;
+trial)
+	waited=0 linked=0
+	while [ $waited -lt $trial_time ]; do
+		sleep 10
+		waited=$((waited + 10))
+		if [ -e "$inbox/linked" ]; then linked=$((linked + 1)); else linked=0; fi
+		if [ $linked -ge 3 ]; then
+			keep
+			rm -f "$state/failed"
+			echo "version $LFM_IMAGE_VERSION works"
+			say idle
+			exit 0
+		fi
+	done
+	echo "version $LFM_IMAGE_VERSION did not reach its control node; going back"
+	systemctl stop lfm-node.service
+	save "$LFM_IMAGE_VERSION" "$state/attempted"
+	/usr/lib/lfmconnect/restart-into-old
+	;;
+*) exit 2 ;;
+esac

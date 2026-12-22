@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[Unit]
+Description=Go back if the new version does not work
+After=lfm-boot.service
+
+[Service]
+Type=exec
+ExecStart=/usr/lib/lfmconnect/updater trial

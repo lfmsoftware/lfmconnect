@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -42,6 +43,7 @@ func run() error {
 		dir         = flag.String("data", envOr("LFM_DATA", "data-node"), "folder for the node's identity (LFM_DATA)")
 		enrolFile   = flag.String("enrol", envOr("LFM_ENROL_FILE", ""), "file with an enrolment code; it is used once and then deleted (LFM_ENROL_FILE)")
 		driver      = flag.String("driver", envOr("LFM_DRIVER", "simulated"), "radio interface driver; only \"simulated\" exists so far (LFM_DRIVER)")
+		platform    = flag.String("platform", envOr("LFM_PLATFORM", ""), "kind of image that this node runs from, \"pc\" or \"rpi\"; the node then updates itself (LFM_PLATFORM)")
 		maxTX       = flag.Duration("max-tx", defaultMaxTX, "time-out timer: the longest single transmission")
 		simCalls    = flag.Duration("sim-calls", 0, "simulated radio: make a call this often")
 		simParrot   = flag.Bool("sim-parrot", false, "simulated radio: play every transmission back")
@@ -71,6 +73,9 @@ func run() error {
 	agent, err := node.NewAgent(id, port, *maxTX, log)
 	if err != nil {
 		return err
+	}
+	if *platform != "" {
+		agent.UpdateFrom(*platform, filepath.Join(*dir, "update"), "/run/lfmconnect/update")
 	}
 	return agent.Run(ctx)
 }

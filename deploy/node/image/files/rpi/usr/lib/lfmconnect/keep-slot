@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The Raspberry Pi starts the partition that autoboot.txt names, and the other
+# one only when it is asked to. So the file changes only after a new version has
+# proved that it works, and a failed one is left behind by any restart.
+set -eu
+slot=${1:?A or B}
+dir=/run/lfm-autoboot
+mkdir -p $dir
+mount -t vfat -o rw,sync,nodev,nosuid,noexec /dev/disk/by-partuuid/4c464d32-01 $dir
+trap 'umount $dir' EXIT
+/usr/lib/lfmconnect/autoboot "$slot" >/run/lfm-autoboot.txt
+if ! cmp -s /run/lfm-autoboot.txt $dir/autoboot.txt; then
+	# The length never changes, so this writes one sector in place. A power cut
+	# then leaves either the old or the new contents.
+	dd if=/run/lfm-autoboot.txt of=$dir/autoboot.txt bs=512 conv=notrunc,fsync status=none
+fi

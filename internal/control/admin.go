@@ -111,6 +111,8 @@ type adminRadio struct {
 	Online    bool   `json:"online"`
 	Version   string `json:"version"`
 	Driver    string `json:"driver"`
+	// Update is the state of an update in progress, or of a failed one.
+	Update *link.UpdateStatus `json:"update,omitempty"`
 }
 
 // signIns lists the sign-ins that still work, the newest first.
@@ -196,6 +198,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		if l != nil {
 			hello, _ := l.snapshot()
 			ar.Online, ar.Version, ar.Driver = true, hello.Version, hello.Capabilities.Driver
+			ar.Update = l.updating()
 		}
 		out.Radios = append(out.Radios, ar)
 	}

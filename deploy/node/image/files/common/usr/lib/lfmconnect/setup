@@ -1,0 +1,69 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Takes over the files that a person put on the setup drive: the USB stick or
+# the memory card. Runs once at every start, before the radio node.
+#
+#   an enrolment code      a text file with "enrol" in its name
+#   admin-password.txt     lets the user lfmadmin sign in with a keyboard
+#
+# The installer uses it too, with the new disk at /data.
+set -u
+media=/run/lfm-media
+install -d -m 0700 /data/system
+id=$(id -u lfm-node):$(id -g lfm-node)
+install -d -m 0700 /data/node /data/node/update
+chown -h "$id" /data/node /data/node/update
+
+mkdir -p $media
+for dev in $(lsblk -rnpo PATH,FSTYPE,PARTLABEL | awk '$2 == "vfat" && $3 != "lfm-esp" { print $1 }'); do
+	# Read-only first, so that other people's drives stay untouched.
+	mount -t vfat -o ro,nodev,nosuid,noexec "$dev" $media || continue
+	enrol='' password=''
+	for f in "$media"/*; do
+		[ -f "$f" ] || continue
+		[ "$(stat -c %s "$f")" -le 4096 ] || continue
+		case $(basename "$f" | tr '[:upper:]' '[:lower:]') in
+		*enrol*.txt) if tr -d '\357\273\277\r' <"$f" | grep -q '^ *lfm1\.'; then enrol=$f; fi ;;
+		admin-password*.txt) password=$f ;;
+		esac
+	done
+	if [ -n "$enrol$password" ] && mount -o remount,rw $media; then
+		if [ -n "$enrol" ]; then
+			tr -d '\357\273\277\r' <"$enrol" | grep -m1 '^ *lfm1\.' | tr -d ' \n' >/data/system/enrol.new
+			chown "$id" /data/system/enrol.new
+			chmod 0600 /data/system/enrol.new
+			mv -T /data/system/enrol.new /data/node/enrol.txt && sync && rm "$enrol"
+			echo "took over the enrolment code from $dev"
+		fi
+		if [ -n "$password" ]; then
+			word=$(tr -d '\357\273\277\r' <"$password" | head -n 1)
+			if [ "${#word}" -ge 12 ]; then
+				printf %s "$word" | openssl passwd -6 -stdin >/data/system/admin.new &&
+					mv /data/system/admin.new /data/system/admin.hash && sync && rm "$password"
+				echo "took over the administrator's password from $dev"
+			else
+				echo "the administrator's password in $dev is shorter than 12 characters, so it was not used"
+			fi
+		fi
+	fi
+	umount $media
+done
+
+[ "${1:-}" != installer ] || exit 0
+
+# Where the radio node expects its data.
+mkdir -p /var/lib/lfmconnect
+mount --bind /data/node /var/lib/lfmconnect || exit 1
+
+# The system is read-only, so a password can only be laid over the file. Without
+# one, nobody can sign in.
+if [ -s /data/system/admin.hash ]; then
+	umask 077
+	mkdir -p /run/lfm-secret
+	awk -F: -v OFS=: 'NR == FNR { hash = $1; next } $1 == "lfmadmin" { $2 = hash } { print }' \
+		/data/system/admin.hash /etc/shadow >/run/lfm-secret/shadow
+	mount --bind /run/lfm-secret/shadow /etc/shadow
+fi
+exit 0
