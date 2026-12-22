@@ -16,6 +16,11 @@ rules are in [CONTRIBUTING.md](../CONTRIBUTING.md#dependencies-and-licences).
 The packages that these bring along are MIT or BSD too. Checked on 22 December
 2026, for everything that is compiled into the two programs.
 
+## Logo
+
+The letters in the logo are outlines from the typeface Inter (SIL Open Font
+License). No font file is included.
+
 ## Development tools
 
 These run during development and are not part of our programs, so their licences

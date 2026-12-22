@@ -7,7 +7,9 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
-header h1 { font-size: 1.1rem; margin: 0; }
+header h1 { font-size: 1.1rem; margin: 0; display: flex; align-items: center; gap: .75rem; }
+/* The picture is square with empty space around it, so the top and bottom are cut off. */
+header img { width: 5.5rem; height: 3rem; margin-left: -.6rem; object-fit: cover; }
 header .space { flex: 1; }
 main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
 h2 { font-size: 1.15rem; margin: 0; }
