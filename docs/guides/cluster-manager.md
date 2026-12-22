@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.10 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A cluster manager, also called the cluster master, has the highest authority in 
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
 
-**Which release.** The guide describes release 0.1.3. Release 0.1.2 works in the same way. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -89,14 +89,29 @@ The types are never mixed. A user hears a talkgroup only if they have its networ
 
 The test version cannot rename or remove a talkgroup, so check the name before you add it.
 
+### Set the talk time limit
+
+Each talkgroup has a talk time limit, so that a stuck button cannot block it. It is 1 minute at first.
+
+1. Under **Management**, find the **Talkgroups** table.
+2. Choose 15 seconds to 3 minutes under **Talk time limit**. It is saved at once and counts from the next call.
+
+![The Talkgroups table](images/parrot-setting.png)
+
+- **A dispatcher's call ends** at the limit. The page warns them 10 seconds before.
+- **A radio that receives for longer is muted,** for dispatchers and for the other radios, until its channel is quiet. A stuck button on one radio then does not block the talkgroup.
+- **A radio can have a shorter limit of its own,** which a radio node admin sets. The smallest limit in the talkgroup counts for everyone.
+
+Choose a time that is long enough for your longest ordinary message, and tell the dispatchers when you change it.
+
+After somebody has set a limit, the control node cannot go back to release 0.3.0 or older.
+
 ### Add a parrot for sound tests
 
 A parrot is a helper that repeats what was said, so that people hear how they sound. Only a TEST talkgroup can have one.
 
-1. Under **Management**, find the **Talkgroups** table.
-2. Choose **Add** in the **Parrot** column. **Remove** takes the parrot away again.
-
-![The Talkgroups table with a parrot in Test net](images/parrot-setting.png)
+1. In the same **Talkgroups** table, choose **Add** in the **Parrot** column.
+2. **Remove** takes the parrot away again.
 
 Half a second after a call ends, the parrot repeats up to 30 seconds of it to everyone in the talkgroup. It keeps the call in memory only until then, so nothing is recorded.
 

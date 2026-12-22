@@ -1,6 +1,6 @@
 # LFMconnect: radio node admin guide
 
-Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A radio node is a small computer next to one or more radios. It connects them to
 
 **About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes the release that comes after 0.2.0. Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
@@ -16,7 +16,7 @@ A radio node is a small computer next to one or more radios. It connects them to
 - One node can run several radios. Each radio has its own **interface card**, which joins the radio to the computer.
 - Each radio belongs to one talkgroup. It takes its network type, such as RHA68, from the talkgroup.
 - A radio transmits only while the node has a working connection. If the connection breaks, it stops within about a second.
-- The node ends any transmission after 2 minutes.
+- The control node ends each call at the [talk time limit](#set-the-talk-time-limit). The node itself ends any transmission after 2 minutes at the latest.
 - Until you have added a radio to it, a node cannot transmit.
 
 ## Add a radio node
@@ -34,7 +34,7 @@ The code works once, for 7 days. Until it is used, anyone who has it could conne
 
 ## Install the node
 
-Each release has two ready-made images on the [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it.
+Each release after 0.3.0 has two ready-made images on the [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it.
 
 | File | For |
 | --- | --- |
@@ -135,6 +135,19 @@ Then test it with a dispatcher:
 
 With the RIM-Lite, the radio stays on the channel that was set on it by hand.
 
+### Set the talk time limit
+
+Each call has a time limit, so that a stuck button cannot keep a radio on the air. The cluster manager sets it for the talkgroup, 1 minute at first. You can give a radio a shorter one, for example if it gets hot in long transmissions.
+
+1. Under **Management**, find the radio in its node's table.
+2. Choose the time under **Talk time limit**. **As the talkgroup** means that the radio has no limit of its own.
+
+**Change it when nobody talks,** because the radio starts again and any transmission ends. The smallest limit counts for the whole talkgroup, so tell the cluster manager and the dispatchers.
+
+The node's own timer then stops the transmitter 2 seconds after the radio's own limit at the latest, even if the control node does not.
+
+**A radio that receives for longer than the limit is muted** until its channel is quiet, and its panel says **PTT timeout**. If it happens often, look for a stuck button or a disturbance on the channel, or check the squelch.
+
 ### Practise without a card
 
 This works only on a node where you installed the program on Debian or Raspberry Pi OS yourself. There, set `LFM_OPTIONS=-sim-parrot` in `/etc/lfmconnect/node.env` and restart the node. It then offers one simulated card and does not use real ones. The simulated radio plays every call back, so you hear your own words. It has 7 channels, so you can also practise changing them. Empty the setting and restart to use real cards again.
@@ -212,6 +225,7 @@ An image node lets nobody in over the network, and nobody can sign in at its key
 | No interface card to choose | Connect the card and choose **Refresh**. `lfm-node -cards` on the node shows the cards and why one cannot be used |
 | **Not set up** beside a radio | Choose **Set up** and an interface card |
 | "The radio is in use, or its interface card is missing" | Wait until nobody talks. If it does not help, check the card and the squelch setting |
+| "PTT timeout" in the talkgroup panel | The radio has received for too long. See [Set the talk time limit](#set-the-talk-time-limit) |
 | The radio transmits when it should not | Turn off its power at once, and tell the project what happened |
 | Every node is offline | Contact the control node admin |
 | The computer does not start from the stick | Check that it is set to start with UEFI, and choose the stick in its start menu. Write the stick again if it does not help |

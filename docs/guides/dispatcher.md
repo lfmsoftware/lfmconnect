@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.12 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.13 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio time-out, and one turn can last 3 minutes, or 2 with a radio. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -63,8 +63,7 @@ Do not write the password where others could find it. A password manager is the 
 1. Open the web address of your cluster, for example `https://lfmconnect.example.com`.
 2. Sign in with your email or cluster handle and your password. Leave the one-time code empty, unless you use an authenticator app.
 3. Choose **Start listening**.
-4. When the browser asks to use the microphone, allow it. The microphone is sent only while you hold a talk button.
-
+4. When the browser asks to use the microphone, allow it. The microphone is sent only while you talk.
 5. In **Location or role**, type where you are or what you do, for example `Station 2, desk 1` or `Shift leader`. Other dispatchers in your talkgroups see it.
 
 The browser remembers your location or role on this computer. Change it when you move or hand over, and leave it empty if you do not want to show anything. LFMconnect never reads your position from the device.
@@ -97,15 +96,34 @@ The browser remembers these choices on this computer.
 1. Check that nobody is talking in the talkgroup.
 2. Hold down **Hold to talk**.
 3. Wait for the short high tone and the text **You are talking**. Then speak.
-4. Release the button when you have finished.
+4. Release the button when you have finished, or before the time runs out.
 
 ![The dispatcher screen while you are talking](images/dispatcher-talking.png)
 
-*The talkgroup panel is red while others hear you.*
+*The talkgroup panel is red while others hear you. The time left is on its right side.*
 
 You can also hold the **space bar**. It talks to the talkgroup marked **CONNECTED**, whose panel has a blue frame. Click a talkgroup panel to connect to it. You hear all your talkgroups, whichever one is connected.
 
 Two low tones mean that you are not being heard. Release the button, read the message on the screen and try again.
+
+### Know your time limit
+
+Each call has a time limit, so that a stuck button cannot block a channel. It is 1 minute, unless a manager has chosen another limit for the talkgroup or for one of its radios. In a call to several talkgroups, the smallest limit counts.
+
+- The panel shows the **time left** while you talk. Two short tones and a yellow background warn you 10 seconds before the end.
+- At the end the page says **Your talk time ended**. Release the button and press again if you have more to say.
+
+### Talk without holding the button
+
+Tick **Sticky talk button** above the panels. Now one press starts to talk, and the next one stops. It works with the space bar too, and the browser remembers your choice.
+
+![A sticky call with 4 seconds left](images/dispatcher-sticky.png)
+
+*The sticky talk button is on, and the time is about to end.*
+
+- **Look at the panel after you press.** You stay on the air until you press again or the time ends.
+- **You can work in another window** beside the page, and the call goes on. It ends if the page is hidden, for example when you change the browser tab or minimise the window.
+- **After a call has ended by itself,** the page ignores presses for 1 second, so that you do not start again by mistake.
 
 ### Talk to several talkgroups at once
 
@@ -136,8 +154,7 @@ The Android app talks to one talkgroup at a time. This function has not been tri
 
 - **One at a time.** Only one person talks in a talkgroup at a time. You cannot interrupt another user.
 - **You can interrupt a radio.** Your talk button takes priority over a call from a radio. Avoid it: someone who is transmitting on an ordinary radio cannot hear you.
-- **There is a time limit.** One turn can last 3 minutes, or 2 minutes when the talkgroup has a radio. After that you must release and press again.
-- **Stay on the page.** If you switch to another window while talking, your turn ends.
+- **Stay on the page.** If you switch to another window while you hold the button, your turn ends.
 
 ### Test your sound with the parrot
 
@@ -163,6 +180,7 @@ If only radios talk, the parrot stops after five calls. It starts again when a d
 | Receiving, and a name | Green | You hear this person or radio |
 | You are talking | Red | Others hear you |
 | Busy, and a name | Yellow | You pressed the button, but this person is already talking |
+| Radio, its name and PTT timeout | Yellow | This radio has received for longer than the time limit, so it is muted. See below |
 | Offline | None | You have no connection. It comes back by itself |
 
 A talker's name is their cluster handle. Their RHA68 handle or callsign follows in brackets, and then their location or role.
@@ -174,8 +192,15 @@ Under **Radios**, each talkgroup panel shows the state of its radios:
 | ready | The radio is working and quiet |
 | receiving | The radio hears a call |
 | transmitting | The radio is sending |
+| PTT timeout, muted until the channel clears | The radio has received for too long without a pause |
 | offline | The radio node has no connection. Tell the radio node admin |
 | radio interface missing | The radio node works but cannot find its radio card. Tell the radio node admin |
+
+**If a radio is muted,** somebody's talk button may be stuck, or something disturbs the channel. You do not hear that radio, and its call does not go to the other radios. The talkgroup is free for others. The radio comes back by itself when its channel is quiet.
+
+![A radio that is muted](images/radio-timeout.png)
+
+*The radio Hilltop has received for longer than the limit.*
 
 Under **Dispatcher terminals** you see who is connected to the talkgroup right now, with their location or role. Your own row says *this terminal*. A user who can only listen is marked *listens only*. Someone signed in on two devices appears twice.
 
@@ -238,6 +263,7 @@ If the app shows **Unknown certificate**, choose **Cancel** and ask the control 
 Tap **Set your location or role** to tell others where you are or what you do. Tap a radio's channel to change it.
 
 - **Keep the app on the screen while you talk.** Your turn ends if the screen turns off, another app opens or a phone call starts.
+- **The time limit is the same as in the browser.** The app does not show the time left yet, and it does not have the sticky talk button.
 - **If your turn is cut off,** the button says **Release the button**. Release it and press again.
 - **You stay signed in for 30 days,** or for 12 hours if you have management rights. A notification warns you one day before the 30 days end, or one hour before the 12 hours end. Sign out and in again before that, or the phone stops listening.
 - **If a cluster manager ends your sign-in,** the phone stops listening at once and shows a notification. It does not connect again until you sign in.
@@ -263,7 +289,9 @@ After an update, an open page says **The control node has been updated**. Choose
 | "The microphone you chose is not available" | Your headset is disconnected, so the default microphone is used. Connect the headset again or choose another |
 | "Someone else is talking" | Wait until they have finished |
 | "Your call does not reach …" | That talkgroup is busy. The others hear you. Call it again when it is free |
-| "Your transmission was cut off" | You reached the time limit or the connection broke. Release and press again |
+| "Your talk time ended" | You reached the time limit. Press again to go on |
+| "Your transmission was cut off" | The connection broke, or a radio ended the call. Release and press again |
+| Your call stays on after you release the button | **Sticky talk button** is ticked. Press again to stop |
 | "Offline, reconnecting…" | Check your internet connection. LFMconnect keeps trying by itself |
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
 | "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |

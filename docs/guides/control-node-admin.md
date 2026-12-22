@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.12 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.13 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -174,7 +174,7 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 
 An update cuts all audio for a moment, like a restart. People stay signed in. Open pages say that the control node has been updated and offer to reload.
 
-**The radio nodes follow.** From the release after 0.2.0, the control node also brings updates to the radio nodes that were installed from an image. It updates them one at a time, each when its radios have been quiet for 10 minutes. They do not go back if you go back to an older release.
+**The radio nodes follow.** From the release after 0.3.0, the control node also brings updates to the radio nodes that were installed from an image. It updates them one at a time, each when its radios have been quiet for 10 minutes. They do not go back if you go back to an older release.
 
 - Tell the radio node admins before you update.
 - The download is about 280 MB larger than before, because it contains these updates. Check the disk space first.
@@ -183,7 +183,8 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 
 **You cannot always go back to an older release.** The way back is then the backup from step 1.
 
-- **The release after 0.2.0** brings real radio interface cards. Once somebody has added a radio node or changed a radio there, the control node cannot go back to 0.2.0 or older. Afterwards, each radio needs an interface card, so tell the radio node admin before you update.
+- **The release after 0.3.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.
+- **Release 0.3.0** brings real radio interface cards. Once somebody has added a radio node or changed a radio there, the control node cannot go back to 0.2.0 or older. Afterwards, each radio needs an interface card, so tell the radio node admin before you update.
 - **Release 0.1.2.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
 
 ## Back up
