@@ -1,0 +1,41 @@
+# Build output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Local runtime state: databases, logs, recordings
+/data/
+/var/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Secrets and keys must never be committed
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.token
+/secrets/
+
+# Web tooling
+node_modules/
+
+# Editors and operating systems
+.idea/
+.vscode/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Local Go workspace
+go.work
+go.work.sum
