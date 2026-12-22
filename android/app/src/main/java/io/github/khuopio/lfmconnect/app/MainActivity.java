@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 package io.github.khuopio.lfmconnect.app;
@@ -36,10 +36,14 @@ import android.widget.TextView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Scanner;
 
 import io.github.khuopio.lfmconnect.app.RadioService.Talk;
 import io.github.khuopio.lfmconnect.phone.Client;
@@ -85,6 +89,8 @@ public final class MainActivity extends Activity implements ServiceConnection {
             if (service != null) service.signOut();
         });
         findViewById(R.id.place).setOnClickListener(v -> editPlace());
+        findViewById(R.id.about).setOnClickListener(v -> showAbout());
+        findViewById(R.id.about_signed_in).setOnClickListener(v -> showAbout());
         watchButton();
         RadioService.open(this, this);
     }
@@ -215,6 +221,30 @@ public final class MainActivity extends Activity implements ServiceConnection {
     private void loginMessage(String text) {
         service.message = text;
         render();
+    }
+
+    private void showAbout() {
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.about_title, BuildConfig.VERSION_NAME))
+                .setMessage(R.string.about_text)
+                .setPositiveButton(R.string.close, null)
+                .setNeutralButton(R.string.licences, (d, w) -> showLicences())
+                .show();
+    }
+
+    /** Shows the licences of LFMconnect and of the work of others in it. The build collects them. */
+    private void showLicences() {
+        String text;
+        try (InputStream in = getAssets().open("licences.txt"); Scanner s = new Scanner(in, "UTF-8")) {
+            text = s.useDelimiter("\\A").next();
+        } catch (IOException | NoSuchElementException e) {
+            text = e.toString();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.licences)
+                .setMessage(text)
+                .setPositiveButton(R.string.close, null)
+                .show();
     }
 
     /** Turns the core's error text into a sentence. */

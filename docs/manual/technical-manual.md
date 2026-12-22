@@ -1,10 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node and radio node as they are after release 0.1.3, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.1.3. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -281,7 +283,7 @@ Each talkgroup has one floor, and its holder is the only one heard. Users have p
 
 ### Talking to several talkgroups
 
-A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right. It came after release 0.1.2. The Android app talks to one talkgroup at a time.
+A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right. It came with release 0.1.3. The Android app talks to one talkgroup at a time.
 
 - **It is not a cross-connect.** The control node copies the dispatcher's microphone to each chosen talkgroup. Audio that comes in from a talkgroup still goes only to the members of that talkgroup. The dispatcher hears them all, but they do not hear each other.
 - **Each talkgroup has a turn of its own**, with its own number, heartbeat check and time limits. If one is busy, the call goes to the others, and the page shows which one does not get it. A busy one does not join later, even if it becomes free. If one turn is cut, the others go on.
@@ -488,6 +490,8 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 - **Signed out by a manager.** The app stops the sound and the service, forgets the sign-in and shows a notification.
 - **Certificates.** Only a debug build can accept a control node's own test certificate, and it shows the fingerprint first.
 - **Connecting again** starts after 1 to 2 seconds and backs off to 15 to 30 seconds.
+- **About**, on the sign-in screen and under the talkgroups, shows the version, the copyright, the licence notice, the address of the source code and the licences of everything in the app.
+- **Version.** From the first release after 0.1.3, the app has the same version number as the release.
 
 ## Installation: what is set up
 
@@ -505,7 +509,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
 | Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
 
-The container holds only the program and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
+The container holds only the program, the licences and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
 
 The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a port in `control.env`, change it there too.
 
@@ -542,7 +546,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | `LFM_TLS_KEY` | `-tls-key` | Empty | Key file for `LFM_TLS_CERT` |
 | `LFM_TRUSTED_PROXIES` | `-trusted-proxies` | Empty | Networks, such as `192.0.2.0/24`, whose `X-Forwarded-For` header is believed. Leave it empty without a proxy of your own |
 | None | `-debug` | Off | Logs more |
-| None | `-version` | | Prints the version and stops |
+| None | `-version` | | Prints the version, copyright and licence, and stops |
 
 `LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/khuopio/lfm-control:v0.1.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
@@ -560,7 +564,7 @@ On an installed node, set these in `/etc/lfmconnect/node.env` and run `sudo syst
 | None | `-sim` | Off | One simulated radio instead of the real cards |
 | None | `-sim-calls` | Off | The same, and it makes a call this often, for example `20s` |
 | None | `-sim-parrot` | Off | The same, and it plays each transmission back |
-| None | `-version` | | Prints the version and stops |
+| None | `-version` | | Prints the version, copyright and licence, and stops |
 
 `LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package leaves it empty. Up to release 0.1.3 the package set it to `-sim-parrot`, and `LFM_DRIVER` chose the driver. That variable no longer does anything. Radios and cards are set up on the management page. A node never uses simulated and real cards at the same time.
 
@@ -673,7 +677,7 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | Job | Checks |
 | --- | --- |
 | `test` | Tests with the race detector, and builds for both processor types |
-| `android` | Builds the app and runs Android's checks |
+| `android` | Builds the app, runs Android's checks and signs a release build with a throwaway key |
 | `lint` | golangci-lint |
 | `vulnerabilities` | Known security problems in our code and dependencies |
 | `usb-cards` | The driver for interface cards, with Debian's real kernel in a virtual machine and a simulated USB card |
@@ -683,9 +687,18 @@ New versions are made on GitHub: **Actions**, **Create new control node version*
 
 A release that is published by hand on GitHub still works, but nothing checks it first.
 
-Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is not part of the release yet. The version number is written into the programs when they are built, and `-version` shows it with the commit.
+Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. A different key is refused only when its fingerprint does not match `android/signing-certificate.sha256`; without that file, the run only warns. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
 Most tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types. `deploy/node/test-usb.sh` tests the C-Media driver: it starts a virtual machine with a CM119 made of software, and checks sound in both directions, PTT, squelch, unplugging, and that PTT is released after a crash. It also runs for arm64, slowly. **No test replaces a real card and a real radio.**
+
+## Licence
+
+All of LFMconnect, this manual included, is under the GNU General Public License, version 2 or any later version, unless a file says otherwise. The Gradle start scripts in `android/` are the work of others, under Apache-2.0. The licence came after release 0.1.3.
+
+- `LICENSE` in the repository holds the full text. The files name the copyright holder and the licence in two lines at their start, and a test (`internal/version/notice_test.go`) fails if they are missing. It does not check documents and pictures.
+- Every web page has a line at the bottom with the copyright and the licence. It opens to show the full notice and the address of the source code. `-version` prints the same facts.
+- The container has the text in `/LICENSE`. The `lfm-node` package has a notice in `/usr/share/doc/lfm-node/copyright`.
+- `docs/dependencies.md` lists the libraries of others that the programs use. `deploy/licences.sh` collects their licence texts during the build, and a missing text stops it. They are in `/licences` in the container and in `/usr/share/doc/lfm-node/libraries.txt` in the package. The app shows them under About, Licences.
 
 ## Limits and plans
 

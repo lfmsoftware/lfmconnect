@@ -48,6 +48,10 @@ jobs:
           check-latest: true
       - name: Build and check the Android app
         run: make android
+      - name: Build it as for a release, and sign it with a throwaway key
+        run: |
+          make android-release VERSION=v0.0.1
+          android/test-sign.sh dist/lfmconnect-unsigned.apk
 
   lint:
     runs-on: ubuntu-24.04
