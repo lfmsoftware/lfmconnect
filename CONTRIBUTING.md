@@ -49,6 +49,6 @@ the common file names, but it is only a safety net.
 Nothing about a real installation belongs in this repository either: no real
 domain names, node names, addresses or accounts, in code, tests, documents,
 commit messages or pull requests. Make them settings that are filled in outside
-the repository, and use `example.org` names in examples.
+the repository, and use `example.com` names in examples.
 
 Report a security problem privately to the maintainer, not in an issue.

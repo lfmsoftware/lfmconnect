@@ -1,6 +1,6 @@
 # LFMconnect: talkgroup admin guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A talkgroup admin looks after one or more talkgroups: what they are called, which radios belong to them, and who may listen and talk.
 

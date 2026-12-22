@@ -105,7 +105,7 @@ func NewClient(address string, listener Listener) (*Client, error) {
 }
 
 func webAddress(address string) (string, error) {
-	errBad := errors.New("this is not a valid address. It looks like radio.example.org")
+	errBad := errors.New("this is not a valid address. It looks like radio.example.com")
 	a := strings.TrimSpace(address)
 	if !strings.Contains(a, "://") {
 		a = "https://" + a

@@ -1,7 +1,7 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the control node image and the radio node
-# packages.
+# A new tag such as v0.1.0 builds the control node image and the radio node
+# packages. Publishing a release on GitHub's page makes such a tag too.
 on:
   push:
     tags: ["v[0-9]*"]
@@ -55,5 +55,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --generate-notes dist/*.deb dist/SHA256SUMS
+          # The release already exists when the tag was made on GitHub's page.
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/*.deb dist/SHA256SUMS

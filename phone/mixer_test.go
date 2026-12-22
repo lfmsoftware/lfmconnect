@@ -148,11 +148,11 @@ func TestMixerVolumeAndMute(t *testing.T) {
 
 func TestWebAddress(t *testing.T) {
 	for in, want := range map[string]string{
-		"radio.example.org":             "https://radio.example.org",
-		" https://Radio.example.org/x ": "https://radio.example.org",
-		"radio.example.org:8443":        "https://radio.example.org:8443",
-		"http://radio.example.org":      "",
-		"https://a:b@radio.example.org": "",
+		"radio.example.com":             "https://radio.example.com",
+		" https://Radio.example.com/x ": "https://radio.example.com",
+		"radio.example.com:8443":        "https://radio.example.com:8443",
+		"http://radio.example.com":      "",
+		"https://a:b@radio.example.com": "",
 		"":                              "",
 	} {
 		got, err := webAddress(in)

@@ -1,10 +1,10 @@
 # LFMconnect: control node admin guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
-**About this version.** The control node program works in the test version. The installer for cloud servers has been written and its settings checked on Debian 13, but it is **still being tested** and is not yet in the main version of the project. Do not use it for real operations.
+**About this version.** The control node program works in the test version. The settings of the cloud server installer have been checked on Debian 13, but it has **not yet been tried on a real cloud server**. It can fetch the program only after the project has released its first version. Do not use it for real operations.
 
 ## What the role covers
 
@@ -16,7 +16,7 @@ A control node signs users in, connects the talkgroups' audio and links the radi
 | Install updates | Approve new control nodes |
 | Make and test backups | Hold the recovery key, unless you are also trusted with a part |
 
-Those tasks belong to the cluster manager. In the test version your role is access to the server. A matching right inside LFMconnect, to see a node's health and start updates, is planned.
+Those tasks belong to the cluster manager. In the test version your role is access to the server. A matching right inside LFMconnect is planned. With it you will see a node's health, start updates and sign users out.
 
 ## Before you start
 
@@ -114,7 +114,7 @@ To try LFMconnect on one computer without a server, follow `docs/test-setup.md` 
 | Restart | `sudo systemctl restart lfm-control` |
 | Check disk space | `df -h` |
 
-A restart cuts all audio for a moment and signs everyone out. Agree on a time with the dispatchers.
+A restart cuts all audio for a moment. People stay signed in, and their pages connect again by themselves. Agree on a time with the dispatchers.
 
 Debian installs its security updates by itself. If one needs a restart, the server restarts at 03:30 by its own clock.
 
@@ -124,9 +124,9 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 2. Tell the dispatchers.
 3. Set the wanted version in the `LFM_IMAGE` line of `/etc/lfmconnect/control.env`.
 4. Run `sudo lfm-update`.
-5. Sign in, or ask a dispatcher to, and check that the talkgroups and radio nodes are back.
+5. Open the web page, or ask a dispatcher to, and check that the talkgroups and radio nodes are back.
 
-Everyone has to sign in again.
+An update cuts all audio for a moment, like a restart. People stay signed in.
 
 ## Back up
 
@@ -174,6 +174,10 @@ Starting the control node from a copied data folder has been tested. The full re
 | All radio nodes are offline | Check TCP port 8444 and `LFM_NODE_HOST` |
 | The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open |
 | The server may have been broken into | Stop it, keep the disk for study and tell the cluster manager |
+
+## Planned: sign a user out at once
+
+You will be able to end any user's sign-in and drop their connection at once, for example when a phone is lost. In the test version, only a cluster manager can do this, under **Active sign-ins** in **Management**. If a user tells you about a lost phone, contact a cluster manager at once.
 
 ## Planned: several control nodes
 

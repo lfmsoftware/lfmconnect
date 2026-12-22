@@ -15,7 +15,7 @@ computer. The wizard creates the first cluster manager, makes the master
 recovery key and tests it. You need an authenticator app on your phone.
 
 If the control node runs on another computer, make an SSH tunnel first with
-`ssh -L 8445:localhost:8445 user@server.example.org`, then open the link.
+`ssh -L 8445:localhost:8445 user@server.example.com`, then open the link.
 
 ## 2. Sign in
 
