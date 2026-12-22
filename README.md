@@ -51,7 +51,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
 
 ## Licence
 
-Copyright © 2026 Kauto Huopio OH2LFM.
+© 2026 Kauto Huopio OH2LFM.
 
 LFMconnect is free software: you can redistribute it and/or modify it under the
 terms of the GNU General Public License as published by the Free Software

@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Builds the radio node's Debian package.
@@ -39,7 +39,7 @@ Upstream-Name: LFMconnect
 Source: https://github.com/khuopio/lfmconnect
 
 Files: *
-Copyright: 2026 Kauto Huopio OH2LFM
+Copyright: © 2026 Kauto Huopio OH2LFM
 License: GPL-2.0-or-later
  LFMconnect is free software: you can redistribute it and/or modify it under
  the terms of the GNU General Public License as published by the Free Software

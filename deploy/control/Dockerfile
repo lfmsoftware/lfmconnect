@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # The control node as a container. Build it from the top folder:
