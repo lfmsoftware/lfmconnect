@@ -6,7 +6,7 @@ Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A radio node is a small computer next to one or more radios. It connects them to LFMconnect over the internet. As a radio node admin you add radio nodes and radios, help get them installed, and replace them when they break.
 
-**About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the start of a Raspberry Pi not even there. In the test version, only the first cluster manager has the radio node admin's rights.
+**About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. In the test version, only the first cluster manager has the radio node admin's rights.
 
 **Which release.** The guide describes the release that comes after 0.2.0. Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
@@ -58,7 +58,7 @@ Keep the stick or card as safe as the code until it has been used. The node dele
 
 Put the card in, connect the network cable, and then the power. The network must give addresses automatically (DHCP). The node should be **Online** after a few minutes. A screen shows how it is doing, but you do not need one.
 
-**If a Raspberry Pi 4 does not start**, its board may need a newer start program. In Raspberry Pi Imager, choose **Misc utility images**, **Bootloader**, **SD Card Boot**, and write that to another card. Start the Pi with it and wait until the green light blinks evenly. Then put the radio node's card back.
+**If a Raspberry Pi 4 does not start**, the start program on its board may be older than 25 November 2022. Update it once: in Raspberry Pi Imager, choose **Misc utility images**, **Bootloader**, **SD Card Boot**, and write that to another card. Start the Pi with it and wait until the green light blinks evenly. Then put the radio node's card back.
 
 ### Install a small computer
 
@@ -171,6 +171,8 @@ A node that was installed from an image gets new versions from the control node.
 4. If the new version does not reach the control node within 15 minutes, the node goes back to the previous one by itself.
 
 The node's panel in **Management** shows how it goes, for example "is installed and starts when all radios have been quiet for 10 minutes". If it says "did not work, so this is the previous version again", the node still works. The other nodes then do not get that version, and the node tries it again after a day. Save a report and tell the project.
+
+The other nodes also wait if a node does not come back after its restart, or if its radio is never quiet for 10 minutes. If a node stays away, ask the site to turn its power off and on. If that does not help, use [Replace node](#replace-a-node), and ask the control node admin to restart the control node so that the others can continue.
 
 The node accepts only versions that are signed with the project's key.
 
