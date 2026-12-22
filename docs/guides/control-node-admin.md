@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
@@ -116,6 +116,8 @@ sudo docker login ghcr.io -u YOUR-GITHUB-NAME
 sudo lfm-update
 ```
 
+The control node starts only after this step. Until then its log repeats `unauthorized`, which is expected.
+
 ### 5. Open the setup page with the cluster manager
 
 The setup page can be reached only from the server itself. Open a tunnel from the computer that the cluster manager will use, and leave it open:
@@ -128,6 +130,13 @@ In the same window, find the newest one-time link:
 
 ```sh
 sudo journalctl -u lfm-control | grep -o 'http://localhost:8445/.*' | tail -1
+```
+
+If nothing is printed, your server may have been set up with the settings file of version 0.1.0. Use this command instead:
+
+```sh
+sudo journalctl -a -u lfm-control |
+  grep -ao 'http://localhost:8445/[^[:cntrl:][:space:]]*' | tail -1
 ```
 
 The cluster manager opens the link in a browser on that computer and follows the *cluster manager guide*. Do not look at or copy the recovery key.
@@ -207,7 +216,9 @@ Starting the control node from a copied data folder has been tested. The full re
 | The certificate is refused | The domain must point straight to this server, not to a proxy, and TCP port 443 must be open to everyone |
 | Users sign in but hear nothing | Check that UDP port 8443 is open. If the server is behind address translation, set `LFM_PUBLIC_IP` |
 | All radio nodes are offline | Check TCP port 8444, `LFM_NODE_HOST` and that the control node's name is not behind a proxy |
-| The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open |
+| The log shows `blob data` instead of text | Add `-a` to the command: `sudo journalctl -a -u lfm-control`. This happens on servers set up with the settings file of version 0.1.0 |
+| The log repeats `unauthorized` | The server is not yet signed in to GitHub's registry. Do step 4 |
+| The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open. If the command prints no link, see step 5 |
 | The server may have been broken into | Stop it, keep the disk for study and tell the cluster manager |
 
 ## Planned: sign a user out at once
