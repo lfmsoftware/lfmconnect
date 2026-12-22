@@ -1,6 +1,8 @@
 # LFMconnect: radio node admin guide
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.3 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A radio node is a small computer next to a radio. It connects the radio to LFMconnect over the internet. As a radio node admin you add radio nodes, help get them installed and replace them when they break.
 
@@ -25,7 +27,7 @@ The talkgroup must exist first.
 
 ![An example of an enrolment code](images/enrolment-code.png)
 
-*An example code. The QR code holds the same text.*
+*This code is only an example, from a test cluster that no longer exists. The QR code holds the same text.*
 
 The code works once, for 7 days. Until it is used, anyone who has it could connect their own computer as this radio, so send it privately. If it expires or gets into the wrong hands, choose **New code**. The old code then stops working.
 

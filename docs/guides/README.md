@@ -3,12 +3,13 @@
 One guide for each role. They say what works in the test version and what is
 only planned.
 
-| Guide | For |
-| --- | --- |
-| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on an Android phone |
-| [Cluster manager](cluster-manager.md) | Creating the cluster, users and rights |
-| [Talkgroup admin](talkgroup-admin.md) | Planning talkgroups and who may use them |
-| [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes |
-| [Radio node admin](radio-node-admin.md) | Adding, installing and replacing radio nodes |
+| Guide | For | A4 document |
+| --- | --- | --- |
+| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on an Android phone | [PDF](<pdf/LFMconnect dispatcher guide v0.11.pdf>) |
+| [Cluster manager](cluster-manager.md) | Creating the cluster, users and rights | [PDF](<pdf/LFMconnect cluster manager guide v0.9.pdf>) |
+| [Talkgroup admin](talkgroup-admin.md) | Planning talkgroups and who may use them | [PDF](<pdf/LFMconnect talkgroup admin guide v0.5.pdf>) |
+| [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes | [PDF](<pdf/LFMconnect control node admin guide v0.10.pdf>) |
+| [Radio node admin](radio-node-admin.md) | Adding, installing and replacing radio nodes | [PDF](<pdf/LFMconnect radio node admin guide v0.3.pdf>) |
 
-The same guides as A4 documents are in [pdf](pdf).
+When a guide changes, its version number goes up and its PDF is renewed in the
+same pull request.

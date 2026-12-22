@@ -1,6 +1,8 @@
 # LFMconnect: radio node computer considerations
 
-Version 0.2 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.3 · Dec 22, 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
 ## Summary
 
