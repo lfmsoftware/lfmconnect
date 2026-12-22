@@ -19,7 +19,7 @@ func testKey(b byte) ed25519.PrivateKey {
 
 func user(handle string, networks []string, grants ...Grant) User {
 	return User{
-		ID: handle + "@test", Name: handle, Email: handle + "@example.org", Phone: "1", Handle: handle,
+		ID: handle + "@test", Name: handle, Email: handle + "@example.com", Phone: "1", Handle: handle,
 		RHA68Handle: "R", TOTPSecret: []byte{1}, Networks: networks, Grants: grants,
 	}
 }
@@ -142,7 +142,7 @@ func TestInvalidChangesAreRefused(t *testing.T) {
 	refuse(t, s, "a HAM radio in an RHA68 talkgroup",
 		Change{AddRadio: &Radio{ID: "x", Name: "X", Network: NetworkHAM, Talkgroup: "r"}})
 	dup := user("BOSS", nil)
-	dup.ID, dup.Email = "other@test", "other@example.org"
+	dup.ID, dup.Email = "other@test", "other@example.com"
 	refuse(t, s, "a handle that differs only in letter case", Change{AddUser: &dup})
 	noMFA := user("nomfa", nil, Grant{ScopeCluster, RightClusterManager})
 	noMFA.TOTPSecret = nil

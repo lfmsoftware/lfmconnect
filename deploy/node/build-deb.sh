@@ -37,7 +37,7 @@ cat >"$root/DEBIAN/control" <<EOF
 Package: lfm-node
 Version: $debversion
 Architecture: $arch
-Maintainer: LFMconnect <noreply@example.org>
+Maintainer: LFMconnect <noreply@example.com>
 Depends: systemd, ca-certificates
 Recommends: nftables, unattended-upgrades
 Section: hamradio
