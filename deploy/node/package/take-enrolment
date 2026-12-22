@@ -1,0 +1,11 @@
+#!/bin/sh
+# Moves a new enrolment file to where the radio node can read and delete it.
+set -eu
+for f in /etc/lfmconnect/enrol.txt /boot/firmware/lfmconnect-enrol.txt; do
+	if [ -f "$f" ]; then
+		install -m 0600 -o lfm-node -g lfm-node "$f" /var/lib/lfmconnect/enrol.txt
+		rm -f "$f"
+		echo "found an enrolment file: $f"
+		break
+	fi
+done

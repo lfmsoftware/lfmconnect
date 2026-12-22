@@ -1,0 +1,24 @@
+#!/bin/sh
+# Runs at the end of the Debian installer: installs the radio node.
+set -e
+src=/cdrom/lfmconnect
+mkdir -p /target/etc/lfmconnect /target/var/tmp/lfm
+if [ -f $src/enrol.txt ]; then
+	cp $src/enrol.txt /target/etc/lfmconnect/enrol.txt
+	chmod 0600 /target/etc/lfmconnect/enrol.txt
+fi
+cp $src/*.deb /target/var/tmp/lfm/
+in-target sh -c 'apt-get install -y /var/tmp/lfm/*.deb'
+rm -r /target/var/tmp/lfm
+
+in-target cp /usr/share/lfmconnect/nftables.conf /etc/nftables.conf
+in-target systemctl enable nftables
+
+case $(cat /sys/class/dmi/id/product_name 2>/dev/null) in
+*"Wyse 3040"*)
+	# Without this, the Wyse 3040 can hang when it restarts.
+	echo "blacklist dw_dmac" >/target/etc/modprobe.d/lfmconnect-wyse3040.conf
+	echo "blacklist dw_dmac_core" >>/target/etc/modprobe.d/lfmconnect-wyse3040.conf
+	in-target update-initramfs -u
+	;;
+esac

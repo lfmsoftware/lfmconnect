@@ -1,0 +1,21 @@
+# Runs one control node. Works with Docker Compose and Podman Compose.
+# Settings are read from control.env in the same folder.
+name: lfmconnect
+services:
+  control:
+    image: ${LFM_IMAGE:?set LFM_IMAGE in control.env}
+    # Host networking lets browser audio see the server's real address, and
+    # keeps the setup wizard reachable only from the server itself.
+    network_mode: host
+    env_file: control.env
+    volumes:
+      - /var/lib/lfmconnect:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    pids_limit: 200
+    restart: "no" # systemd restarts it
+    stop_grace_period: 10s
+    logging:
+      driver: none # systemd keeps the log
