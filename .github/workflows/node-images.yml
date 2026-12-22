@@ -21,6 +21,7 @@ concurrency:
 jobs:
   build:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { platform: pc, arch: amd64, runner: ubuntu-24.04 }

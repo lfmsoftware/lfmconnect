@@ -27,7 +27,7 @@ cp "$here/card/config.txt" "$work/boot/"
 sh "$root/usr/lib/lfmconnect/cmdline" A >"$work/boot/cmdline.txt"
 rm -rf "${root:?}"/boot/* "${root:?}"/usr/lib/raspi-firmware "${root:?}/usr/lib/modules/$kernel/dtb"
 
-mksquashfs "$root" "$work/bundle/system.img" -comp xz -b 256K -Xbcj arm64 -noappend -quiet -no-progress
+mksquashfs "$root" "$work/bundle/system.img" -comp xz -b 256K -noappend -quiet -no-progress
 [ "$(stat -c %s "$work/bundle/system.img")" -lt 1000000000 ] || { echo "the system is too large" >&2 && exit 1; }
 truncate -s 256M "$work/bundle/boot.img"
 mkfs.vfat -F 32 -n LFM-BOOT "$work/bundle/boot.img" >/dev/null
