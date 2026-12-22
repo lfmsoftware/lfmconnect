@@ -190,3 +190,25 @@ func TestLeavingEndsTheTurn(t *testing.T) {
 		t.Error("the floor stayed with a member who left")
 	}
 }
+
+func TestParrotGivesWayToUsersAndNeverInterrupts(t *testing.T) {
+	f := newFixture(t)
+	f.join("p", KindParrot, "RHA68")
+	r := f.join("r", KindRadio, "RHA68")
+	f.join("u", KindUser, "RHA68")
+	f.Audio("tg", "r", []byte{1})
+	if _, err := f.Talk("tg", "p"); !errors.Is(err, ErrBusy) {
+		t.Errorf("the parrot interrupted a radio: err = %v", err)
+	}
+	f.pass(time.Second)
+	if _, err := f.Talk("tg", "p"); err != nil {
+		t.Fatal(err)
+	}
+	f.Audio("tg", "r", []byte{1})
+	if r.floor.Member != "p" {
+		t.Error("a radio interrupted the parrot")
+	}
+	if _, err := f.Talk("tg", "u"); err != nil || r.floor.Member != "u" {
+		t.Errorf("a user could not interrupt the parrot: %v", err)
+	}
+}

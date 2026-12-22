@@ -89,8 +89,9 @@ const send = (m) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.string
 async function receive(m) {
   if (m.tick) {
     lastTick = m.tick;
-    if (!tickAt) setLink('Connected');
+    const first = !tickAt;
     tickAt = performance.now();
+    if (first) { setLink('Connected'); render(); }
     send({ beat: m.tick });
   } else if (m.state) {
     const before = new Map((state?.talkgroups || []).map((t) => [t.id, t]));

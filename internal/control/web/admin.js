@@ -67,7 +67,15 @@ function draw(d) {
   }
 
   if (d.clusterManager) {
-    parts.push(el('h3', {}, 'Talkgroups'), table(['Name', 'Network'], d.talkgroups.map((t) => [t.name, t.network])));
+    parts.push(el('h3', {}, 'Talkgroups'), table(['Name', 'Network', 'Parrot'], d.talkgroups.map((t) => {
+      if (t.network !== 'TEST') return [t.name, t.network, ''];
+      const button = el('button', { type: 'button', ariaLabel: `${t.parrot ? 'Remove' : 'Add'} the parrot of ${t.name}` }, t.parrot ? 'Remove' : 'Add');
+      button.addEventListener('click', () => run(async () => {
+        await api('POST', '/api/admin/talkgroups/parrot', { talkgroup: t.id, on: !t.parrot });
+        await showAdmin();
+      }));
+      return [t.name, t.network, button];
+    })), el('p', { className: 'dim' }, 'A parrot repeats what was said, up to 30 seconds, for testing sound. Only TEST talkgroups can have one.'));
     const tgForm = el('form', { className: 'card' }, el('h2', {}, 'Add a talkgroup'),
       field('Name', { name: 'name', required: true }),
       el('label', {}, 'Network type ', el('select', { name: 'network' }, ...d.networks.map((n) => option(n, n)))),
@@ -94,7 +102,9 @@ function draw(d) {
           showInvite(u.name, r.invite);
         });
       });
-      const buttons = el('div', { className: 'buttons' }, u.self ? null : button, u.self || u.disabled ? null : invite);
+      const access = el('button', { type: 'button', ariaLabel: `Change the access of ${u.handle}` }, 'Change access');
+      access.addEventListener('click', () => { say(''); result(accessForm(d, u)); });
+      const buttons = el('div', { className: 'buttons' }, access, u.self ? null : button, u.self || u.disabled ? null : invite);
       return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active', buttons];
     })));
     parts.push(el('p'), userForm(d));
@@ -115,23 +125,53 @@ function draw(d) {
   body.replaceChildren(...parts);
 }
 
+// accessFields asks what a user may use. With a user, it shows their access now.
+function accessFields(d, u = { networks: [], grants: [] }) {
+  const grants = u.grants.filter((g) => ['listen', 'talk', 'channel'].includes(g.right));
+  const can = (right) => grants.some((g) => g.right === right);
+  const role = can('channel') ? 'dispatcher' : can('listen') && !can('talk') ? 'listener' : 'operator';
+  const select = (name, value, options) => {
+    const s = el('select', { name }, ...options);
+    if (options.some((o) => o.value === value)) s.value = value;
+    return s;
+  };
+  return [
+    field('RHA68 handle, needed for RHA68', { name: 'rha68Handle', value: u.rha68Handle ?? '' }),
+    field('Amateur radio callsign, if any', { name: 'callsign', value: u.callsign ?? '' }),
+    el('fieldset', {}, el('legend', {}, 'Network types'), ...d.networks.map((n) =>
+      el('label', { className: 'inline' },
+        el('input', { type: 'checkbox', name: 'networks', value: n, checked: u.networks.includes(n) }), n))),
+    el('label', {}, 'Role ', select('role', role, [
+      option('Operator: listen and talk', 'operator'),
+      option('Dispatcher: also change channels', 'dispatcher'),
+      option('Listener: listen only', 'listener')])),
+    el('label', {}, 'Where ', select('scope', grants[0]?.scope, [
+      option('All talkgroups of the chosen network types', 'cluster'),
+      ...d.talkgroups.map((t) => option(`Only ${t.name} (${t.network})`, `talkgroup:${t.id}`))])),
+  ];
+}
+
+function accessForm(d, u) {
+  const cancel = el('button', { type: 'button' }, 'Cancel');
+  cancel.addEventListener('click', () => { $('result').hidden = true; });
+  const form = el('form', {}, el('h2', {}, `Access of ${u.handle}`),
+    el('p', { className: 'dim' }, 'Management rights stay as they are.'), ...accessFields(d, u),
+    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, 'Save access'), cancel));
+  onSubmit(form, async (v) => {
+    await api('POST', '/api/admin/users/access', { ...v, user: u.id, networks: new FormData(form).getAll('networks') });
+    $('result').hidden = true;
+    await showAdmin();
+  });
+  return form;
+}
+
 function userForm(d) {
   const form = el('form', { className: 'card' }, el('h2', {}, 'Add a user'),
     field('Name', { name: 'name', required: true }),
     field('Email', { name: 'email', type: 'email', required: true }),
     field('Phone', { name: 'phone', type: 'tel', required: true }),
     field('Cluster handle, shown to other dispatchers', { name: 'handle', required: true }),
-    field('RHA68 handle, needed for RHA68', { name: 'rha68Handle' }),
-    field('Amateur radio callsign, if any', { name: 'callsign' }),
-    el('fieldset', {}, el('legend', {}, 'Network types'), ...d.networks.map((n) =>
-      el('label', { className: 'inline' }, el('input', { type: 'checkbox', name: 'networks', value: n }), n))),
-    el('label', {}, 'Role ', el('select', { name: 'role' },
-      option('Operator: listen and talk', 'operator'),
-      option('Dispatcher: also change channels', 'dispatcher'),
-      option('Listener: listen only', 'listener'))),
-    el('label', {}, 'Where ', el('select', { name: 'scope' },
-      option('All talkgroups of the chosen network types', 'cluster'),
-      ...d.talkgroups.map((t) => option(`Only ${t.name} (${t.network})`, `talkgroup:${t.id}`)))),
+    ...accessFields(d),
     el('button', { className: 'primary' }, 'Add and make an invitation'));
   onSubmit(form, async (v) => {
     v.networks = new FormData(form).getAll('networks');

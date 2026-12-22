@@ -33,6 +33,8 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	radios := []store.Right{store.RightRadioNodeManager}
 	mux.HandleFunc("GET /api/admin", s.needs(either, s.adminOverview))
 	mux.HandleFunc("POST /api/admin/talkgroups", s.needs(cluster, s.addTalkgroup))
+	mux.HandleFunc("POST /api/admin/talkgroups/parrot", s.needs(cluster, s.setParrot))
+	mux.HandleFunc("POST /api/admin/users/access", s.needs(cluster, s.setAccess))
 	mux.HandleFunc("POST /api/admin/users", s.needs(cluster, s.addUser))
 	mux.HandleFunc("POST /api/admin/users/disable", s.needs(cluster, s.disableUser))
 	mux.HandleFunc("POST /api/admin/users/invite", s.needs(cluster, s.reinviteUser))
@@ -78,6 +80,8 @@ type adminUser struct {
 	Email    string        `json:"email"`
 	Phone    string        `json:"phone"`
 	Handle   string        `json:"handle"`
+	Callsign string        `json:"callsign"`
+	RHA68    string        `json:"rha68Handle"`
 	Networks []string      `json:"networks"`
 	Grants   []store.Grant `json:"grants"`
 	Disabled bool          `json:"disabled"`
@@ -198,6 +202,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		for _, x := range st.Users {
 			out.Users = append(out.Users, adminUser{
 				ID: x.ID, Name: x.Name, Email: x.Email, Phone: x.Phone, Handle: x.Handle,
+				Callsign: x.Callsign, RHA68: x.RHA68Handle,
 				Networks: x.Networks, Grants: x.Grants, Disabled: x.Disabled, Invited: len(x.InviteHash) > 0, Self: x.ID == u.ID,
 			})
 		}
@@ -252,6 +257,62 @@ func (s *Server) addTalkgroup(w http.ResponseWriter, r *http.Request, u store.Us
 	}
 }
 
+func (s *Server) setParrot(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req store.Parrot
+	if !readJSON(w, r, &req) {
+		return
+	}
+	action := "removed parrot"
+	if req.On {
+		action = "added parrot"
+	}
+	name := s.talkgroupName(req.Talkgroup)
+	if s.commit(w, u, store.RightClusterManager, store.Change{SetParrot: &req}, action, name) {
+		writeJSON(w, struct{}{})
+	}
+}
+
+// grants gives every right of a role at one place.
+func grants(role, scope string) ([]store.Grant, error) {
+	rights, ok := roles[role]
+	if !ok {
+		return nil, errors.New("choose a role")
+	}
+	list := make([]store.Grant, 0, len(rights))
+	for _, right := range rights {
+		list = append(list, store.Grant{Scope: scope, Right: right})
+	}
+	return list, nil
+}
+
+// setAccess changes the network types and talkgroups of an existing user.
+func (s *Server) setAccess(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req struct {
+		User        string   `json:"user"`
+		Callsign    string   `json:"callsign"`
+		RHA68Handle string   `json:"rha68Handle"`
+		Networks    []string `json:"networks"`
+		Role        string   `json:"role"`
+		Scope       string   `json:"scope"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	g, err := grants(req.Role, req.Scope)
+	if err != nil {
+		fail(w, http.StatusBadRequest, sentence(err))
+		return
+	}
+	access := store.Access{
+		User: req.User, Callsign: strings.TrimSpace(req.Callsign), RHA68Handle: strings.TrimSpace(req.RHA68Handle),
+		Networks: req.Networks, Grants: g,
+	}
+	detail := s.store.State().Users[req.User].Handle + ": " + req.Role + ", " + strings.Join(req.Networks, ", ")
+	if s.commit(w, u, store.RightClusterManager, store.Change{SetAccess: &access}, "changed access", detail) {
+		writeJSON(w, struct{}{})
+	}
+}
+
 func (s *Server) addUser(w http.ResponseWriter, r *http.Request, u store.User) {
 	var req struct {
 		Name        string   `json:"name"`
@@ -267,9 +328,9 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request, u store.User) {
 	if !readJSON(w, r, &req) {
 		return
 	}
-	rights, ok := roles[req.Role]
-	if !ok {
-		fail(w, http.StatusBadRequest, "Choose a role.")
+	g, err := grants(req.Role, req.Scope)
+	if err != nil {
+		fail(w, http.StatusBadRequest, sentence(err))
 		return
 	}
 	token := auth.RandomToken(32)
@@ -277,10 +338,7 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request, u store.User) {
 		ID: s.newUserID(), Name: strings.TrimSpace(req.Name), Email: strings.TrimSpace(req.Email),
 		Phone: strings.TrimSpace(req.Phone), Callsign: strings.TrimSpace(req.Callsign),
 		RHA68Handle: strings.TrimSpace(req.RHA68Handle), Handle: strings.TrimSpace(req.Handle),
-		Networks: req.Networks, InviteHash: auth.Hash(token), InviteExpires: time.Now().Add(inviteLife).UTC(),
-	}
-	for _, right := range rights {
-		nu.Grants = append(nu.Grants, store.Grant{Scope: req.Scope, Right: right})
+		Networks: req.Networks, Grants: g, InviteHash: auth.Hash(token), InviteExpires: time.Now().Add(inviteLife).UTC(),
 	}
 	if s.commit(w, u, store.RightClusterManager, store.Change{AddUser: &nu}, "added user", nu.Handle) {
 		writeJSON(w, map[string]string{"invite": base64.RawURLEncoding.EncodeToString(token)})

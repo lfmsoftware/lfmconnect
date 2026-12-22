@@ -56,8 +56,8 @@ From the client:
 | `place` | Text: this terminal's location or role, for example `"Station 2"` or `"Shift leader"` |
 
 The control node closes the connection after 5 seconds without a message. It
-also closes it when the user's talkgroups change: at once when one is taken
-away, and when nobody is talking if one is added. Connect again after a second
+also closes it when the user's access changes: at once when something is taken
+away, and when nobody is talking if something is added. Connect again after a second
 or two in both cases, and check `/api/session` first.
 
 ### State
@@ -88,6 +88,10 @@ or two in both cases, and check `/api/session` first.
 - `terminals` lists the dispatcher terminals connected to the talkgroup now,
   phone apps included. `self` marks this connection. `place`, `talking` and
   `self` are missing when they are empty or false.
+- `network` is `RHA68`, `HAM` or `TEST`. More types may come.
+- A talkgroup of the type `TEST` can have a parrot, which repeats each call after
+  half a second, up to 30 seconds of it. It is listed in `terminals` with the ID
+  `parrot`, and needs nothing special from a client.
 
 ### Location or role
 
