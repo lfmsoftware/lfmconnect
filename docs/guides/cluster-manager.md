@@ -1,0 +1,158 @@
+# LFMconnect: cluster manager guide
+
+Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+
+A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
+
+**About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
+
+## Who does what
+
+| Role | Main tasks |
+| --- | --- |
+| Cluster manager | Creates the cluster, gives and removes rights, approves control nodes |
+| Dispatcher | Listens, talks and changes channels |
+| Talkgroup admin | Creates talkgroups and decides who may use them |
+| Control node admin | Installs, updates and backs up the control node computers |
+| Radio node admin | Adds, replaces and looks after radio nodes |
+
+One person can hold several roles. **In the test version, the first cluster manager is the only one who can manage anything.** The other admin roles, and further cluster managers, are planned.
+
+## Before you start
+
+You need:
+
+- An authenticator app on your phone.
+- A printer, or pen and paper, for the recovery key.
+- Three safe places, away from each other, for the parts of the key.
+- The one-time setup link from the control node admin, and their help to open it. For safety, the setup page opens only on the control node itself or through a secure tunnel to it.
+
+## Create the cluster
+
+Do all the steps in one sitting. Nothing is saved until the last one succeeds.
+
+### 1. Cluster and first cluster manager
+
+1. Open the setup link.
+2. Type a name for the cluster, for example the name of your organisation.
+3. Fill in your own details. Other dispatchers will see your **cluster handle** when you talk.
+4. Tick every network type you will need, because this cannot be changed later in the test version.
+5. Choose a password of at least 12 characters, then **Continue**.
+
+### 2. Master recovery key
+
+The recovery key is meant to save the cluster if every cluster manager loses access. It comes in three parts, and any two of them make the key. It is shown only once.
+
+![The recovery key page with three example parts](images/setup-recovery-key.png)
+
+*Example parts. Never photograph or email the real ones.*
+
+1. Choose **Print the parts**, or copy them carefully by hand.
+2. Choose **I have saved the parts**. They disappear from the screen.
+
+### 3. Test the key and your authenticator app
+
+1. Type any two parts from your saved copy.
+2. Scan the QR code with your authenticator app.
+3. Also write down the text key shown under the QR code, and store it as safely as the recovery key. **It is your only way back in if you lose the phone**, because the test version cannot yet use the recovery key.
+4. Type the one-time code from the app and choose **Activate the cluster**.
+
+Then put the three recovery key parts in three different places. Tell someone you trust where they are.
+
+## Sign in
+
+1. Open your cluster's web address, for example `https://lfmconnect.example.org`.
+2. Type your email or cluster handle, your password and the one-time code from your app.
+3. Choose **Start listening**, then **Management**.
+
+Each code works once. If you have just used one, wait for the next.
+
+## Add a talkgroup
+
+Add talkgroups first, because users and radio nodes are connected to them.
+
+1. Under **Management**, find **Add a talkgroup**.
+2. Type a name that people recognise, for example `Rescue 1`.
+3. Choose the network type, and then **Add talkgroup**.
+
+The test version cannot rename or remove a talkgroup, so check the name before you add it.
+
+## Add a user
+
+![The form for adding a user](images/add-user.png)
+
+1. Under **Management**, find **Add a user** and fill in the details. A user of RHA68 also needs an RHA68 handle.
+2. Tick the network types the user may use. The user sees no talkgroups of other types.
+3. Choose the role:
+   - **Listener** can only listen.
+   - **Operator** can listen and talk.
+   - **Dispatcher** can also change radio channels.
+4. Choose where the role applies: all talkgroups of the chosen network types, or one talkgroup.
+5. Choose **Add and make an invitation**.
+6. Send the invitation link to the user, and only to them. It works once, for 7 days.
+
+![An example of an invitation link](images/invitation.png)
+
+**Check everything before you add the user.** The test version cannot change a user's details or rights, make a new invitation, or reset a password. If one of these is needed, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved.
+
+## Remove someone's access
+
+1. Under **Management**, find the person in the **Users** table.
+2. Choose **Disable**.
+
+The person is signed out at once. Do this as soon as someone leaves, or loses a device that is signed in. **Enable** gives the access back. You cannot disable yourself.
+
+## See what has happened
+
+**Latest events**, at the bottom of the management page, shows the 100 newest events: sign-ins, failed sign-ins, who talked, channel changes and management changes. Choose **Refresh** to update the page. Look at it regularly, and check any failed sign-ins you do not recognise.
+
+![The latest events table](images/events.png)
+
+## Protect people's information
+
+Names, email addresses and phone numbers are personal data. Collect only what LFMconnect asks for, do not copy the user list elsewhere, and disable users who have left.
+
+## If something goes wrong
+
+| Problem | What to do |
+| --- | --- |
+| The setup link is not valid | The control node makes a new link each time it starts. Ask the control node admin for the newest one |
+| "These parts do not make the recovery key" | Check your copy letter by letter. Make sure you typed two different parts |
+| "The one-time code is wrong" | Set your phone's clock to automatic time, then wait for a new code |
+| You lost your phone | Add the saved text key to an authenticator app on another phone |
+| Your account may be in someone else's hands | Ask the control node admin to stop the control node at once |
+
+## Planned: more managers and stronger sign-in
+
+- **Passkeys.** Cluster managers will sign in and approve changes with a passkey or a hardware security key. This must be in place before a second control node can join.
+- **Several cluster managers.** At least two are recommended. You will also appoint the other admins and give each right separately.
+- **Using the recovery key.** Two parts will let you recover a cluster that has lost its managers.
+
+## Planned: approve a control node
+
+A control node will join only when a cluster manager approves it. The proposed steps are:
+
+1. The control node admin installs the new node and reads its fingerprint, a short code that identifies it, from its own screen.
+2. You create a join code in LFMconnect. It works once, for about 15 minutes.
+3. The new node uses the code. You compare the fingerprint on your screen with the one the admin reads to you.
+4. If they match, you approve with your passkey. If they do not, refuse and find out why.
+
+## Planned: when the control nodes lose contact with each other
+
+If the network breaks in two, both sides will keep working with the radios and users they can reach. The proposed rules for managers are:
+
+- You can always lock out an ordinary user at once.
+- New users and rights given on the smaller side are temporary, until a cluster manager on the larger side approves them.
+- Changes to cluster managers and control nodes need either more than half of the control nodes, or two cluster managers together.
+
+## Planned: master sysops and emergencies
+
+A master sysop is someone you trust with recording and emergency cross-connects. Only cluster managers can give this right, for one talkgroup or one network type.
+
+An **emergency cross-connect** joins talkgroups of different network types for a limited time. The master sysop needs three things:
+
+1. The master sysop right for both talkgroups.
+2. A separate cross-connect right from you.
+3. Authorisation from a fire service or law enforcement official. The official's name and organisation are recorded.
+
+It lasts at most 24 hours, and everyone affected sees a message. Whether your cluster allows it at all is your decision.
