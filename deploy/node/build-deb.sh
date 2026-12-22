@@ -1,0 +1,73 @@
+#!/bin/sh
+# Builds the radio node's Debian package.
+#   deploy/node/build-deb.sh amd64|arm64 [version]
+# The package is written to dist/.
+set -eu
+cd "$(dirname "$0")/../.."
+
+arch=${1:?give the architecture: amd64 or arm64}
+version=${2:-$(git describe --tags --always --dirty 2>/dev/null || echo dev)}
+# Debian versions must start with a digit.
+debversion=${version#v}
+case $debversion in
+[0-9]*.*) ;;
+*) debversion=0~$debversion ;;
+esac
+
+root=$(mktemp -d)
+trap 'rm -rf "$root"' EXIT
+chmod 0755 "$root"
+src=deploy/node/package
+
+mkdir -p "$root/usr/bin"
+CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+	-ldflags "-s -w -X github.com/khuopio/lfmconnect/internal/version.Version=$version" \
+	-o "$root/usr/bin/lfm-node" ./cmd/lfm-node
+install -D -m 0644 $src/lfm-node.service "$root/usr/lib/systemd/system/lfm-node.service"
+install -D -m 0755 $src/take-enrolment "$root/usr/lib/lfmconnect/take-enrolment"
+install -D -m 0755 $src/nftables.conf "$root/usr/share/lfmconnect/nftables.conf"
+install -D -m 0640 $src/node.env "$root/etc/lfmconnect/node.env"
+
+# A computer that hangs is restarted by its hardware watchdog, if it has one.
+mkdir -p "$root/usr/lib/systemd/system.conf.d" "$root/usr/lib/sysusers.d" "$root/DEBIAN"
+printf '[Manager]\nRuntimeWatchdogSec=30s\n' >"$root/usr/lib/systemd/system.conf.d/lfm-node.conf"
+printf 'u lfm-node - "LFMconnect radio node"\n' >"$root/usr/lib/sysusers.d/lfm-node.conf"
+
+cat >"$root/DEBIAN/control" <<EOF
+Package: lfm-node
+Version: $debversion
+Architecture: $arch
+Maintainer: LFMconnect <noreply@example.org>
+Depends: systemd, ca-certificates
+Recommends: nftables, unattended-upgrades
+Section: hamradio
+Priority: optional
+Description: LFMconnect radio node
+ Connects a radio to an LFMconnect control node.
+EOF
+echo /etc/lfmconnect/node.env >"$root/DEBIAN/conffiles"
+cat >"$root/DEBIAN/postinst" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = configure ]; then
+	systemd-sysusers lfm-node.conf
+	if [ -d /run/systemd/system ]; then
+		systemctl daemon-reload
+		systemctl enable lfm-node
+		systemctl restart lfm-node
+	else
+		systemctl enable lfm-node
+	fi
+fi
+EOF
+cat >"$root/DEBIAN/prerm" <<'EOF'
+#!/bin/sh
+set -e
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+	systemctl disable --now lfm-node
+fi
+EOF
+chmod 0755 "$root/DEBIAN/postinst" "$root/DEBIAN/prerm"
+
+mkdir -p dist
+dpkg-deb --root-owner-group --build "$root" "dist/lfm-node_${debversion}_$arch.deb"

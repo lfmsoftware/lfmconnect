@@ -1,5 +1,6 @@
 import { $, el, api, say, onSubmit } from './lib.js';
 import { showAdmin } from './admin.js';
+import { addPlayer, micReady, micTrack, removePlayer, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
 
 const views = ['login', 'invite', 'start', 'talk', 'admin'];
 function show(view) {
@@ -12,8 +13,6 @@ function show(view) {
 let state = null; // the newest state from the control node
 let ws = null;
 let pc = null;
-let mic = null; // the microphone's audio track
-let audio = null; // plays the talk tones
 let running = false;
 let lastTick = 0;
 let tickAt = 0;
@@ -24,16 +23,11 @@ const tiles = new Map();
 
 async function start() {
   say('');
-  audio = new AudioContext();
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-    });
-    mic = stream.getAudioTracks()[0];
-    mic.enabled = false;
-  } catch {
-    say('The microphone is not available, so you can listen but not talk. Allow it in your browser and reload the page to talk.');
-  }
+  await startSound(() => {
+    // The microphone went away or changed, so nobody would hear the user.
+    release();
+    render();
+  });
   running = true;
   show('talk');
   connect();
@@ -81,8 +75,8 @@ function stop() {
   ws = null;
   pc?.close();
   pc = null;
-  mic?.stop();
-  mic = null;
+  finishRelease();
+  stopSound();
   state = null;
   for (const t of tiles.values()) t.root.remove();
   tiles.clear();
@@ -133,8 +127,8 @@ async function answer(sdp) {
   };
   await conn.setRemoteDescription({ type: 'offer', sdp });
   const talkBack = conn.getTransceivers()[0];
-  talkBack.direction = mic ? 'sendonly' : 'inactive';
-  if (mic) await talkBack.sender.replaceTrack(mic);
+  talkBack.direction = 'sendonly'; // silence, except while the user talks
+  await talkBack.sender.replaceTrack(micTrack());
   await conn.setLocalDescription(await conn.createAnswer());
   if (conn.iceGatheringState !== 'complete') {
     await new Promise((done) => {
@@ -169,12 +163,12 @@ let releasing = null;
 
 function press(id) {
   const tg = state?.talkgroups.find((t) => t.id === id);
-  if (pressed || !tg?.canTalk || !mic || !tickAt) return;
+  if (pressed || !tg?.canTalk || !micReady() || !tickAt) return;
   finishRelease();
   say('');
   select(id);
   pressed = id;
-  mic.enabled = true;
+  setTalking(true);
   send({ ptt: { talkgroup: id, on: true, tick: lastTick } });
   render();
 }
@@ -193,12 +187,12 @@ function finishRelease() {
   clearTimeout(releasing.timer);
   send({ ptt: { talkgroup: releasing.id, on: false, tick: 0 } });
   releasing = null;
-  if (mic && !pressed) mic.enabled = false;
+  if (!pressed) setTalking(false);
 }
 
 function endPress() {
   pressed = null;
-  if (mic) mic.enabled = false;
+  setTalking(false);
 }
 
 function select(id) {
@@ -223,26 +217,12 @@ addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => document.hidden && release());
 addEventListener('pagehide', () => { release(); finishRelease(); });
 
-function tone(kind) {
-  if (!audio) return;
-  const notes = kind === 'permit' ? [[880, 0, 0.08]] : [[330, 0, 0.12], [330, 0.18, 0.12]];
-  for (const [freq, at, length] of notes) {
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.frequency.value = freq;
-    gain.gain.value = 0.12;
-    osc.connect(gain).connect(audio.destination);
-    osc.start(audio.currentTime + at);
-    osc.stop(audio.currentTime + at + length);
-  }
-}
-
 // ---- Talkgroup panels ----
 
 function makeTile(tg) {
   const t = { radios: new Map() };
-  const saved = Number(localStorage.getItem(`volume.${tg.id}`) ?? 1);
-  t.audio = el('audio', { autoplay: true, volume: saved });
+  t.audio = el('audio', { autoplay: true });
+  const player = addPlayer(tg.id, t.audio);
   t.name = el('h2', { id: `tg-${tg.id}` });
   t.network = el('span', { className: 'dim' });
   t.status = el('div', { className: 'status', role: 'status' });
@@ -254,10 +234,19 @@ function makeTile(tg) {
   });
   for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) t.ptt.addEventListener(e, release);
   t.ptt.addEventListener('contextmenu', (ev) => ev.preventDefault());
-  const volume = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: saved });
+  const volume = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: player.volume });
+  const mute = el('button', { type: 'button', className: 'mute' });
+  const showMute = () => {
+    mute.textContent = player.muted ? 'Muted' : 'Mute';
+    mute.setAttribute('aria-pressed', player.muted);
+  };
+  showMute();
   volume.addEventListener('input', () => {
-    t.audio.volume = Number(volume.value);
-    localStorage.setItem(`volume.${tg.id}`, volume.value);
+    setVolume(tg.id, Number(volume.value), player.muted);
+  });
+  mute.addEventListener('click', () => {
+    setVolume(tg.id, player.volume, !player.muted);
+    showMute();
   });
   t.list = el('ul');
   t.noRadios = el('p', { className: 'dim' }, 'No radios');
@@ -265,7 +254,7 @@ function makeTile(tg) {
   t.root = el('article', { className: 'tile' },
     el('div', { className: 'top' }, t.name, t.network),
     t.status, t.ptt,
-    el('label', { className: 'volume' }, 'Volume ', volume),
+    el('div', { className: 'volume' }, el('label', {}, 'Volume ', volume), mute),
     el('h3', {}, 'Radios'), t.noRadios, t.list,
     el('h3', {}, 'Dispatcher terminals'), t.people, t.audio);
   t.root.setAttribute('aria-labelledby', t.name.id);
@@ -312,7 +301,7 @@ function render() {
   $('empty').hidden = state.talkgroups.length > 0;
   $('hint').hidden = !state.talkgroups.some((t) => t.canTalk);
   const ids = new Set(state.talkgroups.map((t) => t.id));
-  for (const [id, t] of tiles) if (!ids.has(id)) { t.root.remove(); tiles.delete(id); }
+  for (const [id, t] of tiles) if (!ids.has(id)) { t.root.remove(); tiles.delete(id); removePlayer(id); }
   if (!ids.has(selected)) selected = state.talkgroups[0]?.id ?? null;
 
   for (const tg of state.talkgroups) {
@@ -334,7 +323,7 @@ function render() {
     t.root.className = `tile ${kind}${tg.id === selected ? ' selected' : ''}`;
     t.status.textContent = text;
     t.ptt.hidden = !tg.canTalk;
-    t.ptt.disabled = !mic;
+    t.ptt.disabled = !micReady();
     t.ptt.textContent = tg.mine ? 'Release to listen' : 'Hold to talk';
 
     const seen = new Set();

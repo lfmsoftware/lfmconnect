@@ -31,7 +31,8 @@ listening**. The two dispatchers can now talk to each other, and each sees the
 other's cluster handle while they talk. Each talkgroup has its own panel with its
 radios and connected dispatcher terminals. Under **Location or role**, type for
 example "Station 2" or "Shift leader", and the other dispatcher sees it. Use headphones, or the two microphones
-and speakers on one computer will howl.
+and speakers on one computer will howl. **Sound settings** has the microphone,
+the speaker, the levels and a test of each.
 
 ## 4. Add a radio node
 

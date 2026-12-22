@@ -1,0 +1,291 @@
+// The microphone, the speaker and the volume levels of this computer.
+//
+// The microphone goes through a level control into one track that lasts as long
+// as the user listens. Another microphone can therefore be chosen, or plugged
+// in, without a new connection to the control node.
+import { $, el, say } from './lib.js';
+
+const load = (key, fallback) => localStorage.getItem(key) ?? fallback;
+const canChooseSpeaker = 'setSinkId' in HTMLMediaElement.prototype;
+const players = new Map(); // talkgroup ID to { audio, volume, muted }
+
+let ctx = null;
+let level = null; // the microphone level control
+let toNetwork = null;
+let raw = null; // the microphone's own track
+let notices = null; // plays the talk tones and the microphone test
+let noticePlayer = null;
+let lost = () => {};
+let opening = 0;
+let speaker = ''; // the speaker in use; empty means the computer's default
+let testing = false;
+
+export const micReady = () => raw !== null;
+export const micTrack = () => toNetwork?.stream.getAudioTracks()[0] ?? null;
+
+// setTalking is the only thing that lets the microphone out of the browser.
+export function setTalking(on) {
+  const t = micTrack();
+  if (t) t.enabled = on;
+}
+
+// startSound must be called from a click. onLost is called when the microphone
+// in use disappears or is about to be changed.
+export async function startSound(onLost) {
+  lost = onLost;
+  ctx = new AudioContext();
+  ctx.addEventListener('statechange', (ev) => {
+    if (ev.target === ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  });
+  level = new GainNode(ctx, { gain: Number($('mic-level').value) });
+  toNetwork = new MediaStreamAudioDestinationNode(ctx, { channelCount: 1 });
+  level.connect(toNetwork);
+  setTalking(false);
+  const out = new MediaStreamAudioDestinationNode(ctx);
+  notices = out;
+  noticePlayer = el('audio', { autoplay: true, srcObject: out.stream });
+  applyVolumes();
+  await openMic();
+  await useSpeaker();
+}
+
+export function stopSound() {
+  opening++;
+  raw?.stop();
+  raw = null;
+  if (noticePlayer) noticePlayer.srcObject = null;
+  noticePlayer = null;
+  ctx?.close();
+  ctx = level = toNetwork = notices = null;
+  players.clear();
+}
+
+let source = null;
+async function openMic() {
+  const mine = ++opening;
+  raw?.stop();
+  raw = null;
+  source?.disconnect();
+  source = null;
+  const wanted = load('mic', '');
+  const ask = (deviceId) => navigator.mediaDevices.getUserMedia({
+    audio: { deviceId, echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+  });
+  let stream = null;
+  let missing = false;
+  try {
+    stream = await ask(wanted ? { exact: wanted } : undefined);
+  } catch (e) {
+    if (wanted && ['OverconstrainedError', 'NotFoundError', 'NotReadableError'].includes(e.name)) {
+      missing = true;
+      stream = await ask(undefined).catch(() => null);
+    }
+  }
+  if (mine !== opening || !ctx) { // another choice was made meanwhile
+    stream?.getTracks().forEach((t) => t.stop());
+    return;
+  }
+  if (!stream) {
+    say('The microphone is not available, so you can listen but not talk. Connect one or allow it in your browser, then choose it under Sound settings.');
+  } else {
+    raw = stream.getAudioTracks()[0];
+    const track = raw;
+    track.addEventListener('ended', () => {
+      if (raw !== track) return;
+      lost();
+      openMic(); // falls back to the computer's default
+    });
+    source = ctx.createMediaStreamSource(stream);
+    source.connect(level);
+    if (missing) say(`The microphone you chose is not available. Now using: ${raw.label}.`);
+  }
+  lost(); // shows whether talking is possible now
+  await listDevices();
+}
+
+async function useSpeaker() {
+  if (!canChooseSpeaker || !ctx) return;
+  const wanted = load('speaker', '');
+  const found = (await devices('audiooutput')).some((d) => d.deviceId === wanted);
+  const next = found ? wanted : '';
+  try {
+    await Promise.all(outputs().map((a) => a.setSinkId(next)));
+    if (wanted && !found && speaker) say('The speaker you chose is not available. Now using the default speaker.');
+    speaker = next;
+  } catch {
+    speaker = '';
+    await Promise.all(outputs().map((a) => a.setSinkId('').catch(() => {})));
+    say('The speaker you chose cannot be used. Now using the default speaker.');
+  }
+}
+
+const outputs = () => [noticePlayer, ...[...players.values()].map((p) => p.audio)].filter(Boolean);
+
+async function devices(kind) {
+  const all = await navigator.mediaDevices.enumerateDevices().catch(() => []);
+  // Chrome also lists the default device under a second name.
+  return all.filter((d) => d.kind === kind && d.deviceId && d.deviceId !== 'default' && d.deviceId !== 'communications');
+}
+
+async function listDevices() {
+  const fill = (select, list, wanted, what) => {
+    const options = [new Option(`Default ${what}`, ''), ...list.map((d, i) => new Option(d.label || `${what} ${i + 1}`, d.deviceId))];
+    if (wanted && !list.some((d) => d.deviceId === wanted)) options.push(new Option('Your choice (not connected)', wanted));
+    select.replaceChildren(...options);
+    select.value = wanted;
+  };
+  const [mics, speakers] = await Promise.all([devices('audioinput'), devices('audiooutput')]);
+  fill($('mic'), mics, load('mic', ''), 'microphone');
+  fill($('speaker'), speakers, load('speaker', ''), 'speaker');
+}
+
+navigator.mediaDevices?.addEventListener('devicechange', async () => {
+  if (!ctx) return;
+  const wanted = load('mic', '');
+  const back = wanted && raw?.getSettings().deviceId !== wanted && (await devices('audioinput')).some((d) => d.deviceId === wanted);
+  if (!raw || back) await openMic();
+  await useSpeaker();
+  await listDevices();
+});
+
+// ---- Volume ----
+
+// addPlayer sets up the sound of one talkgroup.
+export function addPlayer(id, audio) {
+  const p = { audio, volume: Number(load(`volume.${id}`, 1)), muted: load(`muted.${id}`, '') === 'yes' };
+  players.set(id, p);
+  applyVolumes();
+  if (canChooseSpeaker && speaker) audio.setSinkId(speaker).catch(() => {});
+  return p;
+}
+
+export function removePlayer(id) { players.delete(id); }
+
+export function setVolume(id, volume, muted) {
+  const p = players.get(id);
+  Object.assign(p, { volume, muted });
+  localStorage.setItem(`volume.${id}`, volume);
+  localStorage.setItem(`muted.${id}`, muted ? 'yes' : '');
+  applyVolumes();
+}
+
+function applyVolumes() {
+  const all = Number($('volume').value);
+  for (const p of players.values()) {
+    p.audio.volume = all * p.volume;
+    p.audio.muted = p.muted;
+  }
+  if (noticePlayer) noticePlayer.volume = all;
+}
+
+export function tone(kind) {
+  if (!ctx) return;
+  const notes = kind === 'permit' ? [[880, 0, 0.08]] : [[330, 0, 0.12], [330, 0.18, 0.12]];
+  for (const [frequency, at, length] of notes) {
+    const osc = new OscillatorNode(ctx, { frequency });
+    osc.connect(new GainNode(ctx, { gain: 0.12 })).connect(notices);
+    osc.start(ctx.currentTime + at);
+    osc.stop(ctx.currentTime + at + length);
+  }
+}
+
+// ---- Sound settings ----
+
+$('mic-level').value = load('mic-level', 1);
+$('volume').value = load('volume', 1);
+$('mic-level').addEventListener('input', (ev) => {
+  localStorage.setItem('mic-level', ev.target.value);
+  if (level) level.gain.value = Number(ev.target.value);
+});
+$('volume').addEventListener('input', (ev) => {
+  localStorage.setItem('volume', ev.target.value);
+  applyVolumes();
+});
+$('mic').addEventListener('change', (ev) => {
+  localStorage.setItem('mic', ev.target.value);
+  say('');
+  lost();
+  openMic();
+});
+$('speaker').addEventListener('change', async (ev) => {
+  localStorage.setItem('speaker', ev.target.value);
+  say('');
+  await useSpeaker();
+  tone('permit');
+});
+
+$('speaker').disabled = !canChooseSpeaker;
+$('no-speaker').hidden = canChooseSpeaker;
+// Firefox lists a speaker only after the user has picked it in its own window.
+const pick = navigator.mediaDevices?.selectAudioOutput;
+$('more-speakers').hidden = !pick;
+$('more-speakers').addEventListener('click', async () => {
+  try {
+    const d = await navigator.mediaDevices.selectAudioOutput();
+    localStorage.setItem('speaker', d.deviceId);
+    await useSpeaker();
+    await listDevices();
+    tone('permit');
+  } catch { /* the user closed the window without choosing */ }
+});
+
+$('test-speaker').addEventListener('click', () => tone('denied'));
+
+// The microphone test records on this computer only.
+$('test-mic').addEventListener('click', async () => {
+  if (!raw || testing) return;
+  testing = true;
+  const button = $('test-mic');
+  button.disabled = true;
+  try {
+    const here = new MediaStreamAudioDestinationNode(ctx, { channelCount: 1 });
+    level.connect(here);
+    const recorder = new MediaRecorder(here.stream);
+    const parts = [];
+    recorder.ondataavailable = (ev) => parts.push(ev.data);
+    const stopped = new Promise((done) => { recorder.onstop = done; });
+    recorder.start();
+    button.textContent = 'Speak now…';
+    await new Promise((r) => setTimeout(r, 3000));
+    recorder.stop();
+    await stopped;
+    if (!ctx) return;
+    level.disconnect(here);
+    button.textContent = 'Playing back…';
+    const buffer = await ctx.decodeAudioData(await new Blob(parts).arrayBuffer());
+    const playback = new AudioBufferSourceNode(ctx, { buffer });
+    playback.connect(notices);
+    playback.start();
+    await new Promise((r) => setTimeout(r, buffer.duration * 1000));
+  } catch {
+    say('The microphone test did not work in this browser.');
+  } finally {
+    testing = false;
+    button.disabled = false;
+    button.textContent = 'Test microphone';
+  }
+});
+
+// The meter runs only while the settings are open.
+let meter = null;
+$('sound').addEventListener('toggle', () => {
+  clearInterval(meter);
+  if (!$('sound').open) return;
+  let analyser = null;
+  let of = null;
+  const samples = new Float32Array(2048);
+  meter = setInterval(() => {
+    if (of !== level) {
+      of = level;
+      analyser = level ? new AnalyserNode(ctx, { fftSize: 2048 }) : null;
+      level?.connect(analyser);
+    }
+    let peak = 0;
+    if (analyser && raw) {
+      analyser.getFloatTimeDomainData(samples);
+      for (const s of samples) peak = Math.max(peak, Math.abs(s));
+    }
+    // From -60 dB to full scale.
+    $('mic-meter').value = peak ? Math.max(0, 1 + Math.log10(peak) / 3) : 0;
+  }, 50);
+});
