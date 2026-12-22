@@ -1,6 +1,6 @@
 # LFMconnect: technical manual
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.3 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
@@ -417,7 +417,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Firewall | nftables drops everything except the ports above, loopback, ICMP and replies. SSH is limited to the addresses in `admin-addresses.nft` and to 10 new connections a minute |
 | Kernel setting | Port 443 may be used without root |
 | Updates | Debian's security updates install themselves, with a restart at 03:30 server time when needed |
-| Service | `lfm-control` runs the container through Docker Compose and restarts it after 5 seconds if it stops |
+| Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
 | Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
 
 The container holds only the program and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
@@ -533,6 +533,8 @@ These values are part of the code and cannot be set. The last column is the exac
 ## Reading the logs
 
 Both programs write one line for each event to the system's log: `sudo journalctl -fu lfm-control` and `sudo journalctl -fu lfm-node`.
+
+The container keeps no log of its own, so `docker logs` shows nothing. On a server installed with release 0.1.0, add `-a` to the first command. Without it, the text shows only as `blob data`.
 
 | Message | Program | Meaning |
 | --- | --- | --- |
