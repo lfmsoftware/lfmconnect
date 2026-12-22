@@ -5,7 +5,7 @@ only planned.
 
 | Guide | For |
 | --- | --- |
-| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on a phone |
+| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on an Android phone |
 | [Cluster manager](cluster-manager.md) | Creating the cluster, users and rights |
 | [Talkgroup admin](talkgroup-admin.md) | Planning talkgroups and who may use them |
 | [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes |

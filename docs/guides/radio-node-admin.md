@@ -1,10 +1,10 @@
 # LFMconnect: radio node admin guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A radio node is a small computer next to a radio. It connects the radio to LFMconnect over the internet. As a radio node admin you add radio nodes, help get them installed and replace them when they break.
 
-**About this version.** The test version has only a **simulated radio**. You can practise every step here, but you cannot connect a real radio yet. The installer is still being tested and is not yet in the main version of the project. In the test version, only the first cluster manager has the radio node admin's rights.
+**About this version.** The test version has only a **simulated radio**. You can practise every step here, but you cannot connect a real radio yet. The whole installation has been tested in a virtual machine, but **not yet on a real Wyse 3040 or started from a real USB stick**. In the test version, only the first cluster manager has the radio node admin's rights.
 
 ## How a radio node works
 

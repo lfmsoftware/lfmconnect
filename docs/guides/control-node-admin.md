@@ -1,10 +1,10 @@
 # LFMconnect: control node admin guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
-**About this version.** The control node program works in the test version. The installer for cloud servers has been written and its settings checked on Debian 13, but it is **still being tested** and is not yet in the main version of the project. Do not use it for real operations.
+**About this version.** The control node program works in the test version. The settings of the cloud server installer have been checked on Debian 13, but it has **not yet been tried on a real cloud server**. It can fetch the program only after the project has released its first version. Do not use it for real operations.
 
 ## What the role covers
 

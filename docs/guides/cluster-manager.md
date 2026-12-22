@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.3 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
