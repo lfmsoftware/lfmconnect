@@ -18,8 +18,8 @@ const top = "../.."
 // the documents are looked after separately.
 var (
 	noLinesEndings = []string{".md", ".png", ".svg", ".webmanifest"}
-	noLinesFiles   = []string{"LICENSE", "go.mod", "go.sum"}
-	noLinesFolders = []string{"android/", "docs/"}
+	noLinesFiles   = []string{"LICENSE", "android/gradlew", "android/gradlew.bat", "go.mod", "go.sum"}
+	noLinesFolders = []string{"android/gradle/", "docs/"}
 )
 
 func TestFilesNameTheCopyrightHolderAndTheLicence(t *testing.T) {
