@@ -1,10 +1,10 @@
 # LFMconnect: control node admin guide
 
-Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
-**About this version.** The control node program works in the test version. The settings of the cloud server installer have been checked on Debian 13, but it has **not yet been tried on a real cloud server**. It can fetch the program only after the project has released its first version. Do not use it for real operations.
+**About this version.** The control node program works in the test version. The settings of the cloud server installer have been checked on Debian 13, but it has **not yet been tried on a real cloud server**. It fetches the newest released version of the program. Do not use it for real operations.
 
 ## What the role covers
 
@@ -24,7 +24,7 @@ You need:
 
 - An account with a cloud provider, or your own server. Two processor cores and 4 GB of memory are plenty.
 - An SSH key pair.
-- A domain name whose DNS records you can edit. The examples use `lfmconnect.example.org` for users and `cn1.lfmconnect.example.org` for the control node.
+- A domain name whose DNS records you can edit. The examples use `lfmconnect.example.com` for users and `cn1.lfmconnect.example.com` for the control node.
 - The file `cloud-init.yaml` from the project's `deploy/control` folder.
 - The cluster manager at hand, for the last step.
 
@@ -41,7 +41,7 @@ Copy `cloud-init.yaml` and change the values marked `CHANGE`:
 | SSH public key | Your own public key. Password sign-in is turned off |
 | `LFM_NAME` | The control node's permanent name |
 | `LFM_DOMAINS` | The users' address first, then the control node's own name |
-| `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.org:8444` |
+| `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.com:8444` |
 | `admin4` | The network addresses that may use SSH |
 
 Do not put passwords in the file, because the provider stores it. Keep your copy private and out of the project's repository.
@@ -63,14 +63,49 @@ If you use IPv6, also limit `admin6`. It allows every address unless you change 
 
 ### 3. Add the DNS records
 
-Point both names to the server: an A record for IPv4, and an AAAA record if the server has IPv6. If your DNS provider offers a web proxy, turn it off for both names. Audio and radio links cannot pass through it.
+Add a record for each name, pointing to the server's address:
+
+| Type | Name | Address |
+| --- | --- | --- |
+| A | `lfmconnect.example.com` | The server's IPv4 address |
+| A | `cn1.lfmconnect.example.com` | The same address |
+
+If the server has IPv6, add the same two names as AAAA records with its IPv6 address.
+
+**Turn off the web proxy.** Some DNS providers can put their own servers between users and yours. This is called a proxy. It must be off for both names, or the control node will not work.
+
+With Cloudflare as the example, for each record:
+
+1. Open your domain in the Cloudflare dashboard and go to its DNS records.
+2. Choose **Add record**, or **Edit** on a record that exists already.
+3. Switch **Proxy status** off, so that it says **DNS only** with a grey cloud. **Proxied** with an orange cloud is wrong. Look at this every time, because the proxy can be on when you add a record.
+4. Choose **Save**.
+
+Other names in the same domain can keep their proxy, because each record has its own setting.
+
+The proxy must be off, and stay off, because:
+
+- **Certificate:** the certificate service, Let's Encrypt, checks the name by connecting to your server on port 443. With the proxy on, it reaches Cloudflare instead, and the control node gets no certificate. The check is repeated at every renewal.
+- **Radio nodes:** they connect to port 8444, which Cloudflare's proxy does not pass on. They also accept only the control node's own certificate.
+- **SSH:** it does not pass through the proxy, so you could not connect by name.
+
+Audio always goes straight to the server's address, so a proxy would not protect or hide it either.
+
+**Check both names** from your own computer:
+
+```sh
+nslookup lfmconnect.example.com 1.1.1.1
+nslookup cn1.lfmconnect.example.com 1.1.1.1
+```
+
+Both must answer with your server's own address. If you see other addresses, the proxy is still on. After switching it off, wait five minutes and check again. If you had already opened the web page, the certificate can take up to an hour more, because Let's Encrypt limits how often it can be tried.
 
 ### 4. Start the control node
 
 Wait a few minutes, then connect:
 
 ```sh
-ssh lfmadmin@cn1.lfmconnect.example.org
+ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
 
@@ -81,18 +116,27 @@ sudo docker login ghcr.io -u YOUR-GITHUB-NAME
 sudo lfm-update
 ```
 
+The control node starts only after this step. Until then its log repeats `unauthorized`, which is expected.
+
 ### 5. Open the setup page with the cluster manager
 
 The setup page can be reached only from the server itself. Open a tunnel from the computer that the cluster manager will use, and leave it open:
 
 ```sh
-ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.org
+ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.com
 ```
 
 In the same window, find the newest one-time link:
 
 ```sh
 sudo journalctl -u lfm-control | grep -o 'http://localhost:8445/.*' | tail -1
+```
+
+If nothing is printed, your server may have been set up with the settings file of version 0.1.0. Use this command instead:
+
+```sh
+sudo journalctl -a -u lfm-control |
+  grep -ao 'http://localhost:8445/[^[:cntrl:][:space:]]*' | tail -1
 ```
 
 The cluster manager opens the link in a browser on that computer and follows the *cluster manager guide*. Do not look at or copy the recovery key.
@@ -168,11 +212,13 @@ Starting the control node from a copied data folder has been tested. The full re
 
 | Problem | What to do |
 | --- | --- |
-| The web page does not open | Check the DNS records, TCP port 443 and the log |
-| The certificate is refused | The domain must point to this server, and TCP port 443 must be open to everyone |
+| The web page does not open, or shows a certificate or Cloudflare error | First check both names with `nslookup`, as in step 3. They must give the server's own address. Then check TCP port 443 and the log |
+| The certificate is refused | The domain must point straight to this server, not to a proxy, and TCP port 443 must be open to everyone |
 | Users sign in but hear nothing | Check that UDP port 8443 is open. If the server is behind address translation, set `LFM_PUBLIC_IP` |
-| All radio nodes are offline | Check TCP port 8444 and `LFM_NODE_HOST` |
-| The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open |
+| All radio nodes are offline | Check TCP port 8444, `LFM_NODE_HOST` and that the control node's name is not behind a proxy |
+| The log shows `blob data` instead of text | Add `-a` to the command: `sudo journalctl -a -u lfm-control`. This happens on servers set up with the settings file of version 0.1.0 |
+| The log repeats `unauthorized` | The server is not yet signed in to GitHub's registry. Do step 4 |
+| The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open. If the command prints no link, see step 5 |
 | The server may have been broken into | Stop it, keep the disk for study and tell the cluster manager |
 
 ## Planned: sign a user out at once

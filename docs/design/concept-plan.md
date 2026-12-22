@@ -1,6 +1,6 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.24 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.26 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 ## Vision and goals
 
@@ -78,6 +78,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | Very first test: one control node and two dispatcher terminals. Android client starts now, also as a mobile dispatcher terminal. User guides for five roles: cluster manager, dispatcher, talkgroup admin, control node admin, radio node admin |
 | 22 Dec 2026 | Dispatcher UI: each talkgroup is a panel (a dedicated area of the screen) showing its radios and other dispatcher terminals. Dispatcher terminals show a manually entered location or role name to other dispatchers; no GPS position at this stage |
 | 22 Dec 2026 | Phone sign-ins last 30 days for ordinary dispatchers, 12 hours with admin rights. Control node admins can end a user’s sign-in and connection at once |
+| 22 Dec 2026 | Network type TEST for test nets. Parrot test terminal that plays heard audio back into a talkgroup |
 
 ## System architecture
 
@@ -362,9 +363,9 @@ On the Wyse 3040, the radio node computer considerations document lists the BIOS
 
 **Cloud trust.** A cloud provider can technically access the server and its disk. This is acceptable for tests. Before production, at least one control node should run on hardware the organisation controls, and the provider’s backups should be switched on together with regular exports of the event log.
 
-**Deployment details stay out of the design (decided).** The design documents and the repository describe LFMconnect in general. Anything that belongs to an actual cluster, such as its domain names, node names, chosen providers or addresses, is kept in that cluster’s own deployment configuration. Examples here use example.org.
+**Deployment details stay out of the design (decided).** The design documents and the repository describe LFMconnect in general. Anything that belongs to an actual cluster, such as its domain names, node names, chosen providers or addresses, is kept in that cluster’s own deployment configuration. Examples here use the dummy domain `example.com`.
 
-**Names.** Each cluster chooses its own domain, for example lfmconnect.example.org for users, with numbered control node names under it such as cn1.lfmconnect.example.org. Passkeys are registered with the user domain as the relying party, so the same passkey works on the main address and on every control node’s own name.
+**Names.** Each cluster chooses its own domain, for example lfmconnect.example.com for users, with numbered control node names under it such as cn1.lfmconnect.example.com. Passkeys are registered with the user domain as the relying party, so the same passkey works on the main address and on every control node’s own name.
 
 **A front proxy such as Cloudflare’s free plan (option to consider, not decided).** A proxy in front of the user web address can absorb attacks, but the free plan has limits that shape how it can be used:
 
@@ -372,7 +373,7 @@ On the Wyse 3040, the radio node computer considerations document lists the BIOS
 |---|---|
 | Proxied records carry only HTTP and HTTPS | The web UI and its WebSocket signalling can be proxied. WebRTC audio (UDP), radio node links and links between control nodes cannot, and go direct |
 | UDP proxying needs Spectrum, which is not on the free plan | Audio always goes straight to the control nodes |
-| The free edge certificate covers only first-level subdomains | lfmconnect.example.org is covered when proxied. cn1.lfmconnect.example.org is not, so control node names stay DNS-only with their own certificates |
+| The free edge certificate covers only first-level subdomains | lfmconnect.example.com is covered when proxied. cn1.lfmconnect.example.com is not, so control node names stay DNS-only with their own certificates |
 | The proxy decrypts the traffic it carries | Sign-in and management traffic would be visible to the proxy operator. Management actions stay safe because they are signed by the person’s own key, but the privacy and GDPR review must cover it |
 | The server’s address is still visible through the direct links | The proxy does not hide the control nodes, so their own firewalls and rate limits stay essential |
 | The proxy itself can fail | The apps know every control node’s own name and fall back to them directly, so a proxy outage never stops radio traffic |
@@ -441,6 +442,7 @@ Talkgroup audio · two linked repeaters, a radio and a dispatcher
 | Full-duplex repeater | Full | Receive and transmit paths are open together. The repeater keeps transmitting group audio while its own users talk, so linked repeaters behave like one wide-area repeater |
 | App or browser user | Half by default | Press-to-talk into a selected talkgroup; can monitor several talkgroups at once |
 | SIP call (later) | Full | Joins like a repeater, with the same permissions |
+| Parrot (test terminal) | Half | Plays each call it hears back into the talkgroup, for testing coverage and audio. Holds one call of up to 30 seconds in memory and drops it after playback, so it is not a recording. Proposal: allowed only in TEST talkgroups, because it makes radios transmit by themselves |
 
 **How the audio core works (proposed)**
 
@@ -472,11 +474,11 @@ Talkgroup audio · two linked repeaters, a radio and a dispatcher
 
 ## Radio network types and separation
 
-Every radio node and every talkgroup belongs to exactly one **network type**, such as RHA68 or amateur radio (HAM). The system never mixes audio between network types, so an amateur radio can never be patched into an RHA68 radio by mistake.
+Every radio node and every talkgroup belongs to exactly one **network type**, such as RHA68, amateur radio (HAM) or TEST for test nets (decided). TEST has the same permission bits and separation as the others. The system never mixes audio between network types, so an amateur radio can never be patched into an RHA68 radio by mistake.
 
 - **Tagging:** an admin sets a radio node’s network type when it is enrolled. A talkgroup has one network type and accepts only members of that type.
 
-- **User permission bits:** each user account holds a bit per network type (RHA68, HAM, others later). A user sees and joins only talkgroups of the types they hold.
+- **User permission bits:** each user account holds a bit per network type (RHA68, HAM, TEST, others later). Cluster managers can change these and other rights of existing users at any time. A user sees and joins only talkgroups of the types they hold.
 
 - **Dispatcher consoles:** a dispatcher with several bits can watch several networks side by side, but each PTT goes into one talkgroup of one type.
 
@@ -707,6 +709,6 @@ This is a technical summary, not legal advice. A short review by a lawyer famili
 
 - [ ] Which talkgroups are authorised for public listening, and who approves that?
 
-- [ ] Should low-risk grants made during a split (for example listen rights) be confirmed automatically on rejoin? Which UDP transport should replace TCP for radio node audio (WebRTC or QUIC datagrams)?
+- [ ] Should parrot terminals be limited to TEST talkgroups (proposed)? Should low-risk grants made during a split (for example listen rights) be confirmed automatically on rejoin? Which UDP transport should replace TCP for radio node audio (WebRTC or QUIC datagrams)?
 
 - [ ] Which further management rights are needed, and should joining a control node require two power users?

@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
@@ -45,7 +45,7 @@ Do not write the password where others could find it. A password manager is the 
 
 ## Start listening
 
-1. Open the web address of your cluster, for example `https://lfmconnect.example.org`.
+1. Open the web address of your cluster, for example `https://lfmconnect.example.com`.
 2. Sign in with your email or cluster handle and your password. Leave the one-time code empty, unless you use an authenticator app.
 3. Choose **Start listening**.
 4. When the browser asks to use the microphone, allow it. The microphone is sent only while you hold a talk button.
@@ -152,14 +152,14 @@ The app is a mobile dispatcher terminal for phones with Android 8 or newer. It k
 
 **Install the app**
 
-1. Get the file `LFMconnect Android v0.1.0 test.apk`, or a newer one, from the person who runs your cluster. Do not install it from anywhere else.
+1. Get the file `LFMconnect Android v0.1.1 test.apk`, or a newer one, from the person who runs your cluster. Do not install it from anywhere else.
 2. Copy it to the phone and open it.
 3. Android asks if it may install apps from this source. Allow it, and choose to install.
 
 **Sign in**
 
 1. If you have a new invitation, first open its link in a web browser and choose your password. The app cannot do this.
-2. Open the app. Type the web address of your cluster, for example `lfmconnect.example.org`, your email or cluster handle, and your password. Fill in the one-time code only if you use an authenticator app.
+2. Open the app. Type the web address of your cluster, for example `lfmconnect.example.com`, your email or cluster handle, and your password. Fill in the one-time code only if you use an authenticator app.
 3. Choose **Sign in**. Allow the microphone, so that you can talk, and notifications, so that you see if listening stops.
 
 If the app shows **Unknown certificate**, choose **Cancel** and ask the control node admin. Continue only if they confirm the code on the screen.
@@ -178,14 +178,15 @@ Tap **Set your location or role** to tell others where you are or what you do. T
 
 - **Keep the app on the screen while you talk.** Your turn ends if the screen turns off, another app opens or a phone call starts.
 - **If your turn is cut off,** the button says **Release the button**. Release it and press again.
-- **After 12 hours you are signed out.** The phone stops listening and shows a notification. Sign in again. A later version of the app will keep ordinary dispatchers signed in for 30 days.
+- **You stay signed in for 30 days,** or for 12 hours if you have management rights. A notification warns you one day before the 30 days end, or one hour before the 12 hours end. Sign out and in again before that, or the phone stops listening.
+- **If a cluster manager ends your sign-in,** the phone stops listening at once and shows a notification. It does not connect again until you sign in.
 - **After the phone restarts,** open the app again. It does not start by itself.
 
 The app cannot yet use a headset's talk button, talk with the screen off, or manage users and radios.
 
 ## Finish
 
-Choose **Sign out**, especially on a shared computer. You are signed out automatically 12 hours after signing in. A cluster manager can also sign you out. If the system is restarted or updated, the sound breaks for a moment, but you stay signed in.
+Choose **Sign out**, especially on a shared computer. In a browser you are signed out automatically 12 hours after signing in. The Android app keeps you signed in longer, as described above. A cluster manager can also sign you out. If the system is restarted or updated, the sound breaks for a moment, but you stay signed in.
 
 ## If something goes wrong
 
@@ -210,7 +211,6 @@ If LFMconnect does not work, use your organisation's normal backup, such as a ra
 
 These are in the design but not in the test version:
 
-- Staying signed in for 30 days in the phone app. Anyone with admin rights will still sign in again after 12 hours.
 - Looking up another user's contact details by their cluster handle.
 - Joining talkgroups together for a time, called a patch.
 - Choosing another key or a foot pedal for talking.
