@@ -6,7 +6,7 @@ Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.1.3. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.2.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -147,9 +147,9 @@ At each start the program checks every signature, number and hash. Changing, rem
 
 Users and talkgroups cannot be removed, and nothing can be renamed or moved to another talkgroup. The number (ID) of a removed node or radio is never used again.
 
-**Radios from older releases.** Up to release 0.1.3, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
+**Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.1.3 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -337,7 +337,8 @@ A radio whose own call was cut must be quiet for 0.3 seconds before it can take 
 | What fails | What releases PTT | How soon, measured in a virtual machine |
 | --- | --- | --- |
 | The program crashes or is killed | systemd runs `lfm-node -release` (`ExecStopPost`) | About 0.1 s |
-| The program or a card hangs while transmitting | The program no longer reports to systemd, which kills it and then releases PTT (`WatchdogSec`) | About 5 s |
+| The whole program hangs | The program no longer reports to systemd, which kills it and then releases PTT (`WatchdogSec`) | About 5 s |
+| Only the card hangs, so that PTT cannot be released | The program notices it after 2 s and stops reporting on purpose. Then the same happens | 6 to 7 s. Calculated from the code, not measured |
 | The whole computer hangs | The hardware watchdog restarts the computer, if it has one | Up to about 30 s and the restart |
 | Any of these, with a card that has its own missing pulse detector | The card itself | Not measured yet |
 
@@ -394,7 +395,7 @@ The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the
 
 ### The links to the control node
 
-The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.1.3 connect, and they still work.
+The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.2.0 connect, and they still work.
 
 **The setup link** carries the list of radios from the control node, with each one's card and settings. The list always replaces the whole earlier list: a radio that is missing from it stops, and a radio whose settings changed starts again. PTT is released first. If the control node is lost, the radios keep their settings but cannot transmit. In the other direction go the node's version and model, its cards and the readings of each radio, every 2 seconds, or 5 times a second while a manager looks at them. The node also sends a report when a manager asks for one. The settings are not saved on the node.
 
@@ -566,7 +567,7 @@ On an installed node, set these in `/etc/lfmconnect/node.env` and run `sudo syst
 | None | `-sim-parrot` | Off | The same, and it plays each transmission back |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package leaves it empty. Up to release 0.1.3 the package set it to `-sim-parrot`, and `LFM_DRIVER` chose the driver. That variable no longer does anything. Radios and cards are set up on the management page. A node never uses simulated and real cards at the same time.
+`LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package leaves it empty. Up to release 0.2.0 the package set it to `-sim-parrot`, and `LFM_DRIVER` chose the driver. That variable no longer does anything. Radios and cards are set up on the management page. A node never uses simulated and real cards at the same time.
 
 ## Web requests
 

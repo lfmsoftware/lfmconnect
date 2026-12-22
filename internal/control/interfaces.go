@@ -183,7 +183,7 @@ func (s *Server) adminNodes(st *store.State) []adminNode {
 			s.mu.Lock()
 			rl := s.radios[r.ID]
 			s.mu.Unlock()
-			if rl != nil && l == nil { // a node from before v0.2
+			if rl != nil && l == nil { // a node from before v0.3
 				hello, _ := rl.snapshot()
 				an.Online, an.Version = true, hello.Version
 			}

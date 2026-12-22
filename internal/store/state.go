@@ -109,7 +109,7 @@ type Radio struct {
 	Name      string `json:"name"`
 	Network   string `json:"network"`
 	Talkgroup string `json:"talkgroup"`
-	// Node runs the radio. Changes made before v0.2 have none: each of those
+	// Node runs the radio. Changes made before v0.3 have none: each of those
 	// radios had a node of its own, with the radio's ID and name.
 	Node string `json:"node,omitempty"`
 	// Interface is the radio's card and its settings. Without it, the radio
@@ -248,7 +248,7 @@ type Parrot struct {
 }
 
 // Offer allows a new computer to enrol as a node. It revokes the current one.
-// The field is called radio because each node had one radio before v0.2.
+// The field is called radio because each node had one radio before v0.3.
 type Offer struct {
 	Node      string    `json:"radio"`
 	TokenHash []byte    `json:"tokenHash"`
@@ -518,7 +518,7 @@ func (s *State) addRadio(r Radio) error {
 		return fmt.Errorf("a %s radio cannot join a %s talkgroup", r.Network, tg.Network)
 	}
 	if r.Node == "" {
-		// Made before v0.2, when each radio had its own node.
+		// Made before v0.3, when each radio had its own node.
 		r.Node = r.ID
 		if err := s.addNode(Node{ID: r.ID, Name: r.Name}); err != nil {
 			return err

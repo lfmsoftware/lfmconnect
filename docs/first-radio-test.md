@@ -57,7 +57,7 @@ On a loose connector, join pins 3 and 5, and put a 10 kΩ resistor between pins 
 
 The manager does this first:
 
-1. Back up the control node and update it to a release newer than 0.1.3. **An older release cannot start again with the data after a radio node has been added.**
+1. Back up the control node and update it to a release newer than 0.2.0. **Release 0.2.0 or an older one cannot start again with the data after a radio node has been added.**
 2. Add a talkgroup of the type **TEST** for this test alone. Do not add a parrot to it, and give nobody else access.
 3. Under **Management**, choose **Add a radio node** and give it a name.
 4. Send the enrolment code and the package `lfm-node_VERSION_arm64.deb` to the person at the radio. The code is as secret as a password.

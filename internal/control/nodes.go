@@ -198,7 +198,7 @@ func (s *Server) serveRadio(w http.ResponseWriter, r *http.Request) {
 	radioID := r.URL.Query().Get(link.RadioParam)
 	needsInterface := radioID != ""
 	if !needsInterface {
-		radioID = nodeID // a node from before v0.2
+		radioID = nodeID // a node from before v0.3
 	}
 	rd, ok := s.store.State().Radios[radioID]
 	if !ok || rd.Node != nodeID || needsInterface && rd.Interface == nil {
