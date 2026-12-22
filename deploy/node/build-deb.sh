@@ -27,6 +27,7 @@ CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
 	-ldflags "-s -w -X github.com/khuopio/lfmconnect/internal/version.Version=$version" \
 	-o "$root/usr/bin/lfm-node" ./cmd/lfm-node
 install -D -m 0644 $src/lfm-node.service "$root/usr/lib/systemd/system/lfm-node.service"
+install -D -m 0644 $src/70-lfm-node.rules "$root/usr/lib/udev/rules.d/70-lfm-node.rules"
 install -D -m 0755 $src/take-enrolment "$root/usr/lib/lfmconnect/take-enrolment"
 install -D -m 0755 $src/nftables.conf "$root/usr/share/lfmconnect/nftables.conf"
 install -D -m 0640 $src/node.env "$root/etc/lfmconnect/node.env"
@@ -67,7 +68,7 @@ Package: lfm-node
 Version: $debversion
 Architecture: $arch
 Maintainer: LFMconnect <noreply@example.com>
-Depends: systemd, ca-certificates
+Depends: systemd, udev, ca-certificates
 Recommends: nftables, unattended-upgrades
 Section: hamradio
 Priority: optional
@@ -81,6 +82,8 @@ set -e
 if [ "$1" = configure ]; then
 	systemd-sysusers lfm-node.conf
 	if [ -d /run/systemd/system ]; then
+		udevadm control --reload
+		udevadm trigger --subsystem-match=hidraw || true
 		systemctl daemon-reload
 		systemctl enable lfm-node
 		systemctl restart lfm-node

@@ -75,3 +75,5 @@ code { word-break: break-all; }
   body.recovery > :not(main), body.recovery .noprint { display: none !important; }
   .part { break-after: page; border-color: #000; }
 }
+.node + .node { margin-top: .75rem; } .node:first-of-type { margin-top: .75rem; }
+#result input[type=range], #result meter { display: block; width: 100%; max-width: 30rem; padding: 0; } #result meter { height: 1.4rem; }

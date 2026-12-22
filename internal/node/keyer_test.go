@@ -16,6 +16,8 @@ type keyerTest struct {
 	*keyer
 	sim   *radio.Sim
 	clock time.Time
+	// silent makes the card stop delivering audio.
+	silent bool
 }
 
 func newKeyerTest(t *testing.T, maxTX time.Duration) *keyerTest {
@@ -23,11 +25,15 @@ func newKeyerTest(t *testing.T, maxTX time.Duration) *keyerTest {
 	t.Cleanup(func() { _ = sim.Close() })
 	k := &keyerTest{keyer: newKeyer(sim, maxTX, slog.New(slog.DiscardHandler)), sim: sim, clock: time.Now()}
 	k.now = func() time.Time { return k.clock }
+	k.frame()
 	return k
 }
 
 func (k *keyerTest) pass(d time.Duration) {
 	k.clock = k.clock.Add(d)
+	if !k.silent {
+		k.frame()
+	}
 	k.check()
 }
 
@@ -108,4 +114,30 @@ func TestLostLinkAndLostCardReleasePTT(t *testing.T) {
 	k.sim.LoseDevice(true)
 	k.sim.LoseDevice(false)
 	k.want(t, false, "after the card was lost")
+}
+
+func TestSilentCardReleasesPTT(t *testing.T) {
+	k := newKeyerTest(t, time.Minute)
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})
+	k.want(t, true, "after a beat")
+	k.silent = true
+	for range 5 {
+		k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})
+		k.pass(link.BeatInterval)
+	}
+	k.want(t, false, "after the card stopped delivering audio")
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 8})
+	k.want(t, false, "for a new talk spurt while the card is silent")
+}
+
+func TestReturningCardWaitsForTheNextSpurt(t *testing.T) {
+	k := newKeyerTest(t, time.Minute)
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})
+	k.sim.LoseDevice(true)
+	k.pass(20 * time.Millisecond)
+	k.sim.LoseDevice(false)
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})
+	k.want(t, false, "in the spurt that lost its card")
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 8})
+	k.want(t, true, "in the next spurt")
 }

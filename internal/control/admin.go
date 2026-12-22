@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/khuopio/lfmconnect/internal/auth"
-	"github.com/khuopio/lfmconnect/internal/link"
+	"github.com/khuopio/lfmconnect/internal/radio"
 	"github.com/khuopio/lfmconnect/internal/store"
 )
 
@@ -43,7 +43,14 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/users/invite", s.needs(cluster, s.reinviteUser))
 	mux.HandleFunc("POST /api/admin/sessions/end", s.needs(cluster, s.endSignIn))
 	mux.HandleFunc("POST /api/admin/radios", s.needs(radios, s.addRadio))
-	mux.HandleFunc("POST /api/admin/radios/enrol", s.needs(radios, s.offerEnrolment))
+	mux.HandleFunc("POST /api/admin/radios/interface", s.needs(radios, s.setInterface))
+	mux.HandleFunc("POST /api/admin/radios/remove", s.needs(radios, s.removeRadio))
+	mux.HandleFunc("POST /api/admin/radios/test", s.needs(radios, s.testRadio))
+	mux.HandleFunc("POST /api/admin/nodes", s.needs(radios, s.addNode))
+	mux.HandleFunc("POST /api/admin/nodes/enrol", s.needs(radios, s.offerEnrolment))
+	mux.HandleFunc("POST /api/admin/nodes/remove", s.needs(radios, s.removeNode))
+	mux.HandleFunc("GET /api/admin/nodes/live", s.needs(radios, s.nodeLive))
+	mux.HandleFunc("GET /api/admin/nodes/report", s.needs(radios, s.nodeReport))
 }
 
 type userHandler func(w http.ResponseWriter, r *http.Request, u store.User)
@@ -100,17 +107,6 @@ type adminSession struct {
 	Expires time.Time `json:"expires"`
 	Online  bool      `json:"online"`
 	Self    bool      `json:"self"`
-}
-
-type adminRadio struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Network   string `json:"network"`
-	Talkgroup string `json:"talkgroup"`
-	Enrolled  bool   `json:"enrolled"`
-	Online    bool   `json:"online"`
-	Version   string `json:"version"`
-	Driver    string `json:"driver"`
 }
 
 // signIns lists the sign-ins that still work, the newest first.
@@ -174,7 +170,8 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		RadioManager   bool               `json:"radioManager"`
 		Networks       []string           `json:"networks"`
 		Talkgroups     []store.Talkgroup  `json:"talkgroups"`
-		Radios         []adminRadio       `json:"radios"`
+		Nodes          []adminNode        `json:"nodes"`
+		Profiles       []radio.Profile    `json:"profiles"`
 		Users          []adminUser        `json:"users"`
 		Sessions       []adminSession     `json:"sessions"`
 		Audit          []store.AuditEntry `json:"audit"`
@@ -182,24 +179,14 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		ClusterManager: st.Manages(u.ID, store.RightClusterManager),
 		RadioManager:   st.Manages(u.ID, store.RightRadioNodeManager),
 		Networks:       store.Networks,
-		Talkgroups:     []store.Talkgroup{}, Radios: []adminRadio{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
+		Nodes:          s.adminNodes(st),
+		Profiles:       radio.Profiles,
+		Talkgroups:     []store.Talkgroup{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
 	}
 	for _, t := range st.Talkgroups {
 		out.Talkgroups = append(out.Talkgroups, t)
 	}
 	slices.SortFunc(out.Talkgroups, func(a, b store.Talkgroup) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
-	for _, r := range st.Radios {
-		ar := adminRadio{ID: r.ID, Name: r.Name, Network: r.Network, Talkgroup: st.Talkgroups[r.Talkgroup].Name, Enrolled: len(r.KeyHash) > 0}
-		s.mu.Lock()
-		l := s.radios[r.ID]
-		s.mu.Unlock()
-		if l != nil {
-			hello, _ := l.snapshot()
-			ar.Online, ar.Version, ar.Driver = true, hello.Version, hello.Capabilities.Driver
-		}
-		out.Radios = append(out.Radios, ar)
-	}
-	slices.SortFunc(out.Radios, func(a, b adminRadio) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
 	if out.ClusterManager {
 		out.Sessions = s.signIns(r)
 		for _, x := range st.Users {
@@ -221,6 +208,8 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 				entries[i].Actor = x.Handle
 			} else if id, ok := strings.CutPrefix(e.Actor, "radio:"); ok {
 				entries[i].Actor = st.Radios[id].Name
+			} else if id, ok := strings.CutPrefix(e.Actor, "node:"); ok {
+				entries[i].Actor = st.Nodes[id].Name
 			}
 		}
 		out.Audit = entries
@@ -393,51 +382,4 @@ func (s *Server) disableUser(w http.ResponseWriter, r *http.Request, u store.Use
 		}
 		writeJSON(w, struct{}{})
 	}
-}
-
-func (s *Server) addRadio(w http.ResponseWriter, r *http.Request, u store.User) {
-	var req struct {
-		Name      string `json:"name"`
-		Talkgroup string `json:"talkgroup"`
-	}
-	if !readJSON(w, r, &req) {
-		return
-	}
-	rd := store.Radio{
-		ID: newID(), Name: strings.TrimSpace(req.Name), Talkgroup: req.Talkgroup,
-		Network: s.store.State().Talkgroups[req.Talkgroup].Network,
-	}
-	if s.commit(w, u, store.RightRadioNodeManager, store.Change{AddRadio: &rd}, "added radio", rd.Name) {
-		s.makeOffer(w, u, rd)
-	}
-}
-
-// offerEnrolment makes a new code for an existing radio, which is also how a
-// broken or stolen node is replaced: its certificate stops working at once.
-func (s *Server) offerEnrolment(w http.ResponseWriter, r *http.Request, u store.User) {
-	var req struct {
-		Radio string `json:"radio"`
-	}
-	if !readJSON(w, r, &req) {
-		return
-	}
-	rd, ok := s.store.State().Radios[req.Radio]
-	if !ok {
-		fail(w, http.StatusNotFound, "No such radio.")
-		return
-	}
-	s.makeOffer(w, u, rd)
-}
-
-func (s *Server) makeOffer(w http.ResponseWriter, u store.User, rd store.Radio) {
-	token := auth.RandomToken(32)
-	expires := time.Now().Add(enrolLife).UTC()
-	offer := store.Offer{Radio: rd.ID, TokenHash: auth.Hash(token), Expires: expires}
-	if !s.commit(w, u, store.RightRadioNodeManager, store.Change{OfferEnrolment: &offer}, "made enrolment code", rd.Name) {
-		return
-	}
-	code := link.Enrolment{
-		Address: s.cfg.NodeHost, CAHash: s.id.caHash(), RadioID: rd.ID, Token: token, Expires: expires.Unix(),
-	}.String()
-	writeJSON(w, map[string]any{"radio": rd.Name, "code": code, "qr": qrImage(code), "expires": expires})
 }

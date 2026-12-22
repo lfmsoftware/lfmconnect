@@ -4,14 +4,18 @@
 package store
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"encoding/binary"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"go.etcd.io/bbolt"
+
+	"github.com/khuopio/lfmconnect/internal/radio"
 )
 
 func testKey(b byte) ed25519.PrivateKey {
@@ -171,7 +175,7 @@ func TestInvalidChangesAreRefused(t *testing.T) {
 	badScope := user("scope", nil, Grant{"talkgroup:none", RightTalk})
 	refuse(t, s, "a right on a talkgroup that does not exist", Change{AddUser: &badScope})
 	refuse(t, s, "founding twice", Change{Founded: &Founded{Cluster: Cluster{Name: "B", RecoveryKey: []byte{1}}}})
-	refuse(t, s, "enrolling without an offer", Change{EnrolRadio: &Enrol{Radio: "x"}})
+	refuse(t, s, "enrolling without an offer", Change{EnrolRadio: &Enrol{Node: "x"}})
 	refuse(t, s, "an empty change", Change{})
 }
 
@@ -205,4 +209,63 @@ func TestChangingAccessKeepsManagementRights(t *testing.T) {
 	access.Grants = []Grant{{ScopeCluster, RightClusterManager}}
 	refuse(t, s, "a management right given as access", Change{SetAccess: &access})
 	refuse(t, s, "RHA68 access without an RHA68 handle", Change{SetAccess: &Access{User: u.ID, Networks: []string{NetworkRHA68}}})
+}
+
+// The file was written by the code of v0.1.3, where every radio had its own
+// node and enrolled by itself.
+func TestChangesFromV013StillWork(t *testing.T) {
+	b, err := os.ReadFile("testdata/changes-v0.1.3.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var old []Change
+	if err := json.Unmarshal(b, &old); err != nil {
+		t.Fatal(err)
+	}
+	s := founded(t, t.TempDir())
+	for _, c := range old {
+		commit(t, s, c)
+	}
+	st := s.State()
+	if n := st.Nodes["hill"]; n.Name != "Hill" || !bytes.Equal(n.KeyHash, []byte{3, 4}) || len(n.EnrolHash) != 0 {
+		t.Errorf("wrong node: %+v", n)
+	}
+	if r := st.Radios["hill"]; r.Node != "hill" || r.Interface != nil {
+		t.Errorf("wrong radio: %+v", r)
+	}
+	if len(st.Nodes) != 2 || len(st.Radios) != 2 {
+		t.Errorf("%d nodes and %d radios", len(st.Nodes), len(st.Radios))
+	}
+}
+
+func TestRadiosAndTheirInterfaces(t *testing.T) {
+	s := founded(t, t.TempDir())
+	commit(t, s, Change{AddNode: &Node{ID: "n", Name: "N"}})
+	commit(t, s, Change{AddNode: &Node{ID: "n2", Name: "N2"}})
+	set := func(card string) *radio.Settings { return &radio.Settings{Card: card, Profile: "rim-lite"} }
+	add := func(id, node, card string) Change {
+		return Change{AddRadio: &Radio{ID: id, Name: id, Network: NetworkRHA68, Talkgroup: "r", Node: node, Interface: set(card)}}
+	}
+	commit(t, s, add("a", "n", "card 1"))
+	commit(t, s, add("b", "n2", "card 1")) // another computer
+	refuse(t, s, "a second radio on the same card", add("c", "n", "card 1"))
+	commit(t, s, add("c", "n", "card 2"))
+	refuse(t, s, "moving a radio to a card in use", Change{SetInterface: &Interface{Radio: "c", Settings: *set("card 1")}})
+	loud := *set("card 2")
+	loud.TXLevel = 101
+	refuse(t, s, "a level above 100", Change{SetInterface: &Interface{Radio: "c", Settings: loud}})
+	refuse(t, s, "a radio on an unknown node", add("d", "none", "card 1"))
+	refuse(t, s, "removing a node with radios", Change{RemoveNode: &Remove{ID: "n2"}})
+
+	u := user("chan", []string{NetworkRHA68}, Grant{"radio:b", RightChannel}, Grant{"talkgroup:r", RightListen})
+	commit(t, s, Change{AddUser: &u})
+	before := s.State()
+	commit(t, s, Change{RemoveRadio: &Remove{ID: "b"}})
+	if g := s.State().Users[u.ID].Grants; len(g) != 1 || g[0].Right != RightListen {
+		t.Errorf("rights after removing the radio: %v", g)
+	}
+	if len(before.Users[u.ID].Grants) != 2 {
+		t.Error("the published state was modified")
+	}
+	commit(t, s, Change{RemoveNode: &Remove{ID: "n2"}})
 }
