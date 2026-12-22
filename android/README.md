@@ -43,7 +43,7 @@ Android Studio.
 
 ## Releases
 
-The workflow **Create new control node version** builds the app with the same
+The workflow **Create new LFMconnect version** builds the app with the same
 version as everything else, signs it with `sign.sh`, and puts it on the
 [releases page](https://github.com/khuopio/lfmconnect/releases) as
 `lfmconnect-android_<version>.apk`. Without a signing key it warns, and makes the

@@ -608,7 +608,7 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `vulnerabilities` | Known security problems in our code and dependencies |
 | `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
 
-New versions are made on GitHub: **Actions**, **Create new control node version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
+New versions are made on GitHub: **Actions**, **Create new LFMconnect version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
 
 A release that is published by hand on GitHub still works, but nothing checks it first.
 
