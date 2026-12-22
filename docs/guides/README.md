@@ -5,7 +5,7 @@ only planned.
 
 | Guide | For | A4 document |
 | --- | --- | --- |
-| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on an Android phone | [PDF](<pdf/LFMconnect dispatcher guide v0.13.pdf>) |
+| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on an Android phone | [PDF](<pdf/LFMconnect dispatcher guide v0.14.pdf>) |
 | [Cluster manager](cluster-manager.md) | Creating the cluster, users and rights | [PDF](<pdf/LFMconnect cluster manager guide v0.10.pdf>) |
 | [Talkgroup admin](talkgroup-admin.md) | Planning talkgroups and who may use them | [PDF](<pdf/LFMconnect talkgroup admin guide v0.6.pdf>) |
 | [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes | [PDF](<pdf/LFMconnect control node admin guide v0.13.pdf>) |
