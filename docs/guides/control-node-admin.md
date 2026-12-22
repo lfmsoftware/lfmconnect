@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.3 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
@@ -114,7 +114,7 @@ To try LFMconnect on one computer without a server, follow `docs/test-setup.md` 
 | Restart | `sudo systemctl restart lfm-control` |
 | Check disk space | `df -h` |
 
-A restart cuts all audio for a moment and signs everyone out. Agree on a time with the dispatchers.
+A restart cuts all audio for a moment. People stay signed in, and their pages connect again by themselves. Agree on a time with the dispatchers.
 
 Debian installs its security updates by itself. If one needs a restart, the server restarts at 03:30 by its own clock.
 
@@ -124,9 +124,9 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 2. Tell the dispatchers.
 3. Set the wanted version in the `LFM_IMAGE` line of `/etc/lfmconnect/control.env`.
 4. Run `sudo lfm-update`.
-5. Sign in, or ask a dispatcher to, and check that the talkgroups and radio nodes are back.
+5. Open the web page, or ask a dispatcher to, and check that the talkgroups and radio nodes are back.
 
-Everyone has to sign in again.
+An update cuts all audio for a moment, like a restart. People stay signed in.
 
 ## Back up
 
@@ -177,9 +177,7 @@ Starting the control node from a copied data folder has been tested. The full re
 
 ## Planned: sign a user out at once
 
-You will be able to end any user's sign-in and drop their connection at once, for example when a phone is lost. This will matter more when ordinary dispatchers stay signed in on their phones for 30 days. Anyone with admin rights, including you, will sign in again after 12 hours.
-
-The test version does not have this yet, and every sign-in lasts at most 12 hours. If a phone is lost now, ask a cluster manager to choose **New invitation** or **Disable** for that user. Both sign the user out everywhere.
+You will be able to end any user's sign-in and drop their connection at once, for example when a phone is lost. In the test version, only a cluster manager can do this, under **Active sign-ins** in **Management**. If a user tells you about a lost phone, contact a cluster manager at once.
 
 ## Planned: several control nodes
 
