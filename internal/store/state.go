@@ -1,0 +1,361 @@
+package store
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+)
+
+// Network types. Audio never passes between them.
+const (
+	NetworkRHA68 = "RHA68"
+	NetworkHAM   = "HAM"
+)
+
+// Networks lists every network type.
+var Networks = []string{NetworkRHA68, NetworkHAM}
+
+// Right is something a user may do.
+type Right string
+
+// The rights of this version.
+const (
+	RightListen           Right = "listen"
+	RightTalk             Right = "talk"
+	RightChannel          Right = "channel"
+	RightClusterManager   Right = "cluster_manager"
+	RightRadioNodeManager Right = "radio_node_manager"
+)
+
+// Management reports whether the right requires multi-factor sign-in.
+func (r Right) Management() bool {
+	return r == RightClusterManager || r == RightRadioNodeManager
+}
+
+// Points in the tree of rights: the whole cluster, one network type, one
+// talkgroup or one radio.
+const (
+	ScopeCluster   = "cluster"
+	scopeNetwork   = "network:"
+	scopeTalkgroup = "talkgroup:"
+	scopeRadio     = "radio:"
+)
+
+// Grant gives a right at one point in the tree of rights.
+type Grant struct {
+	Scope string `json:"scope"`
+	Right Right  `json:"right"`
+}
+
+// Cluster describes the cluster itself.
+type Cluster struct {
+	Name string `json:"name"`
+	// RecoveryKey is the public half of the master recovery key.
+	RecoveryKey []byte `json:"recoveryKey"`
+}
+
+// User is a person who can sign in.
+type User struct {
+	ID           string   `json:"id"`
+	Name         string   `json:"name"`
+	Email        string   `json:"email"`
+	Phone        string   `json:"phone"`
+	Callsign     string   `json:"callsign,omitempty"`
+	RHA68Handle  string   `json:"rha68Handle,omitempty"`
+	Handle       string   `json:"handle"`
+	PasswordHash string   `json:"passwordHash,omitempty"`
+	TOTPSecret   []byte   `json:"totpSecret,omitempty"`
+	Networks     []string `json:"networks"`
+	Grants       []Grant  `json:"grants"`
+	Disabled     bool     `json:"disabled,omitempty"`
+	// InviteHash is the SHA-256 of an unused invitation.
+	InviteHash    []byte    `json:"inviteHash,omitempty"`
+	InviteExpires time.Time `json:"inviteExpires,omitzero"`
+}
+
+// Talkgroup is a named group of radios and users that hear each other.
+type Talkgroup struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Network string `json:"network"`
+}
+
+// Radio is one radio and the node that runs it.
+type Radio struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Network   string `json:"network"`
+	Talkgroup string `json:"talkgroup"`
+	// KeyHash is the SHA-256 of the enrolled node's public key.
+	KeyHash []byte `json:"keyHash,omitempty"`
+	// EnrolHash is the SHA-256 of an unused enrolment token.
+	EnrolHash    []byte    `json:"enrolHash,omitempty"`
+	EnrolExpires time.Time `json:"enrolExpires,omitzero"`
+}
+
+// State is the cluster's configuration. A State is never modified once it is
+// published, so readers need no lock.
+type State struct {
+	Cluster    *Cluster
+	Users      map[string]User
+	Talkgroups map[string]Talkgroup
+	Radios     map[string]Radio
+}
+
+// Can reports whether the user holds the right on a talkgroup. It covers
+// grants on the talkgroup, its network type and the cluster.
+func (s *State) Can(userID string, r Right, talkgroup string) bool {
+	tg, ok := s.Talkgroups[talkgroup]
+	return ok && s.holds(userID, r, tg.Network, scopeTalkgroup+tg.ID)
+}
+
+// CanRadio is like Can, for a radio.
+func (s *State) CanRadio(userID string, r Right, radio string) bool {
+	rd, ok := s.Radios[radio]
+	return ok && s.holds(userID, r, rd.Network, scopeRadio+rd.ID)
+}
+
+func (s *State) holds(userID string, r Right, network, scope string) bool {
+	u, ok := s.Users[userID]
+	if !ok || u.Disabled || !slices.Contains(u.Networks, network) {
+		return false
+	}
+	return slices.ContainsFunc(u.Grants, func(g Grant) bool {
+		return g.Right == r && (g.Scope == ScopeCluster || g.Scope == scopeNetwork+network || g.Scope == scope)
+	})
+}
+
+// Manages reports whether the user holds a management right on the cluster.
+func (s *State) Manages(userID string, r Right) bool {
+	u, ok := s.Users[userID]
+	return ok && !u.Disabled && slices.Contains(u.Grants, Grant{ScopeCluster, r})
+}
+
+// FindUser finds a user by email or cluster handle, ignoring letter case.
+func (s *State) FindUser(signIn string) (User, bool) {
+	signIn = strings.TrimSpace(signIn)
+	for _, u := range s.Users {
+		if strings.EqualFold(u.Email, signIn) || strings.EqualFold(u.Handle, signIn) {
+			return u, true
+		}
+	}
+	return User{}, false
+}
+
+func (s *State) clone() *State {
+	return &State{
+		Cluster:    s.Cluster,
+		Users:      maps.Clone(s.Users),
+		Talkgroups: maps.Clone(s.Talkgroups),
+		Radios:     maps.Clone(s.Radios),
+	}
+}
+
+// Change is one management change. Exactly one field is set. New kinds of
+// change may be added, but stored ones must stay readable.
+type Change struct {
+	Founded        *Founded   `json:"founded,omitempty"`
+	AddUser        *User      `json:"addUser,omitempty"`
+	AcceptInvite   *Accept    `json:"acceptInvite,omitempty"`
+	SetDisabled    *Disable   `json:"setDisabled,omitempty"`
+	AddTalkgroup   *Talkgroup `json:"addTalkgroup,omitempty"`
+	AddRadio       *Radio     `json:"addRadio,omitempty"`
+	OfferEnrolment *Offer     `json:"offerEnrolment,omitempty"`
+	EnrolRadio     *Enrol     `json:"enrolRadio,omitempty"`
+}
+
+// Founded creates the cluster and its first manager.
+type Founded struct {
+	Cluster Cluster `json:"cluster"`
+	Manager User    `json:"manager"`
+}
+
+// Accept uses up an invitation.
+type Accept struct {
+	User         string `json:"user"`
+	PasswordHash string `json:"passwordHash"`
+}
+
+// Disable blocks or unblocks a user.
+type Disable struct {
+	User     string `json:"user"`
+	Disabled bool   `json:"disabled"`
+}
+
+// Offer allows a new node to enrol for a radio. It revokes the current node.
+type Offer struct {
+	Radio     string    `json:"radio"`
+	TokenHash []byte    `json:"tokenHash"`
+	Expires   time.Time `json:"expires"`
+}
+
+// Enrol binds a radio to the key of its node and uses up the offer.
+type Enrol struct {
+	Radio   string `json:"radio"`
+	KeyHash []byte `json:"keyHash"`
+}
+
+// apply returns the state after a change, or why the change is not allowed.
+func (s *State) apply(c Change) (*State, error) {
+	n := s.clone()
+	if c.Founded == nil && s.Cluster == nil {
+		return nil, errors.New("the cluster has not been founded yet")
+	}
+	switch {
+	case c.Founded != nil:
+		if s.Cluster != nil {
+			return nil, errors.New("the cluster has already been founded")
+		}
+		if c.Founded.Cluster.Name == "" || len(c.Founded.Cluster.RecoveryKey) == 0 {
+			return nil, errors.New("a cluster needs a name and a recovery key")
+		}
+		n.Cluster = &c.Founded.Cluster
+		return n, n.addUser(c.Founded.Manager)
+	case c.AddUser != nil:
+		return n, n.addUser(*c.AddUser)
+	case c.AcceptInvite != nil:
+		u, ok := n.Users[c.AcceptInvite.User]
+		if !ok || len(u.InviteHash) == 0 {
+			return nil, errors.New("this invitation is not valid")
+		}
+		u.PasswordHash, u.InviteHash, u.InviteExpires = c.AcceptInvite.PasswordHash, nil, time.Time{}
+		n.Users[u.ID] = u
+	case c.SetDisabled != nil:
+		u, ok := n.Users[c.SetDisabled.User]
+		if !ok {
+			return nil, errors.New("no such user")
+		}
+		u.Disabled = c.SetDisabled.Disabled
+		n.Users[u.ID] = u
+	case c.AddTalkgroup != nil:
+		return n, n.addTalkgroup(*c.AddTalkgroup)
+	case c.AddRadio != nil:
+		return n, n.addRadio(*c.AddRadio)
+	case c.OfferEnrolment != nil:
+		r, ok := n.Radios[c.OfferEnrolment.Radio]
+		if !ok {
+			return nil, errors.New("no such radio")
+		}
+		r.KeyHash, r.EnrolHash, r.EnrolExpires = nil, c.OfferEnrolment.TokenHash, c.OfferEnrolment.Expires
+		n.Radios[r.ID] = r
+	case c.EnrolRadio != nil:
+		r, ok := n.Radios[c.EnrolRadio.Radio]
+		if !ok || len(r.EnrolHash) == 0 {
+			return nil, errors.New("this enrolment code is not valid")
+		}
+		r.KeyHash, r.EnrolHash, r.EnrolExpires = c.EnrolRadio.KeyHash, nil, time.Time{}
+		n.Radios[r.ID] = r
+	default:
+		b, _ := json.Marshal(c)
+		return nil, fmt.Errorf("unknown kind of change: %s", b)
+	}
+	return n, nil
+}
+
+// Validate checks a user on its own, without looking at other users.
+func (u User) Validate() error {
+	for what, v := range map[string]string{"name": u.Name, "email": u.Email, "phone number": u.Phone, "cluster handle": u.Handle} {
+		if strings.TrimSpace(v) == "" {
+			return fmt.Errorf("the user needs a %s", what)
+		}
+	}
+	if !strings.Contains(u.Email, "@") {
+		return errors.New("the email address is not valid")
+	}
+	if strings.Contains(u.Handle, "@") {
+		return errors.New("a cluster handle cannot contain @")
+	}
+	for _, n := range u.Networks {
+		if !slices.Contains(Networks, n) {
+			return fmt.Errorf("unknown network type %q", n)
+		}
+	}
+	if slices.Contains(u.Networks, NetworkRHA68) && u.RHA68Handle == "" {
+		return errors.New("a user of RHA68 needs an RHA68 handle")
+	}
+	return nil
+}
+
+func (s *State) addUser(u User) error {
+	if err := u.Validate(); err != nil {
+		return err
+	}
+	for _, signIn := range []string{u.Email, u.Handle} {
+		if _, taken := s.FindUser(signIn); taken {
+			return fmt.Errorf("%q is already in use", signIn)
+		}
+	}
+	for _, g := range u.Grants {
+		if err := s.checkGrant(g); err != nil {
+			return err
+		}
+		if g.Right.Management() && len(u.TOTPSecret) == 0 {
+			return errors.New("management rights need multi-factor sign-in")
+		}
+	}
+	if _, exists := s.Users[u.ID]; exists || u.ID == "" {
+		return errors.New("the user ID is missing or already in use")
+	}
+	s.Users[u.ID] = u
+	return nil
+}
+
+func (s *State) checkGrant(g Grant) error {
+	known := []Right{RightListen, RightTalk, RightChannel, RightClusterManager, RightRadioNodeManager}
+	if !slices.Contains(known, g.Right) {
+		return fmt.Errorf("unknown right %q", g.Right)
+	}
+	if g.Scope == ScopeCluster {
+		return nil
+	}
+	if n, ok := strings.CutPrefix(g.Scope, scopeNetwork); ok && slices.Contains(Networks, n) {
+		return nil
+	}
+	if id, ok := strings.CutPrefix(g.Scope, scopeTalkgroup); ok {
+		if _, ok := s.Talkgroups[id]; ok {
+			return nil
+		}
+	}
+	if id, ok := strings.CutPrefix(g.Scope, scopeRadio); ok {
+		if _, ok := s.Radios[id]; ok {
+			return nil
+		}
+	}
+	return fmt.Errorf("unknown place for a right: %q", g.Scope)
+}
+
+func (s *State) addTalkgroup(t Talkgroup) error {
+	if _, exists := s.Talkgroups[t.ID]; exists || t.ID == "" {
+		return errors.New("the talkgroup ID is missing or already in use")
+	}
+	if strings.TrimSpace(t.Name) == "" {
+		return errors.New("the talkgroup needs a name")
+	}
+	if !slices.Contains(Networks, t.Network) {
+		return fmt.Errorf("unknown network type %q", t.Network)
+	}
+	s.Talkgroups[t.ID] = t
+	return nil
+}
+
+func (s *State) addRadio(r Radio) error {
+	if _, exists := s.Radios[r.ID]; exists || r.ID == "" {
+		return errors.New("the radio ID is missing or already in use")
+	}
+	if strings.TrimSpace(r.Name) == "" {
+		return errors.New("the radio needs a name")
+	}
+	tg, ok := s.Talkgroups[r.Talkgroup]
+	if !ok {
+		return errors.New("no such talkgroup")
+	}
+	if tg.Network != r.Network {
+		return fmt.Errorf("a %s radio cannot join a %s talkgroup", r.Network, tg.Network)
+	}
+	s.Radios[r.ID] = r
+	return nil
+}

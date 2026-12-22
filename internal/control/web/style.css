@@ -1,0 +1,57 @@
+:root {
+  color-scheme: dark;
+  --bg: #12161b; --panel: #1c222a; --line: #333d49; --text: #eef2f6; --dim: #a3afbd;
+  --accent: #4aa3ff; --rx: #35c27a; --tx: #ff5a4f; --busy: #f0b429;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
+header h1 { font-size: 1.1rem; margin: 0; }
+header .space { flex: 1; }
+main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
+h2 { font-size: 1.15rem; margin: 0; }
+h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
+.dim { color: var(--dim); }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; }
+.narrow { max-width: 30rem; margin: 2rem auto; }
+.narrow h2 { margin-bottom: .75rem; }
+label { display: block; margin: .75rem 0; }
+label.inline { display: flex; align-items: center; gap: .5rem; margin: .4rem 0; }
+input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid #5c6a7a; border-radius: .4rem; padding: .5rem; width: 100%; }
+input[type=checkbox], input[type=range] { width: auto; accent-color: var(--accent); }
+textarea { font-family: ui-monospace, monospace; font-size: .85rem; min-height: 6rem; word-break: break-all; }
+button { font: inherit; color: var(--text); background: #2b3541; border: 1px solid #5c6a7a; border-radius: .4rem; padding: .5rem .9rem; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
+button:disabled { opacity: .5; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.message { border-left: 4px solid var(--busy); background: var(--panel); padding: .6rem .8rem; margin: 1rem 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1rem; }
+
+.tile { display: flex; flex-direction: column; gap: .75rem; border-top: 6px solid var(--line); }
+.tile .top { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+.tile .status { font-size: 1.15rem; font-weight: 600; min-height: 1.75rem; }
+.tile.receiving { border-top-color: var(--rx); } .tile.receiving .status { color: var(--rx); }
+.tile.transmitting { border-top-color: var(--tx); } .tile.transmitting .status { color: var(--tx); }
+.tile.busy { border-top-color: var(--busy); } .tile.busy .status { color: var(--busy); }
+.tile.selected { border-left-color: var(--accent); border-right-color: var(--accent); border-bottom-color: var(--accent); }
+.ptt { min-height: 6.5rem; font-size: 1.35rem; font-weight: 700; border-radius: .75rem; touch-action: none; user-select: none; -webkit-user-select: none; }
+.transmitting .ptt { background: var(--tx); border-color: var(--tx); color: #220301; }
+.tile .volume { display: flex; align-items: center; gap: .6rem; margin: 0; }
+.tile .volume input { flex: 1; padding: 0; }
+.radio { border-top: 1px solid var(--line); padding-top: .6rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; }
+.radio select { width: auto; }
+
+table { border-collapse: collapse; width: 100%; }
+.scroll { overflow-x: auto; }
+th, td { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--dim); font-weight: 500; }
+fieldset { border: 1px solid var(--line); border-radius: .5rem; margin: .75rem 0; }
+.qr { background: #fff; padding: .5rem; width: min(18rem, 100%); image-rendering: pixelated; display: block; margin: .75rem 0; }
+code { word-break: break-all; }
+.part { border: 1px dashed #5c6a7a; border-radius: .5rem; padding: .75rem; margin: .75rem 0; font-size: 1.05rem; }
+@media print {
+  body { background: #fff; color: #000; }
+  body.recovery > :not(main), body.recovery .noprint { display: none !important; }
+  .part { break-after: page; border-color: #000; }
+}

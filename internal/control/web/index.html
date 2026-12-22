@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LFMconnect</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <h1>LFMconnect <span id="cluster" class="dim"></span></h1>
+    <span class="space"></span>
+    <span id="link" role="status"></span>
+    <span id="me" class="dim"></span>
+    <button id="to-admin" hidden>Management</button>
+    <button id="to-talk" hidden>Dispatcher</button>
+    <button id="logout" hidden>Sign out</button>
+  </header>
+  <main>
+    <p id="message" class="message" role="alert" hidden></p>
+
+    <form id="login" class="card narrow" hidden>
+      <h2>Sign in</h2>
+      <label>Email or cluster handle <input name="name" autocomplete="username" required></label>
+      <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+      <label>One-time code, if you use an authenticator app
+        <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7"></label>
+      <button class="primary">Sign in</button>
+    </form>
+
+    <form id="invite" class="card narrow" hidden>
+      <h2>Welcome to LFMconnect</h2>
+      <p>Choose a password of at least 12 characters.</p>
+      <label>Password <input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+      <label>Password again <input name="again" type="password" autocomplete="new-password" required></label>
+      <button class="primary">Save password</button>
+    </form>
+
+    <div id="start" class="card narrow" hidden>
+      <h2>Ready to connect</h2>
+      <p>Your browser will ask to use the microphone. It is only sent while you hold a talk button.</p>
+      <button id="start-button" class="primary">Start listening</button>
+    </div>
+
+    <section id="talk" hidden>
+      <p class="dim" id="hint">Hold a talk button to talk. The space bar talks to the selected talkgroup.</p>
+      <div id="tiles" class="grid"></div>
+      <p id="empty" class="card" hidden>You have no talkgroups yet. Ask a cluster manager for access.</p>
+    </section>
+
+    <section id="admin" hidden>
+      <div id="result" class="card" tabindex="-1" hidden></div>
+      <div id="admin-body"></div>
+    </section>
+  </main>
+</body>
+</html>

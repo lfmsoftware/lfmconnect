@@ -1,0 +1,51 @@
+// Small helpers shared by the pages.
+
+export const $ = (id) => document.getElementById(id);
+
+// el makes an element. Text is always set as text, never as HTML.
+export function el(tag, props = {}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k in e) e[k] = v; else e.setAttribute(k, v);
+  }
+  e.append(...children.filter((c) => c !== null && c !== undefined));
+  return e;
+}
+
+export async function api(method, path, body, headers = {}) {
+  let res;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: body ? { 'Content-Type': 'application/json', ...headers } : headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch {
+    throw new Error('The control node cannot be reached. Check your connection.');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+  return data;
+}
+
+export function say(text) {
+  $('message').textContent = text || '';
+  $('message').hidden = !text;
+}
+
+// onSubmit runs f with the form's values and shows any error.
+export function onSubmit(form, f) {
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const button = form.querySelector('button:not([type=button])');
+    button.disabled = true;
+    say('');
+    try {
+      await f(Object.fromEntries(new FormData(form)), form);
+    } catch (e) {
+      say(e.message);
+    } finally {
+      button.disabled = false;
+    }
+  });
+}

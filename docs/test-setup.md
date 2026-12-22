@@ -1,0 +1,54 @@
+# Test setup on one computer
+
+This runs one control node, one radio node with a simulated radio, and the web
+dispatcher. No radio or server is needed.
+
+## 1. Build and start the control node
+
+```sh
+make build
+./bin/lfm-control -name test-1
+```
+
+On first start it logs a one-time setup link. Open it in a browser on the same
+computer. The wizard creates the first cluster manager, makes the master
+recovery key and tests it. You need an authenticator app on your phone.
+
+If the control node runs on another computer, make an SSH tunnel first with
+`ssh -L 8445:localhost:8445 user@server.example.org`, then open the link.
+
+## 2. Sign in
+
+Open <https://localhost:8443>. The browser warns about the certificate, because
+a test on one computer has no domain name. Accept it, sign in and choose
+**Start listening**.
+
+## 3. Add a talkgroup and a radio node
+
+Under **Management**, add a talkgroup and then a radio node. Save the enrolment
+code as a file, for example `enrol.txt`, and start the node:
+
+```sh
+./bin/lfm-node -enrol enrol.txt -sim-parrot
+```
+
+The file is deleted once it has been used. Later, start the node without
+`-enrol`.
+
+## 4. Talk
+
+Hold the talk button or the space bar. With `-sim-parrot`, the simulated radio
+plays back what you said. With `-sim-calls 20s` it also makes a call every 20
+seconds.
+
+## What this version does not do yet
+
+- Real radio interface cards. Only the simulated driver exists.
+- Passkeys. Managers sign in with a password and a one-time code, and the
+  control node signs their changes. Passkeys must come before a second control
+  node can join.
+- More than one control node, recording, patches, emergency cross-connect and
+  audio mixing. Each talkgroup has a single talker at a time.
+- Changing a user's rights after the user has been created. Disabling works.
+- Using the recovery key. It is made and tested, but nothing accepts it yet.
+- Renewing a radio node's certificate, which lasts two years.

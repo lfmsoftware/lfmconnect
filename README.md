@@ -3,7 +3,9 @@
 Distributed RoIP controller infrastructure: small radio nodes connect radios to
 a control cluster, and people listen, talk and manage from a web browser.
 
-**Status:** early development. The programs only report their version so far.
+**Status:** early development. One control node, simulated radios and the web
+dispatcher work together. Real radio interface cards are not supported yet. Try
+it with [the test setup](docs/test-setup.md).
 
 ## Parts
 

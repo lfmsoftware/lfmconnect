@@ -1,0 +1,289 @@
+// Package control is the control node: it signs users in, connects radio nodes
+// and browsers, and serves the web dispatcher.
+package control
+
+import (
+	"context"
+	"crypto/tls"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net"
+	"net/http"
+	"net/netip"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/pion/webrtc/v4"
+	"golang.org/x/crypto/acme"
+	"golang.org/x/crypto/acme/autocert"
+
+	"github.com/khuopio/lfmconnect/internal/auth"
+	"github.com/khuopio/lfmconnect/internal/core"
+	"github.com/khuopio/lfmconnect/internal/store"
+)
+
+// Config holds a control node's settings.
+type Config struct {
+	// Dir is where the database and keys are kept.
+	Dir string
+	// Name is this control node's name. It becomes part of new user IDs, so
+	// it must not change.
+	Name string
+	// WebAddr serves the web dispatcher over HTTPS.
+	WebAddr string
+	// NodeAddr accepts radio nodes.
+	NodeAddr string
+	// SetupAddr serves the setup wizard until the cluster is founded. It uses
+	// plain HTTP, so it must be a loopback address.
+	SetupAddr string
+	// NodeHost is the host and port that radio nodes use to reach NodeAddr.
+	NodeHost string
+	// MediaPort is the UDP port for browser audio.
+	MediaPort int
+	// PublicIP is announced for browser audio when the computer is behind
+	// address translation.
+	PublicIP string
+	// Domains are the web address's names. Certificates for them come from
+	// Let's Encrypt. Without domains, or with TLSCert set, that is off.
+	Domains []string
+	// TLSCert and TLSKey are files with a certificate for the web address.
+	TLSCert, TLSKey string
+	// TrustedProxies are the networks of reverse proxies whose
+	// X-Forwarded-For header is believed.
+	TrustedProxies []netip.Prefix
+}
+
+// Server is a running control node.
+type Server struct {
+	cfg      Config
+	log      *slog.Logger
+	id       *identity
+	store    *store.Store
+	hub      *core.Hub
+	media    *webrtc.API
+	sessions auth.Sessions
+	limiter  auth.Limiter
+	totp     auth.TOTP
+	audits   chan [3]string
+	refresh  chan struct{}
+
+	mu       sync.Mutex
+	radios   map[string]*radioLink
+	browsers map[*browser]struct{}
+
+	founded chan struct{}
+}
+
+// New opens the database and prepares a control node.
+func New(cfg Config, log *slog.Logger) (*Server, error) {
+	if cfg.Name == "" {
+		return nil, errors.New("the control node needs a name")
+	}
+	host, _, err := net.SplitHostPort(cfg.SetupAddr)
+	if err != nil {
+		return nil, fmt.Errorf("setup address: %w", err)
+	}
+	if ip, err := netip.ParseAddr(host); err != nil || !ip.IsLoopback() {
+		return nil, errors.New("the setup address must be a loopback address such as 127.0.0.1")
+	}
+	id, err := loadIdentity(cfg.Dir)
+	if err != nil {
+		return nil, err
+	}
+	st, err := store.Open(cfg.Dir, cfg.Name, id.key)
+	if err != nil {
+		return nil, err
+	}
+	s := &Server{
+		cfg: cfg, log: log, id: id, store: st, hub: core.NewHub(log),
+		audits:   make(chan [3]string, 256),
+		refresh:  make(chan struct{}, 1),
+		radios:   map[string]*radioLink{},
+		browsers: map[*browser]struct{}{},
+		founded:  make(chan struct{}),
+	}
+	if s.media, err = newMedia(cfg.MediaPort, cfg.PublicIP); err != nil {
+		_ = st.Close()
+		return nil, fmt.Errorf("opening the audio port: %w", err)
+	}
+	if st.State().Cluster != nil {
+		close(s.founded)
+	}
+	st.OnChange(func(*store.State) {
+		select {
+		case s.refresh <- struct{}{}:
+		default:
+		}
+	})
+	s.syncHub()
+	return s, nil
+}
+
+// Run serves until ctx ends.
+func (s *Server) Run(ctx context.Context) error {
+	ctx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	defer func() { _ = s.store.Close() }()
+
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	wg.Go(func() { s.writeAudits(ctx) })
+	wg.Go(func() { s.housekeeping(ctx) })
+	serve := func(name string, srv *http.Server, l net.Listener) {
+		srv.ReadHeaderTimeout = 10 * time.Second
+		srv.IdleTimeout = 2 * time.Minute
+		srv.MaxHeaderBytes = 32 << 10
+		srv.ErrorLog = slog.NewLogLogger(s.log.With("server", name).Handler(), slog.LevelDebug)
+		srv.BaseContext = func(net.Listener) context.Context { return ctx }
+		wg.Go(func() {
+			if err := srv.Serve(l); !errors.Is(err, http.ErrServerClosed) {
+				cancel(fmt.Errorf("%s: %w", name, err))
+			}
+		})
+		context.AfterFunc(ctx, func() { _ = srv.Close() })
+	}
+
+	select {
+	case <-s.founded:
+	default:
+		if err := s.runSetup(ctx); err != nil {
+			return err
+		}
+	}
+	if ctx.Err() != nil {
+		return nil //nolint:nilerr // stopping on request is not a failure
+	}
+
+	webTLS, err := s.webTLS()
+	if err != nil {
+		return err
+	}
+	lc := net.ListenConfig{}
+	web, err := lc.Listen(ctx, "tcp", s.cfg.WebAddr)
+	if err != nil {
+		return err
+	}
+	nodes, err := lc.Listen(ctx, "tcp", s.cfg.NodeAddr)
+	if err != nil {
+		_ = web.Close()
+		return err
+	}
+	serve("web", &http.Server{Handler: s.webHandler()}, tls.NewListener(web, webTLS))                 //nolint:gosec // serve sets the time-outs
+	serve("radio nodes", &http.Server{Handler: s.nodeHandler()}, tls.NewListener(nodes, s.nodeTLS())) //nolint:gosec // serve sets the time-outs
+	s.log.Info("control node running", "web", s.cfg.WebAddr, "radioNodes", s.cfg.NodeAddr, "audioPort", s.cfg.MediaPort)
+
+	<-ctx.Done()
+	if err := context.Cause(ctx); !errors.Is(err, context.Canceled) {
+		return err
+	}
+	return nil
+}
+
+func (s *Server) webTLS() (*tls.Config, error) {
+	switch {
+	case s.cfg.TLSCert != "":
+		cert, err := tls.LoadX509KeyPair(s.cfg.TLSCert, s.cfg.TLSKey)
+		if err != nil {
+			return nil, err
+		}
+		return &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{cert}}, nil
+	case len(s.cfg.Domains) > 0:
+		m := &autocert.Manager{
+			Prompt:     autocert.AcceptTOS,
+			HostPolicy: autocert.HostWhitelist(s.cfg.Domains...),
+			Cache:      autocert.DirCache(filepath.Join(s.cfg.Dir, "certificates")),
+		}
+		return &tls.Config{
+			MinVersion:     tls.VersionTLS12,
+			GetCertificate: m.GetCertificate,
+			NextProtos:     []string{"http/1.1", acme.ALPNProto},
+		}, nil
+	default:
+		s.log.Warn("no domain is set, so browsers will warn about the certificate; use this for local tests only")
+		cert, err := testCert("localhost")
+		if err != nil {
+			return nil, err
+		}
+		return &tls.Config{MinVersion: tls.VersionTLS12, Certificates: []tls.Certificate{*cert}}, nil
+	}
+}
+
+func (s *Server) housekeeping(ctx context.Context) {
+	expire := time.NewTicker(50 * time.Millisecond)
+	defer expire.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-expire.C:
+			s.hub.Expire()
+		case <-s.refresh:
+			s.syncHub()
+			s.applyState()
+		}
+	}
+}
+
+// syncHub creates talkgroups that are new in the configuration.
+func (s *Server) syncHub() {
+	for _, tg := range s.store.State().Talkgroups {
+		if err := s.hub.SetTalkgroup(tg.ID, tg.Network); err != nil {
+			s.log.Error("could not set up a talkgroup", "talkgroup", tg.Name, "error", err)
+		}
+	}
+}
+
+// applyState makes open connections follow a configuration change.
+func (s *Server) applyState() {
+	st := s.store.State()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, l := range s.radios {
+		if !acceptsKey(st, id, l.keyHash) {
+			l.close("this radio node has been replaced")
+		}
+	}
+	for b := range s.browsers {
+		b.stateChanged(st)
+	}
+}
+
+// audit records who did what. It never blocks audio.
+func (s *Server) audit(actor, action, detail string) {
+	select {
+	case s.audits <- [3]string{actor, action, detail}:
+	default:
+		s.log.Error("the audit log is falling behind; an entry was only written here",
+			"actor", actor, "action", action, "detail", detail)
+	}
+}
+
+func (s *Server) writeAudits(ctx context.Context) {
+	write := func(a [3]string) {
+		if err := s.store.Audit(a[0], a[1], a[2]); err != nil {
+			s.log.Error("could not write the audit log", "error", err, "actor", a[0], "action", a[1], "detail", a[2])
+		}
+	}
+	for {
+		select {
+		case a := <-s.audits:
+			write(a)
+		case <-ctx.Done():
+			for len(s.audits) > 0 {
+				write(<-s.audits)
+			}
+			return
+		}
+	}
+}
+
+// nudgeBrowsers tells every browser that some state changed.
+func (s *Server) nudgeBrowsers() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for b := range s.browsers {
+		b.nudge()
+	}
+}
