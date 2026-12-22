@@ -25,6 +25,10 @@ var webFiles embed.FS
 // belongs to exactly this host.
 const sessionCookie = "__Host-lfmconnect"
 
+// apiVersion changes when an existing client would stop working. The client
+// interface is described in docs/client-interface.md.
+const apiVersion = 1
+
 func (s *Server) webHandler() http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", staticFiles("index.html"))
@@ -32,7 +36,7 @@ func (s *Server) webHandler() http.Handler {
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
 		_, _, ok := s.signedIn(r)
-		writeJSON(w, map[string]bool{"signedIn": ok})
+		writeJSON(w, map[string]any{"signedIn": ok, "api": apiVersion})
 	})
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)

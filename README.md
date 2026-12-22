@@ -37,6 +37,8 @@ make check   # linters and tests, before a pull request
 | `deploy/node/` | Installing a radio node (Debian) |
 | `docs/` | Developer documentation |
 
+Phone apps and other clients follow the [client interface](docs/client-interface.md).
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
 
 ## Licence

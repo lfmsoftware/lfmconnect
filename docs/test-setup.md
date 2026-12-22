@@ -23,9 +23,17 @@ Open <https://localhost:8443>. The browser warns about the certificate, because
 a test on one computer has no domain name. Accept it, sign in and choose
 **Start listening**.
 
-## 3. Add a talkgroup and a radio node
+## 3. Two dispatchers, without a radio
 
-Under **Management**, add a talkgroup and then a radio node. Save the enrolment
+Under **Management**, add a talkgroup and then a user, and open the invitation
+link in another browser or a private window. Sign in there and choose **Start
+listening**. The two dispatchers can now talk to each other, and each sees the
+other's cluster handle while they talk. Use headphones, or the two microphones
+and speakers on one computer will howl.
+
+## 4. Add a radio node
+
+Under **Management**, add a radio node. Save the enrolment
 code as a file, for example `enrol.txt`, and start the node:
 
 ```sh
@@ -35,7 +43,7 @@ code as a file, for example `enrol.txt`, and start the node:
 The file is deleted once it has been used. Later, start the node without
 `-enrol`.
 
-## 4. Talk
+## 5. Talk through the radio
 
 Hold the talk button or the space bar. With `-sim-parrot`, the simulated radio
 plays back what you said. With `-sim-calls 20s` it also makes a call every 20
