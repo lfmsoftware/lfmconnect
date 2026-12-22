@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.3 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
@@ -16,7 +16,7 @@ A control node signs users in, connects the talkgroups' audio and links the radi
 | Install updates | Approve new control nodes |
 | Make and test backups | Hold the recovery key, unless you are also trusted with a part |
 
-Those tasks belong to the cluster manager. In the test version your role is access to the server. A matching right inside LFMconnect, to see a node's health and start updates, is planned.
+Those tasks belong to the cluster manager. In the test version your role is access to the server. A matching right inside LFMconnect is planned. With it you will see a node's health, start updates and sign users out.
 
 ## Before you start
 
@@ -174,6 +174,12 @@ Starting the control node from a copied data folder has been tested. The full re
 | All radio nodes are offline | Check TCP port 8444 and `LFM_NODE_HOST` |
 | The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open |
 | The server may have been broken into | Stop it, keep the disk for study and tell the cluster manager |
+
+## Planned: sign a user out at once
+
+You will be able to end any user's sign-in and drop their connection at once, for example when a phone is lost. This will matter more when ordinary dispatchers stay signed in on their phones for 30 days. Anyone with admin rights, including you, will sign in again after 12 hours.
+
+The test version does not have this yet, and every sign-in lasts at most 12 hours. If a phone is lost now, ask a cluster manager to choose **New invitation** or **Disable** for that user. Both sign the user out everywhere.
 
 ## Planned: several control nodes
 

@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.3 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
@@ -161,7 +161,7 @@ Tap **Set your location or role** to tell others where you are or what you do. T
 
 - **Keep the app on the screen while you talk.** Your turn ends if the screen turns off, another app opens or a phone call starts.
 - **If your turn is cut off,** the button says **Release the button**. Release it and press again.
-- **After 12 hours you are signed out.** The phone stops listening and shows a notification. Sign in again.
+- **After 12 hours you are signed out.** The phone stops listening and shows a notification. Sign in again. A longer sign-in is planned.
 - **After the phone restarts,** open the app again. It does not start by itself.
 
 The app cannot yet use a headset's talk button, talk with the screen off, or manage users and radios.
@@ -184,6 +184,7 @@ Choose **Sign out**, especially on a shared computer. You are signed out automat
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
 | "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |
 | "You have no talkgroups yet" | Ask a cluster manager for access |
+| You lost your phone or computer | Tell a cluster manager at once. They can sign you out everywhere and send you a new invitation |
 | Forgotten password | Contact a cluster manager. They send you a new invitation link, and you choose a new password |
 
 If LFMconnect does not work, use your organisation's normal backup, such as a radio at hand or the phone.
@@ -192,6 +193,7 @@ If LFMconnect does not work, use your organisation's normal backup, such as a ra
 
 These are in the design but not in the test version:
 
+- Staying signed in on a phone for 30 days. Anyone with admin rights will still sign in again after 12 hours.
 - Looking up another user's contact details by their cluster handle.
 - Joining talkgroups together for a time, called a patch.
 - Choosing another key or a foot pedal for talking.
