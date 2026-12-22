@@ -1,10 +1,10 @@
 # LFMconnect: technical manual
 
-Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
-**What it describes.** The control node and radio node as they are after release 0.1.0, and Android app 0.1.1. Everything here is what the code does today. Where release 0.1.0 itself works differently, the text says so. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** Control node and radio node release 0.1.2, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -141,7 +141,7 @@ At each start the program checks every signature, number and hash. Changing, rem
 
 There is no change that deletes, renames or moves anything.
 
-Release 0.1.0 does not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, that release cannot start with the database, so going back to it is not possible.
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible.
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -595,7 +595,11 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `vulnerabilities` | Known security problems in our code and dependencies |
 | `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
 
-A new version tag, which publishing a release on GitHub also makes, builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is not part of the release yet. The version number is written into the programs when they are built, and `-version` shows it with the commit.
+New versions are made on GitHub: **Actions**, **Create new control node version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
+
+A release that is published by hand on GitHub still works, but nothing checks it first.
+
+Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is not part of the release yet. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
 The tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types.
 
