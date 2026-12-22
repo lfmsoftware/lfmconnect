@@ -31,6 +31,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import org.json.JSONArray;
@@ -85,9 +86,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
             signIn("");
             return true;
         });
-        findViewById(R.id.sign_out).setOnClickListener(v -> {
-            if (service != null) service.signOut();
-        });
+        findViewById(R.id.settings).setOnClickListener(v -> showSettings());
         findViewById(R.id.place).setOnClickListener(v -> editPlace());
         findViewById(R.id.about).setOnClickListener(v -> showAbout());
         findViewById(R.id.about_signed_in).setOnClickListener(v -> showAbout());
@@ -527,6 +526,34 @@ public final class MainActivity extends Activity implements ServiceConnection {
             channel.setTextColor(getColor(canChange ? R.color.accent : R.color.dim));
             channel.setOnClickListener(v -> chooseChannel(r));
         }
+    }
+
+    private void showSettings() {
+        if (service == null) return;
+        View view = getLayoutInflater().inflate(R.layout.settings, list, false);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.settings)
+                .setView(view)
+                .setPositiveButton(R.string.close, null)
+                .create();
+        Switch tone = view.findViewById(R.id.permit_tone);
+        tone.setChecked(service.permitTone());
+        tone.setOnCheckedChangeListener((v, on) -> {
+            if (service != null) service.setPermitTone(on);
+        });
+        view.findViewById(R.id.settings_place).setOnClickListener(v -> {
+            dialog.dismiss();
+            editPlace();
+        });
+        view.findViewById(R.id.settings_about).setOnClickListener(v -> {
+            dialog.dismiss();
+            showAbout();
+        });
+        view.findViewById(R.id.sign_out).setOnClickListener(v -> {
+            dialog.dismiss();
+            if (service != null) service.signOut();
+        });
+        dialog.show();
     }
 
     private void editPlace() {

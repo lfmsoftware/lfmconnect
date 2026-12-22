@@ -11,12 +11,15 @@ import android.media.AudioManager;
 import android.media.AudioRecord;
 import android.media.AudioTrack;
 import android.media.MediaRecorder;
-import android.media.ToneGenerator;
 import android.os.Handler;
 import android.os.SystemClock;
 import android.util.Log;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Queue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -40,7 +43,7 @@ final class Sound {
     private final AudioFocusRequest focus;
     private final ExecutorService mic = Executors.newSingleThreadExecutor();
     private final Thread speaker = new Thread(this::play, "speaker");
-    private final ToneGenerator tones;
+    private final Thread toner = new Thread(this::playTones, "tones");
 
     private volatile boolean running = true;
     private volatile boolean silenced;
@@ -61,31 +64,19 @@ final class Sound {
                 .setAudioAttributes(attributes)
                 .setOnAudioFocusChangeListener(this::focusChanged, main)
                 .build();
-        ToneGenerator t = null;
-        try {
-            t = new ToneGenerator(AudioManager.STREAM_MUSIC, 60);
-        } catch (RuntimeException e) {
-            Log.w(TAG, "no tones", e); // the screen still shows what happens
-        }
-        tones = t;
     }
 
     void start() {
         speaker.start();
+        toner.start();
     }
 
     void stop() {
         running = false;
         mic.shutdown();
-        if (tones != null) tones.release();
-    }
-
-    void permitTone() {
-        if (tones != null) tones.startTone(ToneGenerator.TONE_PROP_BEEP, 80);
-    }
-
-    void refusalTone() {
-        if (tones != null) tones.startTone(ToneGenerator.TONE_PROP_NACK, 300);
+        synchronized (tones) {
+            tones.notifyAll();
+        }
     }
 
     // ---- Sharing the sound with other apps ----
@@ -104,6 +95,98 @@ final class Sound {
     private void focusChanged(int change) {
         silenced = change != AudioManager.AUDIOFOCUS_GAIN;
         if (silenced) interrupted.run();
+    }
+
+    // ---- Tones ----
+
+    // The same tones as in the web page (sound.js), but louder, because a phone's
+    // loudspeaker is small.
+    private static final byte[] PERMIT = notes(880, 80);
+    private static final byte[] REFUSAL = notes(330, 120, 60, 120);
+    private static final double TONE_LEVEL = 0.3;
+
+    private final Queue<byte[]> tones = new ArrayDeque<>(); // also guards holding
+    private boolean holding;
+
+    void permitTone() {
+        addTone(PERMIT);
+    }
+
+    void refusalTone() {
+        addTone(REFUSAL);
+    }
+
+    private void addTone(byte[] tone) {
+        synchronized (tones) {
+            for (int at = 0; at < tone.length; at += FRAME_BYTES) {
+                tones.add(Arrays.copyOfRange(tone, at, at + FRAME_BYTES));
+            }
+            tones.notifyAll();
+        }
+    }
+
+    private void setHolding(boolean on) {
+        synchronized (tones) {
+            holding = on;
+            tones.notifyAll();
+        }
+    }
+
+    /** Makes a tone. The lengths, in ms, are in turn sound and silence, and together whole frames. */
+    private static byte[] notes(int frequency, int... lengths) {
+        int total = 0;
+        for (int ms : lengths) total += ms;
+        ByteBuffer pcm = ByteBuffer.allocate(RATE / 1000 * total * 2).order(ByteOrder.nativeOrder());
+        int fade = RATE / 1000 * 4; // without it, the ends click
+        for (int k = 0; k < lengths.length; k++) {
+            int n = RATE / 1000 * lengths[k];
+            for (int i = 0; i < n; i++) {
+                double level = k % 2 == 1 ? 0 : TONE_LEVEL * Math.min(1, (double) Math.min(i, n - i) / fade);
+                pcm.putShort((short) (Short.MAX_VALUE * level * Math.sin(2 * Math.PI * frequency * i / RATE)));
+            }
+        }
+        return pcm.array();
+    }
+
+    /**
+     * Plays the tones. Many phones swallow the start of a sound when the
+     * loudspeaker has been asleep, and the permit tone is short. So silence is
+     * played from the press of the button on, and before each first tone.
+     */
+    private void playTones() {
+        android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_URGENT_AUDIO);
+        byte[] silence = new byte[FRAME_BYTES];
+        while (running) {
+            synchronized (tones) {
+                while (running && !holding && tones.isEmpty()) {
+                    try {
+                        tones.wait();
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+            }
+            AudioTrack track = running ? openTrack() : null;
+            // 100 ms before the first tone, and half a second after the last.
+            for (int frames = 0, idle = 0; track != null && running && idle < 25; frames++) {
+                byte[] frame;
+                synchronized (tones) {
+                    frame = frames < 5 ? null : tones.poll();
+                    idle = holding || !tones.isEmpty() || frame != null ? 0 : idle + 1;
+                }
+                if (frame == null) frame = silence;
+                if (track.write(frame, 0, frame.length) < 0) break; // opened again below
+            }
+            if (track != null) {
+                track.stop();
+                track.release();
+            } else {
+                synchronized (tones) {
+                    tones.clear(); // no loudspeaker; the screen still shows what happens
+                }
+                SystemClock.sleep(500);
+            }
+        }
     }
 
     // ---- Loudspeaker ----
@@ -166,13 +249,15 @@ final class Sound {
     /** Must be called before talking. Returns false during a phone call. */
     boolean beginTalk() {
         talking = reserve();
-        if (!talking) free();
+        if (talking) setHolding(true);
+        else free();
         return talking;
     }
 
     void endTalk() {
         if (talking) free();
         talking = false;
+        setHolding(false);
     }
 
     /** Sends the microphone until the core wants no more. The caller has checked the permission. */
