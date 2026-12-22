@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.11 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.12 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -173,6 +173,13 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 5. Open the web page, or ask a dispatcher to, and check that the talkgroups and radio nodes are back. The top of the page shows the control node's name and version.
 
 An update cuts all audio for a moment, like a restart. People stay signed in. Open pages say that the control node has been updated and offer to reload.
+
+**The radio nodes follow.** From the release after 0.2.0, the control node also brings updates to the radio nodes that were installed from an image. It updates them one at a time, each when its radios have been quiet for 10 minutes. They do not go back if you go back to an older release.
+
+- Tell the radio node admins before you update.
+- The download is about 280 MB larger than before, because it contains these updates. Check the disk space first.
+- To stop these updates, add the line `LFM_NODE_UPDATES=` to `/etc/lfmconnect/control.env` and restart the control node. Remove the line to start them again. Radio nodes then also miss their security fixes, so do not leave it there.
+- Update at least once a month when there is a new release, because the security fixes of these radio nodes come only this way.
 
 **You cannot always go back to an older release.** The way back is then the backup from step 1.
 
