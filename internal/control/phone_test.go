@@ -272,8 +272,13 @@ func TestPhoneReconnectsAndSignsOut(t *testing.T) {
 	drop()
 	eventually(t, "it is offline", anna.is(func() bool { return anna.link != phone.LinkConnected }))
 	eventually(t, "it is back", anna.is(func() bool { return anna.link == phone.LinkConnected }))
-	s.sessions.Delete(anna.Session())
-	drop()
+	sess, ok := s.sessions.Get(anna.Session())
+	if !ok {
+		t.Fatal("the session is missing")
+	}
+	if _, err := s.endSession(sess.ID); err != nil {
+		t.Fatal(err)
+	}
 	eventually(t, "it is signed out", anna.is(func() bool { return anna.signedOut }))
 	if anna.Session() != "" {
 		t.Error("the old session was kept")

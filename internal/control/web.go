@@ -35,8 +35,11 @@ func (s *Server) webHandler() http.Handler {
 	mux.HandleFunc("GET /ws", s.serveBrowser)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	mux.HandleFunc("GET /api/session", func(w http.ResponseWriter, r *http.Request) {
-		_, _, ok := s.signedIn(r)
-		writeJSON(w, map[string]any{"signedIn": ok, "api": apiVersion})
+		out := map[string]any{"signedIn": false, "api": apiVersion}
+		if u, sess, ok := s.signedIn(r); ok {
+			out["signedIn"], out["expires"] = true, s.expires(u, sess)
+		}
+		writeJSON(w, out)
 	})
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
@@ -142,7 +145,11 @@ func (s *Server) signedIn(r *http.Request) (store.User, auth.Session, bool) {
 		return store.User{}, auth.Session{}, false
 	}
 	u, ok := s.store.State().Users[sess.User]
-	return u, sess, ok && !u.Disabled
+	return u, sess, ok && !u.Disabled && time.Now().Before(s.expires(u, sess))
+}
+
+func (s *Server) expires(u store.User, sess auth.Session) time.Time {
+	return sess.Expires(s.store.State().Manager(u.ID))
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) {
@@ -150,6 +157,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		Name     string `json:"name"`
 		Password string `json:"password"`
 		Code     string `json:"code"`
+		Device   string `json:"device"`
+		Phone    bool   `json:"phone"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -179,18 +188,49 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	for _, k := range keys {
 		s.limiter.Succeeded(k)
 	}
+	device := cleanText(req.Device)
+	if device == "" {
+		device = "Web browser"
+	}
+	token, sess, err := s.sessions.Create(u.ID, device, req.Phone)
+	if err != nil {
+		s.log.Error("could not save a sign-in", "error", err)
+		fail(w, http.StatusInternalServerError, "The sign-in could not be saved.")
+		return
+	}
+	expires := s.expires(u, sess)
 	http.SetCookie(w, &http.Cookie{
-		Name: sessionCookie, Value: s.sessions.Create(u.ID), Path: "/",
-		MaxAge: int(auth.SessionLife.Seconds()),
+		Name: sessionCookie, Value: token, Path: "/",
+		MaxAge: int(time.Until(expires).Seconds()),
 		Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode,
 	})
-	s.audit(u.ID, "signed in", "from "+ip)
-	writeJSON(w, struct{}{})
+	s.audit(u.ID, "signed in", device+" from "+ip)
+	writeJSON(w, map[string]any{"expires": expires})
 }
+
+// endSession ends a sign-in and drops its live connections, which also ends a
+// transmission.
+func (s *Server) endSession(id string) (bool, error) {
+	found, err := s.sessions.End(id)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for b := range s.browsers {
+		if b.session == id {
+			b.cancel(errSessionEnded)
+		}
+	}
+	return found, err
+}
+
+var errSessionEnded = errors.New("the sign-in was ended")
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(sessionCookie); err == nil {
-		s.sessions.Delete(c.Value)
+		if sess, ok := s.sessions.Get(c.Value); ok {
+			if _, err := s.endSession(sess.ID); err != nil {
+				s.log.Error("could not delete a sign-in", "error", err)
+			}
+		}
 	}
 	http.SetCookie(w, &http.Cookie{
 		Name: sessionCookie, Path: "/", MaxAge: -1,

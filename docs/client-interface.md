@@ -13,13 +13,21 @@ message that can be shown to the user. Requests with unknown fields are refused.
 
 | Request | Body | Notes |
 | --- | --- | --- |
-| `GET /api/session` | | `{"signedIn": true, "api": 1}`. `api` is the interface version |
-| `POST /api/login` | `{"name", "password", "code"}` | `name` is the email or cluster handle. `code` is the one-time code, or empty for a user without one. Sets the session cookie |
+| `GET /api/session` | | `{"signedIn": true, "api": 1, "expires": "2027-01-21T10:00:00Z"}`. `api` is the interface version. `expires` is missing when not signed in |
+| `POST /api/login` | `{"name", "password", "code", "device", "phone"}` | `name` is the email or cluster handle. `code` is the one-time code, or empty for a user without one. `device` (optional, 40 characters) names the device in the list of sign-ins, for example `"Pixel 8"`. `phone` (optional) is `true` in a phone app. Sets the session cookie and answers `{"expires"}` |
 | `POST /api/logout` | `{}` | |
 | `POST /api/invite` | `{"token", "password"}` | Uses an invitation. The link is `https://HOST/#invite=TOKEN` |
 
-- The session is the cookie `__Host-lfmconnect`. It lasts 12 hours, or until the
-  control node restarts. Send it with every request, including the WebSocket.
+- The session is the cookie `__Host-lfmconnect`. It lasts 12 hours, or 30 days
+  with `"phone": true` for a user without management rights. It survives a
+  restart of the control node. Send it with every request, including the
+  WebSocket.
+- A cluster manager can end a sign-in at any time. The WebSocket then closes at
+  once, and `GET /api/session` answers `"signedIn": false`. The client must then
+  stop its sound and microphone, forget the cookie, tell the user clearly that
+  they have been signed out, and not connect again until the user signs in. A
+  request that fails for another reason, such as no network, does not mean that
+  the user is signed out.
 - Status 401 from `/api/login` means wrong details, and 429 means too many tries.
 - A client that is not a web page should not send an `Origin` header.
 

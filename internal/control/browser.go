@@ -28,7 +28,7 @@ const (
 	opusClock        = 48000
 	samplesPerPacket = opusClock / 50
 	maxBrowserMsg    = 128 << 10
-	maxPlace         = 40 // characters
+	maxText          = 40 // characters
 )
 
 // newMedia prepares browser audio. All browsers share one UDP port, so a
@@ -67,16 +67,17 @@ var opusCodec = webrtc.RTPCodecCapability{
 
 // browser is one open web dispatcher.
 type browser struct {
-	s      *Server
-	user   store.User
-	id     string
-	public string // the terminal's ID that other users see
-	conn   *websocket.Conn
-	cancel context.CancelCauseFunc
-	pc     *webrtc.PeerConnection
-	listen []string
-	tracks map[string]*outTrack
-	kick   chan struct{}
+	s       *Server
+	user    store.User
+	id      string
+	session string // the ID of the sign-in
+	public  string // the terminal's ID that other users see
+	conn    *websocket.Conn
+	cancel  context.CancelCauseFunc
+	pc      *webrtc.PeerConnection
+	listen  []string
+	tracks  map[string]*outTrack
+	kick    chan struct{}
 
 	mu     sync.Mutex
 	place  string // typed by the user: a location or a role
@@ -186,14 +187,14 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(maxBrowserMsg)
 
-	deadline, stop := context.WithDeadline(r.Context(), sess.Expires)
+	deadline, stop := context.WithDeadline(r.Context(), s.expires(user, sess))
 	defer stop()
 	ctx, cancel := context.WithCancelCause(deadline)
 	defer cancel(nil)
 	b := &browser{
 		s: s, user: user, conn: conn, cancel: cancel,
 		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
-		public: newID(),
+		public: newID(), session: sess.ID,
 		listen: listenable(s.store.State(), user.ID),
 		tracks: map[string]*outTrack{},
 		floors: map[string]core.Floor{},
@@ -232,6 +233,9 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.stateChanged(s.store.State()) // it may have changed since the start
+	if !s.sessions.Active(sess.ID) {
+		cancel(errSessionEnded)
+	}
 	s.nudgeBrowsers()
 
 	go func() { cancel(b.write(ctx, offer)) }()
@@ -484,7 +488,7 @@ func (b *browser) read(ctx context.Context) error {
 			}
 		case m.Place != nil:
 			b.mu.Lock()
-			b.place = cleanPlace(*m.Place)
+			b.place = cleanText(*m.Place)
 			b.mu.Unlock()
 			b.s.nudgeBrowsers()
 		}
@@ -496,13 +500,13 @@ func (b *browser) read(ctx context.Context) error {
 	}
 }
 
-// cleanPlace makes typed text safe to show on one line.
-func cleanPlace(text string) string {
+// cleanText makes typed text safe to show on one line.
+func cleanText(text string) string {
 	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool {
 		return unicode.IsSpace(r) || !unicode.IsPrint(r)
 	}), " ")
-	if r := []rune(text); len(r) > maxPlace {
-		text = strings.TrimSpace(string(r[:maxPlace]))
+	if r := []rune(text); len(r) > maxText {
+		text = strings.TrimSpace(string(r[:maxText]))
 	}
 	return text
 }

@@ -25,8 +25,9 @@ import (
 )
 
 var (
-	bucketEvents = []byte("events")
-	bucketAudit  = []byte("audit")
+	bucketEvents   = []byte("events")
+	bucketAudit    = []byte("audit")
+	bucketSessions = []byte("sessions")
 )
 
 // auditKeep is how many audit entries are kept.
@@ -92,11 +93,12 @@ func Open(dir, node string, key ed25519.PrivateKey) (*Store, error) {
 
 func (s *Store) load() error {
 	err := s.db.Update(func(tx *bbolt.Tx) error {
-		if _, err := tx.CreateBucketIfNotExists(bucketEvents); err != nil {
-			return err
+		for _, b := range [][]byte{bucketEvents, bucketAudit, bucketSessions} {
+			if _, err := tx.CreateBucketIfNotExists(b); err != nil {
+				return err
+			}
 		}
-		_, err := tx.CreateBucketIfNotExists(bucketAudit)
-		return err
+		return nil
 	})
 	if err != nil {
 		return err
@@ -228,6 +230,36 @@ func (s *Store) RecentAudit(limit int) ([]AuditEntry, error) {
 		return nil
 	})
 	return entries, err
+}
+
+// LoadSessions returns the saved sign-ins. They belong to this control node
+// only, so they are not part of the change log.
+func (s *Store) LoadSessions() (map[string][]byte, error) {
+	m := map[string][]byte{}
+	err := s.db.View(func(tx *bbolt.Tx) error {
+		return tx.Bucket(bucketSessions).ForEach(func(k, v []byte) error {
+			m[string(k)] = bytes.Clone(v)
+			return nil
+		})
+	})
+	return m, err
+}
+
+// SaveSession saves a sign-in.
+func (s *Store) SaveSession(key string, data []byte) error {
+	return s.db.Update(func(tx *bbolt.Tx) error { return tx.Bucket(bucketSessions).Put([]byte(key), data) })
+}
+
+// DeleteSessions deletes saved sign-ins.
+func (s *Store) DeleteSessions(keys []string) error {
+	return s.db.Update(func(tx *bbolt.Tx) error {
+		for _, k := range keys {
+			if err := tx.Bucket(bucketSessions).Delete([]byte(k)); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 // Close closes the database.
