@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Works out the next version and checks that main is ready for it. It is used by
-# the workflow "Create new control node version", and changes nothing itself.
+# the workflow "Create new LFMconnect version", and changes nothing itself.
 #
 # Usage: new-version.sh fix|feature|major
 # It needs git with all tags, gh, GH_TOKEN and GITHUB_REPOSITORY.

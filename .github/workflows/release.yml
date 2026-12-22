@@ -4,7 +4,7 @@
 name: Release
 
 # Builds the control node image, the radio node packages and the Android app. The workflow
-# "Create new control node version" uses it. A new tag such as v0.1.0 starts it
+# "Create new LFMconnect version" uses it. A new tag such as v0.1.0 starts it
 # too, also when the tag was made by publishing a release on GitHub's page.
 on:
   push:
