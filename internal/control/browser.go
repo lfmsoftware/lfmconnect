@@ -149,6 +149,9 @@ type viewState struct {
 	Handle     string          `json:"handle"`
 	Manager    bool            `json:"manager"`
 	Talkgroups []viewTalkgroup `json:"talkgroups"`
+	// Token is a warning about the token for downloading updates. Only cluster
+	// managers get it.
+	Token *tokenProblem `json:"downloadToken,omitempty"`
 }
 
 type viewTalkgroup struct {
@@ -729,6 +732,9 @@ func (b *browser) view() *viewState {
 		Manager: st.Manages(b.user.ID, store.RightClusterManager) ||
 			st.Manages(b.user.ID, store.RightRadioNodeManager),
 		Talkgroups: []viewTalkgroup{},
+	}
+	if st.Manages(b.user.ID, store.RightClusterManager) {
+		v.Token = b.s.token.Load()
 	}
 	b.mu.Lock()
 	floors := make(map[string]core.Floor, len(b.floors))

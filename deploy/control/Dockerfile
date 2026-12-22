@@ -25,6 +25,8 @@ COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 # Updates for radio nodes, if the release has them. Their signatures are checked
 # by the nodes.
 COPY deploy/control/node-updates/ /node-updates/
+# The server's own commands, for servers that were installed with older ones.
+COPY deploy/control/server/ /server/
 COPY --from=build /lfm-control /lfm-control
 USER 10001:10001
 ENV LFM_DATA=/data LFM_NODE_UPDATES=/node-updates

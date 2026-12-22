@@ -9,7 +9,8 @@ shellcheck -e SC1091 check.sh new-version.sh node/build-deb.sh node/test-usb.sh 
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-shellcheck licences.sh
+shellcheck licences.sh control/server/install control/server/lfm-update
+python3 -I control/test-token-check.py
 cloud-init schema --config-file control/cloud-init.yaml
 
 # GitHub shows a workflow that it cannot read only as a failed run without jobs.
@@ -29,6 +30,10 @@ import sys, yaml, pathlib
 files = {f["path"]: f["content"] for f in yaml.safe_load(open("control/cloud-init.yaml"))["write_files"]}
 if files["/etc/lfmconnect/compose.yaml"] != open("control/compose.yaml").read():
     sys.exit("compose.yaml and cloud-init.yaml differ")
+for path, content in files.items():
+    copy = pathlib.Path("control/server", pathlib.Path(path).name)
+    if copy.exists() and content != copy.read_text():
+        sys.exit(f"{copy} and cloud-init.yaml differ")
 out = pathlib.Path(sys.argv[1])
 (out / "admin.nft").write_text(files["/etc/lfmconnect/admin-addresses.nft"])
 (out / "control.nft").write_text(files["/etc/nftables.conf"].replace("/etc/lfmconnect/admin-addresses.nft", str(out / "admin.nft")))

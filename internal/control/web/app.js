@@ -106,6 +106,7 @@ async function receive(m) {
     // chooses when to reload, because the sound stops until they start again.
     pageVersion ??= state.version;
     $('updated').hidden = state.version === pageVersion;
+    showToken(state.downloadToken);
     if (pressed) {
       if (!pressed.granted && state.talkgroups.some((t) => t.mine)) {
         const mine = state.talkgroups.filter((t) => t.mine);
@@ -389,6 +390,18 @@ function terminalRow(x) {
   return el('li', { className: x.talking ? 'talking' : '' },
     el('span', {}, el('strong', {}, x.name), x.place ? ` ${x.place}` : ''),
     el('span', { className: 'dim' }, notes.join(', ')));
+}
+
+// showToken warns a cluster manager about the token for downloading updates.
+function showToken(t) {
+  $('token').hidden = !t;
+  if (!t) return;
+  const when = t.expires && new Date(t.expires).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
+  const text = !t.expired ? `The GitHub token of ${state.node} expires on ${when}.`
+    : when ? `The GitHub token of ${state.node} expired on ${when}.` : `GitHub no longer accepts the token of ${state.node}.`;
+  // Screen readers read this out whenever it is set, so only when it is new.
+  if ($('token-text').textContent !== text) $('token-text').textContent = text;
+  $('token-effect').textContent = `${t.expired ? 'Everything' : 'After that, everything'} keeps working, but the control node cannot be updated until the token is replaced.`;
 }
 
 function render() {

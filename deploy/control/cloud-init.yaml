@@ -155,17 +155,193 @@ write_files:
       [Install]
       WantedBy=multi-user.target
 
+  # The next four are copies of the files in deploy/control/server.
   - path: /usr/local/sbin/lfm-update
     permissions: "0755"
     content: |
       #!/bin/sh
+      # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+      # SPDX-License-Identifier: GPL-2.0-or-later
       # Fetches the version named in /etc/lfmconnect/control.env and starts it.
       set -eu
       cd /etc/lfmconnect
-      docker compose --env-file control.env pull
+      if ! docker compose --env-file control.env pull; then
+      	# An expired GitHub token is a likely reason.
+      	lfm-token-check || true
+      	exit 1
+      fi
       systemctl restart lfm-control
       docker image prune -f >/dev/null
       echo "Running. Follow the log with: sudo journalctl -fu lfm-control"
+      lfm-token-check || true
+
+  - path: /usr/local/sbin/lfm-token-check
+    permissions: "0755"
+    content: |
+      #!/usr/bin/python3 -I
+      # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+      # SPDX-License-Identifier: GPL-2.0-or-later
+      """Asks GitHub when this server's download token expires.
+
+      The server uses the token to fetch new versions of LFMconnect. The date goes to
+      the control node, which warns the cluster managers. The token itself does not.
+      """
+      import base64
+      import http.client
+      import json
+      import os
+      import sys
+      import tempfile
+      from datetime import datetime, timedelta, timezone
+
+      DOCKER_CONFIG = "/root/.docker/config.json"  # from "sudo docker login"
+      REGISTRY = "ghcr.io"
+      RESULT = "/var/lib/lfmconnect/download-token.json"
+      CONTAINER_USER = 10001
+      WARN = timedelta(days=7)  # the same as tokenWarning in internal/control/token.go
+      HOW = """To replace it:
+        1. Make a new token (classic) with only the read:packages right:
+           https://github.com/settings/tokens
+        2. sudo docker login ghcr.io -u YOUR-GITHUB-NAME
+           Paste the new token as the password.
+        3. sudo lfm-token-check
+      If LFMconnect can be downloaded without a token now, this is enough:
+           sudo docker logout ghcr.io && sudo lfm-token-check"""
+
+
+      def read_token():
+          """Returns the token, or None if the server is not signed in."""
+          try:
+              with open(DOCKER_CONFIG, encoding="utf-8") as f:
+                  config = json.load(f)
+          except FileNotFoundError:
+              return None
+          entry = config.get("auths", {}).get(REGISTRY)
+          if entry is None:
+              return None
+          if not entry.get("auth"):
+              sys.exit("The token is kept in a separate password store, so it cannot be checked.")
+          return base64.b64decode(entry["auth"]).decode().partition(":")[2]
+
+
+      def become_container_user():
+          """Gives up root. The control node owns the result's folder, so root must
+          not write there: a link placed in it could point anywhere."""
+          if os.geteuid() == 0:
+              os.setgroups([])
+              os.setgid(CONTAINER_USER)
+              os.setuid(CONTAINER_USER)
+
+
+      def ask_github(token):
+          """Returns the status and the expiry header. Redirects are not followed, so
+          the token goes nowhere else."""
+          conn = http.client.HTTPSConnection("api.github.com", timeout=20)
+          try:
+              # This request needs no rights, and does not count towards any limit.
+              conn.request("GET", "/rate_limit", headers={
+                  "Authorization": f"Bearer {token}", "User-Agent": "lfm-token-check"})
+              res = conn.getresponse()
+              return res.status, res.getheader("GitHub-Authentication-Token-Expiration")
+          finally:
+              conn.close()
+
+
+      def parse_expiry(text):
+          """GitHub writes 2026-12-31 23:59:59 UTC, or an offset such as +0200."""
+          return datetime.strptime(text.replace("UTC", "+0000"), "%Y-%m-%d %H:%M:%S %z").astimezone(timezone.utc)
+
+
+      def save(result):
+          if result is None:
+              try:
+                  os.remove(RESULT)
+              except FileNotFoundError:
+                  pass
+              return
+          fd, name = tempfile.mkstemp(dir=os.path.dirname(RESULT), prefix=".download-token-")
+          try:
+              with os.fdopen(fd, "w", encoding="utf-8") as f:
+                  json.dump(result, f)
+              os.replace(name, RESULT)
+          except BaseException:
+              os.remove(name)
+              raise
+
+
+      def main():
+          token = read_token()
+          become_container_user()
+          if token is None:
+              save(None)
+              print("This server has no GitHub token, so none can expire.")
+              return
+          try:
+              status, header = ask_github(token)
+          except (OSError, http.client.HTTPException) as e:
+              sys.exit(f"GitHub could not be asked about the token: {e}. The earlier answer still counts.")
+          if status == 401:
+              save({"refused": True})
+              print(f"WARNING: GitHub does not accept this server's token. It has expired or was removed.\n"
+                    f"LFMconnect keeps running, but cannot be updated.\n{HOW}")
+              return
+          if status != 200:
+              sys.exit(f"GitHub gave no answer about the token (status {status}). The earlier answer still counts.")
+          if not header:
+              save({})
+              print("This server's GitHub token has no expiry date.")
+              return
+          try:
+              expires = parse_expiry(header)
+          except ValueError:
+              sys.exit("GitHub gave the token's expiry date in an unknown form.")
+          save({"expires": expires.isoformat()})
+          when = expires.strftime("%-d %B %Y at %H:%M UTC")
+          if expires - datetime.now(timezone.utc) <= WARN:
+              print(f"WARNING: this server's GitHub token expires on {when}.\n"
+                    f"After that, LFMconnect keeps running, but cannot be updated.\n{HOW}")
+          else:
+              print(f"This server's GitHub token expires on {when}.")
+
+
+      if __name__ == "__main__":
+          main()
+
+  - path: /etc/systemd/system/lfm-token-check.service
+    content: |
+      # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+      # SPDX-License-Identifier: GPL-2.0-or-later
+      [Unit]
+      Description=Check when the GitHub token for LFMconnect updates expires
+      After=network-online.target
+      Wants=network-online.target
+
+      [Service]
+      Type=oneshot
+      ExecStart=/usr/local/sbin/lfm-token-check
+      # Root is needed only to read the token.
+      CapabilityBoundingSet=CAP_SETUID CAP_SETGID
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      ReadWritePaths=/var/lib/lfmconnect
+      ProtectHome=read-only
+      PrivateTmp=true
+      PrivateDevices=true
+
+  - path: /etc/systemd/system/lfm-token-check.timer
+    content: |
+      # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+      # SPDX-License-Identifier: GPL-2.0-or-later
+      [Unit]
+      Description=Check the GitHub token for LFMconnect updates every day
+
+      [Timer]
+      OnCalendar=daily
+      RandomizedDelaySec=1h
+      Persistent=true
+
+      [Install]
+      WantedBy=timers.target
 
 package_update: true
 package_upgrade: true
@@ -185,6 +361,7 @@ runcmd:
   - [systemctl, daemon-reload]
   - [systemctl, try-restart, ssh]
   - [systemctl, enable, --now, --no-block, lfm-control]
+  - [systemctl, enable, --now, lfm-token-check.timer]
 
 # Restart if the upgrade needs it, for example for a new kernel.
 power_state:

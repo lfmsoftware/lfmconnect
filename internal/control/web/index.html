@@ -29,6 +29,18 @@
   <main>
     <p id="updated" class="message" role="status" hidden>The control node has been updated. Reload the page when nobody needs you.
       <button id="reload" type="button">Reload</button></p>
+    <div id="token" class="message" hidden>
+      <strong id="token-text" role="status"></strong> <span id="token-effect"></span>
+      <details>
+        <summary>How to replace it</summary>
+        <ol>
+          <li>On GitHub, open <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">your tokens</a> and make a new token (classic) with only the <code>read:packages</code> right.</li>
+          <li>On the server, run <code>sudo docker login ghcr.io -u YOUR-GITHUB-NAME</code> and paste the token as the password.</li>
+          <li>Run <code>sudo lfm-token-check</code>. This message goes away within a minute.</li>
+        </ol>
+        <p>If LFMconnect can be downloaded without a token now, <code>sudo docker logout ghcr.io</code> replaces steps 1 and 2.</p>
+      </details>
+    </div>
     <p id="message" class="message" role="alert" hidden></p>
 
     <form id="login" class="card narrow" hidden>

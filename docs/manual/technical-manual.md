@@ -607,10 +607,22 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Updates | Debian's security updates install themselves, with a restart at 03:30 server time when needed |
 | Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
 | Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
+| Token check | `lfm-token-check` runs every day and asks GitHub when the server's download token expires, see [below](#the-download-token) |
 
 The container holds only the program, the licences and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
 
 The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a port in `control.env`, change it there too.
+
+#### The download token
+
+While the project is private, the server needs a GitHub token to fetch new versions. When it expires, everything keeps running, but updates stop. This is how the warning works:
+
+1. `lfm-token-check` runs on the server, outside the container: once a day from a systemd timer, and at the end of `lfm-update`. It reads the token that `docker login` saved in `/root/.docker/config.json`, and then gives up root.
+2. It sends `GET https://api.github.com/rate_limit` with the token, and reads the header `GitHub-Authentication-Token-Expiration`. Status 401 means that the token has expired or was removed.
+3. It writes only the answer to `/var/lib/lfmconnect/download-token.json`: `{"expires": ...}`, `{"refused": true}`, or `{}` for a token without an end date. If the server has no token, it deletes the file. If GitHub cannot be reached, the earlier answer stays. **The token itself never reaches the control node.**
+4. The control node reads the file every minute. From 7 days before the date, and after it, it writes a warning in its log and sends `downloadToken` in the state to cluster managers. The web page shows it above the talkgroups and on **Management**. The Android app does not show it.
+
+The commands on the server are not part of the container, so `lfm-update` does not renew them. The container carries the newest ones in `/server`, and its script `install` puts them in place, see `deploy/control/README.md`.
 
 ### Radio node computer
 
@@ -765,6 +777,8 @@ These values are part of the code and cannot be set. The last column is the exac
 | Longest lock | 15 min | `internal/auth/session.go` | `maxLockout = 15 * time.Minute` |
 | Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
 | Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
+| Warning before the download token expires | 7 days | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |
+| Time between looks at the token's date | 1 min | `internal/control/token.go` | `tokenRecheck = time.Minute` |
 | Life of an enrolment code | 7 days | `internal/control/admin.go` | `enrolLife = 7 * 24 * time.Hour` |
 | Life of the cluster's CA | 20 years | `internal/control/pki.go` | `caLife = 20 * 365 * 24 * time.Hour` |
 | Life of a radio node's certificate | 2 years | `internal/control/pki.go` | `nodeLife = 2 * 365 * 24 * time.Hour` |
