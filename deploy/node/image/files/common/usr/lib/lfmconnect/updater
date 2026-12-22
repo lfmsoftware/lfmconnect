@@ -111,6 +111,7 @@ install)
 	fi
 	other=B
 	[ "$slot" = B ] && other=A
+	say installing "$version"
 	rm -f "$state/confirmed-$other" "$state/installed" "$state/attempted" "$state/failed"
 	# With this written first, a power cut after RAUC has finished still
 	# counts as a trial.

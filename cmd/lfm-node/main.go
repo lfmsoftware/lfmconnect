@@ -136,7 +136,8 @@ func keepAlive(ctx context.Context, healthy func() bool, log *slog.Logger) {
 }
 
 // identity enrols the node if there is an enrolment file, and otherwise loads
-// the identity from an earlier enrolment.
+// the identity from an earlier enrolment. A code that doesn't work must not stop
+// a node that is already enrolled.
 func identity(ctx context.Context, log *slog.Logger, dir, enrolFile string) (*node.Identity, error) {
 	if enrolFile != "" {
 		code, err := os.ReadFile(enrolFile) //nolint:gosec // the administrator chooses the file
@@ -144,6 +145,10 @@ func identity(ctx context.Context, log *slog.Logger, dir, enrolFile string) (*no
 		case err == nil:
 			id, err := node.Enrol(ctx, dir, string(code))
 			if err != nil {
+				if old, oldErr := node.LoadIdentity(dir); oldErr == nil {
+					log.Warn("the enrolment code does not work; staying enrolled as before", "error", err)
+					return old, nil
+				}
 				return nil, fmt.Errorf("enrolling: %w", err)
 			}
 			if err := os.Remove(enrolFile); err != nil {

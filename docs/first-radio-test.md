@@ -17,7 +17,8 @@ Two people do this together, on the phone:
 
 You need about two hours and:
 
-- a Raspberry Pi 4 or 5 with its own power supply, a memory card and a network cable
+- a Raspberry Pi 4 or 5 with its own power supply, a memory card of at least 8 GB and a network cable
+- a screen and a keyboard for the Pi, and a computer that can write memory cards
 - the Repeater Builder RIM-Lite card and its USB cable
 - a multimeter, a soldering iron, two 9-pin D connectors that fit the card, and the parts named below
 - for parts B and C, a radio, its power supply, a **dummy load** that fits the antenna connector and can take the radio's power, and a second receiver, such as a handheld
@@ -60,20 +61,17 @@ The manager does this first:
 1. Back up the control node and update it to a release newer than 0.1.3. **An older release cannot start again with the data after a radio node has been added.**
 2. Add a talkgroup of the type **TEST** for this test alone. Do not add a parrot to it, and give nobody else access.
 3. Under **Management**, choose **Add a radio node** and give it a name.
-4. Send the enrolment code and the package `lfm-node_VERSION_arm64.deb` to the person at the radio. The code is as secret as a password.
+4. Send the enrolment code `lfmconnect-enrol.txt` and the image `lfmconnect-node-rpi_VERSION.img.xz` from the same release to the person at the radio. The code is as secret as a password.
 
 You:
 
-1. Write *Raspberry Pi OS Lite (64-bit)* to the memory card with Raspberry Pi Imager. Set a user name and a password, and turn on SSH if you want to work from another computer.
-2. Start the Pi with the network cable connected and sign in. Copy the two files to it.
-3. Install, with the names that your files have:
+1. Write the image to the memory card with [Raspberry Pi Imager](https://www.raspberrypi.com/software/). Choose **Use custom** as the operating system, and the image file. If Imager offers to change settings, answer **No**.
+2. Take the card out and put it back in. A drive named **LFMCONNECT** appears. If Windows wants to format another part of the card, answer **Cancel**. Copy `lfmconnect-enrol.txt` to the drive.
+3. For steps 3 and 7 you must type commands on the Pi. Make a text file `admin-password.txt` on the same drive, with a password of at least 12 characters on one line.
+4. Eject the drive, and put the card in the Pi. Connect a screen, a keyboard and the network cable, then the power. The first start takes a few minutes.
+5. Press Alt+F2 and sign in as `lfmadmin` with your password.
 
-```sh
-sudo install -D -m 0600 lfmconnect-enrol.txt /etc/lfmconnect/enrol.txt
-sudo apt install ./lfm-node_VERSION_arm64.deb
-```
-
-The manager chooses **Refresh** and should see the node **Online**.
+The manager chooses **Refresh** and should see the node **Online**. If the Pi does not start with this image, tell the manager: a computer with Debian or Raspberry Pi OS works too, with [the package](../deploy/node/README.md).
 
 ### 3. Connect the card
 

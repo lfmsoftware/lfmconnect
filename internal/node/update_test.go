@@ -79,7 +79,7 @@ func TestDownloadContinuesAfterABreak(t *testing.T) {
 		u.Offer(t.Context(), link.UpdateOffer{Version: "v0.2.0", Size: int64(len(data))})
 		return exists(bundle)
 	})
-	got, err := os.ReadFile(bundle)
+	got, err := os.ReadFile(bundle) //nolint:gosec // a file of this test
 	if err != nil || !bytes.Equal(got, data) {
 		t.Errorf("the update is damaged: %v", err)
 	}

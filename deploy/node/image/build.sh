@@ -101,6 +101,8 @@ kernel=$(basename "$(echo "$root"/usr/lib/modules/*)")
 		scsi/lpfc scsi/qla2xxx scsi/qla4xxx scsi/bfa)
 rm -rf "${root:?}"/usr/lib/firmware/rtw8* "${root:?}"/usr/lib/firmware/rtlwifi "${root:?}"/usr/lib/firmware/rtl_bt
 chroot "$root" depmod "$kernel"
+# Raspberry Pi's package would copy the boot files to a partition of its own.
+rm -f "$root"/etc/initramfs/post-update.d/*raspi-firmware "$root"/etc/kernel/*.d/*raspi-firmware
 chroot "$root" update-initramfs -u -k "$kernel"
 # shellcheck disable=SC2016 # dpkg-query fills these in
 chroot "$root" dpkg-query -W -f '${source:Package} ${source:Version} ${Package} ${Version}\n' >"$work/packages"
