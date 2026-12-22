@@ -1,11 +1,12 @@
 # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 
-name: Create new control node version
+name: Create new LFMconnect version
 
-# Started by hand on the Actions page. The radio node packages and the Android
-# app get the same version, because they all come from the same code. The tag and the
-# release are made last, so after a failed run you can simply start it again.
+# Started by hand on the Actions page. The control node, the radio node packages
+# and the Android app get the same version, because they come from the same code.
+# The tag and the release are made last, so after a failed run you can simply
+# start it again.
 on:
   workflow_dispatch:
     inputs:
