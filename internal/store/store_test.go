@@ -171,3 +171,35 @@ func TestInvalidChangesAreRefused(t *testing.T) {
 	refuse(t, s, "enrolling without an offer", Change{EnrolRadio: &Enrol{Radio: "x"}})
 	refuse(t, s, "an empty change", Change{})
 }
+
+func TestParrotsStayInTestTalkgroups(t *testing.T) {
+	s := founded(t, t.TempDir())
+	refuse(t, s, "a parrot in an RHA68 talkgroup", Change{SetParrot: &Parrot{Talkgroup: "r", On: true}})
+	refuse(t, s, "a new RHA68 talkgroup with a parrot",
+		Change{AddTalkgroup: &Talkgroup{ID: "x", Name: "X", Network: NetworkRHA68, Parrot: true}})
+	commit(t, s, Change{AddTalkgroup: &Talkgroup{ID: "t", Name: "T", Network: NetworkTEST}})
+	commit(t, s, Change{SetParrot: &Parrot{Talkgroup: "t", On: true}})
+	if !s.State().Talkgroups["t"].Parrot {
+		t.Error("the parrot is missing")
+	}
+	commit(t, s, Change{SetParrot: &Parrot{Talkgroup: "t"}})
+	if s.State().Talkgroups["t"].Parrot {
+		t.Error("the parrot is still there")
+	}
+}
+
+func TestChangingAccessKeepsManagementRights(t *testing.T) {
+	s := founded(t, t.TempDir())
+	commit(t, s, Change{AddTalkgroup: &Talkgroup{ID: "t", Name: "T", Network: NetworkTEST}})
+	u := user("anna", []string{NetworkRHA68}, Grant{ScopeCluster, RightTalk}, Grant{ScopeCluster, RightRadioNodeManager})
+	commit(t, s, Change{AddUser: &u})
+	access := Access{User: u.ID, Networks: []string{NetworkTEST}, Grants: []Grant{{ScopeCluster, RightTalk}}}
+	commit(t, s, Change{SetAccess: &access})
+	st := s.State()
+	if !st.Can(u.ID, RightTalk, "t") || st.Can(u.ID, RightTalk, "r") || !st.Manages(u.ID, RightRadioNodeManager) {
+		t.Errorf("wrong access: %+v", st.Users[u.ID])
+	}
+	access.Grants = []Grant{{ScopeCluster, RightClusterManager}}
+	refuse(t, s, "a management right given as access", Change{SetAccess: &access})
+	refuse(t, s, "RHA68 access without an RHA68 handle", Change{SetAccess: &Access{User: u.ID, Networks: []string{NetworkRHA68}}})
+}

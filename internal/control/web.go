@@ -57,6 +57,9 @@ func staticFiles(front string) http.Handler {
 	server := http.FileServerFS(files)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
+		if strings.HasSuffix(r.URL.Path, ".webmanifest") {
+			w.Header().Set("Content-Type", "application/manifest+json") // Go does not know this type
+		}
 		if r.URL.Path == "/" {
 			http.ServeFileFS(w, r, files, front)
 			return

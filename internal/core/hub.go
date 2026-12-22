@@ -20,6 +20,9 @@ type Kind int
 // Member kinds in order of priority.
 const (
 	KindRadio Kind = iota
+	// KindParrot is not interrupted by radios, because a radio may hear the
+	// parrot on the air. It never interrupts anyone itself.
+	KindParrot
 	KindUser
 )
 
@@ -166,7 +169,7 @@ func (h *Hub) talk(talkgroup, member string) (uint64, error) {
 			g.heard = now
 			return g.floor.Spurt, nil
 		}
-		if m.Kind <= g.floor.Kind {
+		if m.Kind <= g.floor.Kind || m.Kind == KindParrot {
 			return 0, ErrBusy
 		}
 	}

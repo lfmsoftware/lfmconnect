@@ -60,7 +60,7 @@ seconds.
   node can join.
 - More than one control node, recording, patches, emergency cross-connect and
   audio mixing. Each talkgroup has a single talker at a time.
-- Changing a user's rights after the user has been created. Disabling works.
+- Changing management rights, and deleting or renaming anything.
 - More than one cluster manager. If the only manager loses both the phone and
   the saved authenticator key, nobody can manage the cluster.
 - Using the recovery key. It is made and tested, but nothing accepts it yet.

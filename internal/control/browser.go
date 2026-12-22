@@ -22,6 +22,7 @@ import (
 	"github.com/khuopio/lfmconnect/internal/core"
 	"github.com/khuopio/lfmconnect/internal/link"
 	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/khuopio/lfmconnect/internal/version"
 )
 
 const (
@@ -76,6 +77,7 @@ type browser struct {
 	cancel  context.CancelCauseFunc
 	pc      *webrtc.PeerConnection
 	listen  []string
+	talk    []string // the talkgroups the user may talk to
 	tracks  map[string]*outTrack
 	kick    chan struct{}
 
@@ -124,6 +126,8 @@ type deniedInfo struct {
 
 type viewState struct {
 	Cluster    string          `json:"cluster"`
+	Node       string          `json:"node"`    // the control node's name
+	Version    string          `json:"version"` // the control node's software
 	Handle     string          `json:"handle"`
 	Manager    bool            `json:"manager"`
 	Talkgroups []viewTalkgroup `json:"talkgroups"`
@@ -160,11 +164,11 @@ type viewRadio struct {
 	CanChannel bool `json:"canChannel"`
 }
 
-// listenable returns the talkgroups a user may hear, in a stable order.
-func listenable(st *store.State, user string) []string {
+// allowed returns the talkgroups where a user has a right, in a stable order.
+func allowed(st *store.State, user string, right store.Right) []string {
 	var ids []string
 	for id := range st.Talkgroups {
-		if st.Can(user, store.RightListen, id) {
+		if st.Can(user, right, id) {
 			ids = append(ids, id)
 		}
 	}
@@ -196,12 +200,13 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		s: s, user: user, conn: conn, cancel: cancel,
 		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
 		public: newID(), session: sess.ID,
-		listen: listenable(s.store.State(), user.ID),
+		listen: allowed(s.store.State(), user.ID, store.RightListen),
 		tracks: map[string]*outTrack{},
 		floors: map[string]core.Floor{},
 		sentAt: map[uint64]time.Time{},
 		kick:   make(chan struct{}, 1),
 	}
+	b.talk = allowed(s.store.State(), user.ID, store.RightTalk)
 	log := s.log.With("user", user.Handle)
 	offer, err := b.startMedia(ctx)
 	if err != nil {
@@ -390,16 +395,25 @@ func (b *browser) stateChanged(st *store.State) {
 		b.cancel(errors.New("the user is disabled"))
 	} else if len(u.InviteHash) > 0 {
 		b.cancel(errors.New("the user's password was reset"))
-	} else if now := listenable(st, b.user.ID); !slices.Equal(b.listen, now) {
-		if slices.ContainsFunc(b.listen, func(tg string) bool { return !slices.Contains(now, tg) }) {
+	} else {
+		listen, talk := allowed(st, u.ID, store.RightListen), allowed(st, u.ID, store.RightTalk)
+		if lacks(listen, b.listen) || lacks(talk, b.talk) {
 			b.cancel(errTalkgroups) // lost access ends at once
 		}
-		b.mu.Lock()
-		b.stale = true
-		b.renewIfQuiet()
-		b.mu.Unlock()
+		if !slices.Equal(b.listen, listen) || !slices.Equal(b.talk, talk) ||
+			b.user.Callsign != u.Callsign || b.user.RHA68Handle != u.RHA68Handle {
+			b.mu.Lock()
+			b.stale = true
+			b.renewIfQuiet()
+			b.mu.Unlock()
+		}
 	}
 	b.nudge()
+}
+
+// lacks reports whether any talkgroup of before is missing now.
+func lacks(now, before []string) bool {
+	return slices.ContainsFunc(before, func(tg string) bool { return !slices.Contains(now, tg) })
 }
 
 // renewIfQuiet closes a stale connection, but never in the middle of a turn.
@@ -611,6 +625,12 @@ func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewT
 		})
 	}
 	s.mu.Unlock()
+	if tg.Parrot {
+		list = append(list, viewTerminal{
+			ID: parrotID, Name: parrotName, CanTalk: true,
+			Talking: f.Spurt != 0 && f.Member == parrotID,
+		})
+	}
 	slices.SortFunc(list, func(x, y viewTerminal) int {
 		return cmp.Or(strings.Compare(x.Name, y.Name), strings.Compare(x.ID, y.ID))
 	})
@@ -621,7 +641,7 @@ func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewT
 func (b *browser) view() *viewState {
 	st := b.s.store.State()
 	v := &viewState{
-		Cluster: st.Cluster.Name, Handle: b.user.Handle,
+		Cluster: st.Cluster.Name, Node: b.s.cfg.Name, Version: version.Version, Handle: b.user.Handle,
 		Manager: st.Manages(b.user.ID, store.RightClusterManager) ||
 			st.Manages(b.user.ID, store.RightRadioNodeManager),
 		Talkgroups: []viewTalkgroup{},

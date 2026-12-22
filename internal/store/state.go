@@ -14,10 +14,11 @@ import (
 const (
 	NetworkRHA68 = "RHA68"
 	NetworkHAM   = "HAM"
+	NetworkTEST  = "TEST"
 )
 
 // Networks lists every network type.
-var Networks = []string{NetworkRHA68, NetworkHAM}
+var Networks = []string{NetworkRHA68, NetworkHAM, NetworkTEST}
 
 // Right is something a user may do.
 type Right string
@@ -82,6 +83,8 @@ type Talkgroup struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
 	Network string `json:"network"`
+	// Parrot repeats what was said. Only a TEST talkgroup can have one.
+	Parrot bool `json:"parrot,omitempty"`
 }
 
 // Radio is one radio and the node that runs it.
@@ -167,8 +170,10 @@ type Change struct {
 	AddUser        *User      `json:"addUser,omitempty"`
 	AcceptInvite   *Accept    `json:"acceptInvite,omitempty"`
 	SetDisabled    *Disable   `json:"setDisabled,omitempty"`
+	SetAccess      *Access    `json:"setAccess,omitempty"`
 	Reinvite       *Invite    `json:"reinvite,omitempty"`
 	AddTalkgroup   *Talkgroup `json:"addTalkgroup,omitempty"`
+	SetParrot      *Parrot    `json:"setParrot,omitempty"`
 	AddRadio       *Radio     `json:"addRadio,omitempty"`
 	OfferEnrolment *Offer     `json:"offerEnrolment,omitempty"`
 	EnrolRadio     *Enrol     `json:"enrolRadio,omitempty"`
@@ -197,6 +202,21 @@ type Invite struct {
 type Disable struct {
 	User     string `json:"user"`
 	Disabled bool   `json:"disabled"`
+}
+
+// Access replaces what a user may use. Management rights stay as they are.
+type Access struct {
+	User        string   `json:"user"`
+	Callsign    string   `json:"callsign,omitempty"`
+	RHA68Handle string   `json:"rha68Handle,omitempty"`
+	Networks    []string `json:"networks"`
+	Grants      []Grant  `json:"grants"`
+}
+
+// Parrot adds a parrot to a talkgroup or removes it.
+type Parrot struct {
+	Talkgroup string `json:"talkgroup"`
+	On        bool   `json:"on"`
 }
 
 // Offer allows a new node to enrol for a radio. It revokes the current node.
@@ -244,6 +264,8 @@ func (s *State) apply(c Change) (*State, error) {
 		}
 		u.Disabled = c.SetDisabled.Disabled
 		n.Users[u.ID] = u
+	case c.SetAccess != nil:
+		return n, n.setAccess(*c.SetAccess)
 	case c.Reinvite != nil:
 		u, ok := n.Users[c.Reinvite.User]
 		if !ok {
@@ -253,6 +275,16 @@ func (s *State) apply(c Change) (*State, error) {
 		n.Users[u.ID] = u
 	case c.AddTalkgroup != nil:
 		return n, n.addTalkgroup(*c.AddTalkgroup)
+	case c.SetParrot != nil:
+		t, ok := n.Talkgroups[c.SetParrot.Talkgroup]
+		if !ok {
+			return nil, errors.New("no such talkgroup")
+		}
+		t.Parrot = c.SetParrot.On
+		if err := t.checkParrot(); err != nil {
+			return nil, err
+		}
+		n.Talkgroups[t.ID] = t
 	case c.AddRadio != nil:
 		return n, n.addRadio(*c.AddRadio)
 	case c.OfferEnrolment != nil:
@@ -324,6 +356,35 @@ func (s *State) addUser(u User) error {
 	return nil
 }
 
+func (s *State) setAccess(a Access) error {
+	u, ok := s.Users[a.User]
+	if !ok {
+		return errors.New("no such user")
+	}
+	u.Callsign, u.RHA68Handle, u.Networks = a.Callsign, a.RHA68Handle, a.Networks
+	var grants []Grant
+	for _, g := range u.Grants {
+		if g.Right.Management() {
+			grants = append(grants, g)
+		}
+	}
+	for _, g := range a.Grants {
+		if g.Right.Management() {
+			return errors.New("management rights cannot be changed here")
+		}
+		if err := s.checkGrant(g); err != nil {
+			return err
+		}
+		grants = append(grants, g)
+	}
+	u.Grants = grants
+	if err := u.Validate(); err != nil {
+		return err
+	}
+	s.Users[u.ID] = u
+	return nil
+}
+
 func (s *State) checkGrant(g Grant) error {
 	known := []Right{RightListen, RightTalk, RightChannel, RightClusterManager, RightRadioNodeManager}
 	if !slices.Contains(known, g.Right) {
@@ -348,6 +409,15 @@ func (s *State) checkGrant(g Grant) error {
 	return fmt.Errorf("unknown place for a right: %q", g.Scope)
 }
 
+// checkParrot keeps parrots away from real radio networks, where a parrot would
+// transmit on the air by itself.
+func (t Talkgroup) checkParrot() error {
+	if t.Parrot && t.Network != NetworkTEST {
+		return errors.New("only a TEST talkgroup can have a parrot")
+	}
+	return nil
+}
+
 func (s *State) addTalkgroup(t Talkgroup) error {
 	if _, exists := s.Talkgroups[t.ID]; exists || t.ID == "" {
 		return errors.New("the talkgroup ID is missing or already in use")
@@ -357,6 +427,9 @@ func (s *State) addTalkgroup(t Talkgroup) error {
 	}
 	if !slices.Contains(Networks, t.Network) {
 		return fmt.Errorf("unknown network type %q", t.Network)
+	}
+	if err := t.checkParrot(); err != nil {
+		return err
 	}
 	s.Talkgroups[t.ID] = t
 	return nil

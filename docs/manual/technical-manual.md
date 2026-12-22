@@ -45,6 +45,7 @@ A radio node needs no open ports. It only makes outgoing connections. Nothing li
 | Tick | A number that the receiving end of a heartbeat makes up, to see how old an answer is |
 | Beat | The answer that repeats the newest tick |
 | Hub | The part of the control node that holds the floors and sends audio on |
+| Parrot | A member of a TEST talkgroup that repeats the latest call |
 | Keyer | The part of the radio node that turns PTT on and off |
 | COS | Carrier-operated squelch: the radio's signal that it is receiving |
 
@@ -130,13 +131,17 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `addUser` | Adds a user with rights and an invitation |
 | `acceptInvite` | Saves the password that the user chose |
 | `setDisabled` | Disables or enables a user |
+| `setAccess` | Replaces a user's network types, RHA68 handle, callsign, and rights to listen, talk and change channel. It keeps management rights as they are, and is refused if it tries to give one |
 | `reinvite` | Removes the password and makes a new invitation |
 | `addTalkgroup` | Adds a talkgroup |
+| `setParrot` | Adds a parrot to a talkgroup or removes it. Refused outside the network type TEST |
 | `addRadio` | Adds a radio to a talkgroup |
 | `offerEnrolment` | Makes an enrolment code, and ends the current node's access |
 | `enrolRadio` | Ties a radio to the key of its node |
 
-There is no change that deletes, renames or moves anything, or that edits a user's rights.
+There is no change that deletes, renames or moves anything.
+
+Release 0.1.0 does not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, that release cannot start with the database, so going back to it is not possible.
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -204,6 +209,8 @@ A right is always given at one place in a tree:
 | `cluster_manager` | Talkgroups, users, sign-ins and the audit log | The cluster only |
 | `radio_node_manager` | Radio nodes and enrolment codes | The cluster only |
 
+The network types are RHA68, HAM and TEST. TEST is for testing nets, and is kept apart in the same way as the others.
+
 Every check for listening, talking and changing channel also needs the talkgroup's or radio's network type to be ticked for the user. A user without HAM cannot hear a HAM talkgroup, even with a right on the whole cluster.
 
 The management page offers three ready-made sets, for the whole cluster or for one talkgroup:
@@ -215,6 +222,8 @@ The management page offers three ready-made sets, for the whole cluster or for o
 | Dispatcher | `listen`, `talk`, `channel` |
 
 A dispatcher who is limited to one talkgroup can change the channels of the radios in it. In release 0.1.0 this did not work: such a dispatcher could not change any channel.
+
+A cluster manager can change these rights later, their own included. Management rights cannot be changed, only given to the founder.
 
 All checks happen on the control node. The page hides what a user may not do, but that is only for convenience.
 
@@ -231,14 +240,14 @@ All checks happen on the control node. The page hides what a user may not do, bu
 
 A browser or phone opens a WebSocket at `/ws` after signing in. It carries JSON messages. Audio goes beside it over WebRTC. The full message list is in [the client interface](../client-interface.md).
 
-1. The control node sends the user's complete state: talkgroups, radios, terminals and who is talking.
+1. The control node sends the user's complete state: its own name and version, talkgroups, radios, terminals and who is talking.
 2. It sends a WebRTC offer with one audio section for the microphone and one for each talkgroup that the user may hear.
 3. The client answers. The audio connection is then made directly to UDP port 8443, with no STUN or TURN server.
 4. From then on, the control node sends a tick every 200 ms, and a new state whenever something changes.
 
 Either side gives up after 5 seconds without a message. The client then connects again by itself.
 
-**Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear change, the control node closes the connection and the client comes back a second or two later. If the user has lost a talkgroup, this happens at once. If the user has only gained one, the control node waits until nobody is talking in any of the user's talkgroups. In release 0.1.0 it did not wait, so adding a talkgroup could cut a turn.
+**Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear or talk in change, or the user's RHA68 handle or callsign, the control node closes the connection and the client comes back a second or two later. If the user has lost something, this happens at once. Otherwise the control node waits until nobody is talking in any of the user's talkgroups. In release 0.1.0 it did not wait, so adding a talkgroup could cut a turn.
 
 **Terminals.** Each connection is one dispatcher terminal in the talkgroup panels. The location or role is text that the user types. It is cut to 40 characters, kept only in memory and never written to the logs. LFMconnect does not read a device's position.
 
@@ -250,18 +259,29 @@ Either side gives up after 5 seconds without a message. The client then connects
 
 ### Who gets the floor
 
-Each talkgroup has one floor, and its holder is the only one heard. Users have priority over radios.
+Each talkgroup has one floor, and its holder is the only one heard. Users have priority over radios and the parrot.
 
 | Who has the floor | A user presses | A radio receives a call |
 | --- | --- | --- |
 | Nobody | Gets the floor | Gets the floor |
 | A user | Refused: someone else is talking | Not heard until the floor is free |
 | A radio | Takes over at once | Not heard until the floor is free |
+| The parrot | Takes over at once | Not heard until the floor is free |
 
 - A user takes the floor with a request. A radio takes it by sending audio, because it sends only while its squelch is open.
 - Audio goes to every other member, never back to the talker. Every other radio in the talkgroup transmits it.
 - When a user takes over from a radio, the radio starts to transmit although someone may still be calling on its channel.
 - The same user on two devices counts as two members.
+
+### The parrot
+
+A TEST talkgroup can have one parrot, which is part of the control node (`internal/control/parrot.go`). It keeps the packets of the latest call in memory, waits half a second after the call ends, and sends them to every member as a turn of its own. Then it forgets them. Nothing is written to the disk. It appears as `Parrot` among the dispatcher terminals.
+
+- It never interrupts anyone. Radios cannot interrupt it, because a radio may hear the parrot on the air. Users can.
+- If someone takes over or starts to talk before the answer, the old call is dropped.
+- Calls shorter than 0.3 seconds are ignored, and only the first 30 seconds of a long one are repeated.
+- It never answers itself. To keep two parrots from answering each other over the air, it ignores a radio that starts within 1 second after it talked. After 5 radio calls in a row it stops answering radios, until a user talks or 10 minutes have passed since the last answered one.
+- Every radio in the talkgroup transmits what the parrot says. That is why it is allowed only in TEST talkgroups.
 
 ### Heartbeats
 
@@ -285,7 +305,7 @@ The end that must be protected makes the ticks and measures their age with its o
 | A user talks for too long | The control node | 3 minutes |
 | A radio transmits for too long | The radio node's time-out timer | 2 minutes, unless changed |
 | The radio's signal disappears | The control node hears no audio from it | 0.3 s |
-| The user is disabled or the sign-in is ended | The control node closes the connection | At once |
+| The user is disabled, loses the right to talk, or the sign-in is ended | The control node closes the connection | At once |
 
 With a radio in the talkgroup, the radio node's 2 minutes come before the 3 minutes. When its timer cuts a turn, the turn ends for the whole talkgroup.
 
@@ -389,6 +409,8 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **The page never shows a turn before the control node has confirmed it.** The permit tone sounds then.
 - **It releases by itself** when the window loses focus, the page is hidden, the microphone disappears, or no tick has come for 1.5 seconds.
 - **After a cut**, the user must release and press again.
+- **It can be installed as an app.** `app.webmanifest` gives the name, the icons and an own window. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
+- **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
 - **Kept in the browser:** chosen microphone and speaker, levels, volumes, the selected talkgroup, and the location or role. Not the password.
 
 ## The Android app
@@ -490,7 +512,9 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `GET /ws` | Signed in | The live connection |
 | `GET /api/admin` | Either manager | Everything that the management page shows. Users, sign-ins and the audit log only for a cluster manager |
 | `POST /api/admin/talkgroups` | Cluster manager | Adds a talkgroup |
+| `POST /api/admin/talkgroups/parrot` | Cluster manager | Adds or removes a talkgroup's parrot |
 | `POST /api/admin/users` | Cluster manager | Adds a user |
+| `POST /api/admin/users/access` | Cluster manager | Changes what a user may use |
 | `POST /api/admin/users/disable` | Cluster manager | Disables or enables a user |
 | `POST /api/admin/users/invite` | Cluster manager | Makes a new invitation |
 | `POST /api/admin/sessions/end` | Cluster manager | Ends a sign-in |
@@ -511,6 +535,12 @@ These values are part of the code and cannot be set. The last column is the exac
 | Missing heartbeats that end a user's turn | 0.7 s | `internal/core/hub.go` | `userSilence = 700 * time.Millisecond` |
 | Missing audio that ends a radio's turn | 0.3 s | `internal/core/hub.go` | `radioHang = 300 * time.Millisecond` |
 | Longest turn of a user | 3 min | `internal/core/hub.go` | `MaxTalk = 3 * time.Minute` |
+| Parrot: pause before the answer | 0.5 s | `internal/control/parrot.go` | `parrotWait = 500 * time.Millisecond` |
+| Parrot: longest answer | 30 s | `internal/control/parrot.go` | `parrotMax = 30 * time.Second` |
+| Parrot: shortest call it answers | 0.3 s | `internal/control/parrot.go` | `parrotMin = 300 * time.Millisecond` |
+| Parrot: ignores radios after its own turn | 1 s | `internal/control/parrot.go` | `parrotDeaf = time.Second` |
+| Parrot: radio calls answered in a row | 5 | `internal/control/parrot.go` | `parrotRadioCalls = 5` |
+| Parrot: rest after them | 10 min | `internal/control/parrot.go` | `parrotRest = 10 * time.Minute` |
 | Time-out timer, if not set | 2 min | `cmd/lfm-node/main.go` | `defaultMaxTX = 2 * time.Minute` |
 | Voice bit rate, radio node | 32 kbit/s | `internal/node/agent.go` | `voiceBitrate = 32000` |
 | Longest wait before a radio node tries again | 15 s | `internal/node/agent.go` | `maxBackoff = 15 * time.Second` |
@@ -545,6 +575,7 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `no domain is set` | Control | `LFM_DOMAINS` is empty, so browsers will warn |
 | `talk started`, `talk ended` | Control | Every turn, with the talkgroup's ID and the talker |
 | `browser disconnected` | Control | `why` gives the reason. Phones are called browsers here too |
+| `not repeating more radio calls for now` | Control | The parrot answered 5 radio calls in a row. A radio may be hearing a parrot |
 | `radio node connected`, `radio node disconnected` | Control | With the address, or the reason |
 | `refused an enrolment` | Control | The code was used, replaced or too old |
 | `refused to connect network types` | Control | A member of the wrong network type was kept out |
@@ -579,7 +610,7 @@ These things do not exist in this version. The concept plan describes the intend
 | Passkeys | The manager uses a password and a one-time code, and the control node signs the changes |
 | Use of the recovery key | It is made and tested, but nothing accepts it |
 | More than one manager | If the only manager loses the phone and the saved authenticator key, nobody can manage the cluster |
-| Changing rights, deleting or renaming | A user can be disabled. Anything else stays |
+| Changing management rights, deleting or renaming | A user can be disabled, and their other rights changed. Anything else stays |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
 | Updating radio nodes from the control node | Install the new package by hand |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |

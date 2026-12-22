@@ -73,6 +73,9 @@ type Server struct {
 	radios   map[string]*radioLink
 	browsers map[*browser]struct{}
 
+	// parrots is used only by syncHub, which never runs twice at once.
+	parrots map[string]*parrot
+
 	founded chan struct{}
 }
 
@@ -107,6 +110,7 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 		refresh:  make(chan struct{}, 1),
 		radios:   map[string]*radioLink{},
 		browsers: map[*browser]struct{}{},
+		parrots:  map[string]*parrot{},
 		founded:  make(chan struct{}),
 	}
 	if s.media, err = newMedia(cfg.MediaPort, cfg.PublicIP); err != nil {
@@ -231,11 +235,25 @@ func (s *Server) housekeeping(ctx context.Context) {
 	}
 }
 
-// syncHub creates talkgroups that are new in the configuration.
+// syncHub makes the hub's talkgroups and parrots follow the configuration.
 func (s *Server) syncHub() {
 	for _, tg := range s.store.State().Talkgroups {
 		if err := s.hub.SetTalkgroup(tg.ID, tg.Network); err != nil {
 			s.log.Error("could not set up a talkgroup", "talkgroup", tg.Name, "error", err)
+			continue
+		}
+		p := s.parrots[tg.ID]
+		switch {
+		case tg.Parrot && p == nil:
+			p = newParrot(s.hub, s.log, tg)
+			if err := p.join(); err != nil {
+				s.log.Error("could not add a parrot", "talkgroup", tg.Name, "error", err)
+				continue
+			}
+			s.parrots[tg.ID] = p
+		case !tg.Parrot && p != nil:
+			p.leave()
+			delete(s.parrots, tg.ID)
 		}
 	}
 }
