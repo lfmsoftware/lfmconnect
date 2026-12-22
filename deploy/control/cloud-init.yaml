@@ -32,7 +32,7 @@ write_files:
       # CHANGE
       LFM_NODE_HOST=cn1.lfmconnect.example.com:8444
       # The LFMconnect version to run.
-      LFM_IMAGE=ghcr.io/khuopio/lfm-control:latest
+      LFM_IMAGE=ghcr.io/lfmsoftware/lfm-control:latest
       LFM_WEB_ADDR=:443
       LFM_NODE_ADDR=:8444
       LFM_MEDIA_PORT=8443

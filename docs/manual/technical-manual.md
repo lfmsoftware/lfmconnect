@@ -587,7 +587,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/khuopio/lfm-control:v0.1.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.5.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
@@ -739,7 +739,7 @@ New versions are made on GitHub: **Actions**, **Create new LFMconnect version**,
 
 A release that is published by hand on GitHub still works, but nothing checks it first.
 
-Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. The same happens with a key whose fingerprint is not the one in `android/signing-certificate.sha256`, because phones accept an update only if it is signed with the same key. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The radio node images are built for both platforms in the same way, and their updates are signed with the secrets `NODE_UPDATE_KEY` and `NODE_UPDATE_KEY_PASSWORD`. Without them, the release has no images, and the container has no updates. A key whose fingerprint is not the one in `deploy/node/image/update-key.sha256` stops the run. The version number is written into the programs when they are built, and `-version` shows it with the commit.
+Either way builds the container for `ghcr.io/lfmsoftware/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. The same happens with a key whose fingerprint is not the one in `android/signing-certificate.sha256`, because phones accept an update only if it is signed with the same key. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The radio node images are built for both platforms in the same way, and their updates are signed with the secrets `NODE_UPDATE_KEY` and `NODE_UPDATE_KEY_PASSWORD`. Without them, the release has no images, and the container has no updates. A key whose fingerprint is not the one in `deploy/node/image/update-key.sha256` stops the run. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
 Most tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types. `deploy/node/test-usb.sh` tests the C-Media driver: it starts a virtual machine with a CM119 made of software, and checks sound in both directions, PTT, squelch, unplugging, and that PTT is released after a crash. It also runs for arm64, slowly. **No test replaces a real card and a real radio.**
 

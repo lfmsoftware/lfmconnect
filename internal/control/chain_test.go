@@ -20,12 +20,12 @@ import (
 
 	"github.com/pion/opus"
 
-	"github.com/khuopio/lfmconnect/internal/auth"
-	"github.com/khuopio/lfmconnect/internal/core"
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/node"
-	"github.com/khuopio/lfmconnect/internal/radio"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/core"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/node"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 func freePort(t *testing.T, network string) int {

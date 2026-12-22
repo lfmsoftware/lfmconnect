@@ -24,7 +24,7 @@ src=deploy/node/package
 
 mkdir -p "$root/usr/bin"
 CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
-	-ldflags "-s -w -X github.com/khuopio/lfmconnect/internal/version.Version=$version" \
+	-ldflags "-s -w -X github.com/lfmsoftware/lfmconnect/internal/version.Version=$version" \
 	-o "$root/usr/bin/lfm-node" ./cmd/lfm-node
 install -D -m 0644 $src/lfm-node.service "$root/usr/lib/systemd/system/lfm-node.service"
 install -D -m 0644 $src/70-lfm-node.rules "$root/usr/lib/udev/rules.d/70-lfm-node.rules"
@@ -37,7 +37,7 @@ mkdir -p "$root/usr/share/doc/lfm-node"
 cat >"$root/usr/share/doc/lfm-node/copyright" <<'EOF'
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: LFMconnect
-Source: https://github.com/khuopio/lfmconnect
+Source: https://github.com/lfmsoftware/lfmconnect
 
 Files: *
 Copyright: © 2026 Kauto Huopio OH2LFM

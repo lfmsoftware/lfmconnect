@@ -22,9 +22,9 @@ import (
 	"golang.org/x/crypto/acme"
 	"golang.org/x/crypto/acme/autocert"
 
-	"github.com/khuopio/lfmconnect/internal/auth"
-	"github.com/khuopio/lfmconnect/internal/core"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/core"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 // Config holds a control node's settings.

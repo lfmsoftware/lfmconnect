@@ -17,8 +17,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/auth"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 // setup is the wizard that founds a cluster. The steps are always in this

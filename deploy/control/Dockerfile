@@ -10,7 +10,7 @@ RUN go mod download
 COPY . .
 ARG TARGETOS TARGETARCH VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
-    -ldflags "-s -w -X github.com/khuopio/lfmconnect/internal/version.Version=$VERSION" \
+    -ldflags "-s -w -X github.com/lfmsoftware/lfmconnect/internal/version.Version=$VERSION" \
     -o /lfm-control ./cmd/lfm-control && \
     GOOS=$TARGETOS GOARCH=$TARGETARCH deploy/licences.sh ./cmd/lfm-control >/licences.txt
 

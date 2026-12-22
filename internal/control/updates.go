@@ -15,8 +15,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/version"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/version"
 )
 
 const (

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 // Network types. Audio never passes between them.

@@ -21,9 +21,9 @@ import (
 	"github.com/coder/websocket"
 	"github.com/pion/opus"
 
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/radio"
-	"github.com/khuopio/lfmconnect/internal/version"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/version"
 )
 
 const (

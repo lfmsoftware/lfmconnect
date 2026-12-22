@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/core"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/core"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 const (

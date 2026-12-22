@@ -236,7 +236,7 @@ The app is a mobile dispatcher terminal for phones with Android 8 or newer. It k
 **Install the app**
 
 1. If you have an earlier test build of the app, uninstall it first.
-2. On the phone, open the project's [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it. If you do not have access, ask the person who runs your cluster for the file.
+2. On the phone, open the project's [releases page](https://github.com/lfmsoftware/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it. If you do not have access, ask the person who runs your cluster for the file.
 3. Under the newest release, download `lfmconnect-android_` with the version number and `.apk` at the end. Do not install the app from anywhere else.
 4. Open the file. Android asks if it may install apps from this source. Allow it, and choose to install.
 

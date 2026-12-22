@@ -21,7 +21,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
 )
 
 const identityFile = "node.json"

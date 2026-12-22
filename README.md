@@ -49,7 +49,8 @@ The [technical manual](docs/manual/technical-manual.md) explains how everything
 works inside, with all settings, ports and limits.
 Phone apps and other clients follow the [client interface](docs/client-interface.md).
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
+See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes, and
+[SECURITY.md](SECURITY.md) for reporting a security problem privately.
 
 ## Licence
 

@@ -11,7 +11,7 @@ import (
 )
 
 // Version is the release version. Release builds set it with
-// -ldflags "-X github.com/khuopio/lfmconnect/internal/version.Version=v0.1.0".
+// -ldflags "-X github.com/lfmsoftware/lfmconnect/internal/version.Version=v0.1.0".
 var Version = "dev"
 
 // Copyright is shown in every user interface.
@@ -22,7 +22,7 @@ const Notice = Copyright + `
 Free software under the GNU GPL, version 2 or any later version, with no
 warranty, to the extent permitted by law.
 Licence: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
-Source code: https://github.com/khuopio/lfmconnect`
+Source code: https://github.com/lfmsoftware/lfmconnect`
 
 // String describes the build in one line, for logs and the -version flag.
 func String() string {

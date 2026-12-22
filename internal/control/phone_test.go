@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/phone"
+	"github.com/lfmsoftware/lfmconnect/phone"
 )
 
 // testPhone is the phone apps' core with a simulated screen, microphone and

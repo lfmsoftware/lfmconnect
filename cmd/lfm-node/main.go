@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/node"
-	"github.com/khuopio/lfmconnect/internal/version"
+	"github.com/lfmsoftware/lfmconnect/internal/node"
+	"github.com/lfmsoftware/lfmconnect/internal/version"
 )
 
 const (
