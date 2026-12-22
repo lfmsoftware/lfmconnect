@@ -92,16 +92,18 @@ install)
 		echo "another version is already waiting"
 		exit 1
 	fi
-	say installing
+	offered=unknown
+	[ ! -f "$inbox/version" ] || offered=$(head -c 40 "$inbox/version" | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+') || offered=unknown
+	say installing "$offered"
 	if ! info=$(rauc info --output-format=shell "$state/bundle.raucb"); then
 		echo "the update is damaged, or its signature is wrong"
-		failed unknown
+		failed "$offered"
 		exit 1
 	fi
 	version=$(printf '%s\n' "$info" | sed -n "s/^RAUC_MF_VERSION='\(.*\)'$/\1/p")
 	case $version in
 	v[0-9]*) ;;
-	*) echo "the update has no usable version" && failed unknown && exit 1 ;;
+	*) echo "the update has no usable version" && failed "$offered" && exit 1 ;;
 	esac
 	# An old version is properly signed too, but may have known faults.
 	if ! dpkg --compare-versions "${version#v}" gt "${LFM_IMAGE_VERSION#v}"; then
@@ -111,7 +113,6 @@ install)
 	fi
 	other=B
 	[ "$slot" = B ] && other=A
-	say installing "$version"
 	rm -f "$state/confirmed-$other" "$state/installed" "$state/attempted" "$state/failed"
 	# With this written first, a power cut after RAUC has finished still
 	# counts as a trial.

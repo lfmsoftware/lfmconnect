@@ -116,9 +116,6 @@ func (u *Updater) status() link.UpdateStatus {
 	if u.fetched == "" {
 		return s
 	}
-	if s.State == link.UpdateFailed && s.Version == "unknown" {
-		s.Version = u.fetched // the installer could not even read it
-	}
 	if _, err := os.Lstat(filepath.Join(u.Inbox, "bundle.raucb")); err == nil {
 		// The installer has not noticed the update yet.
 		return link.UpdateStatus{State: link.UpdateInstalling, Version: u.fetched}
@@ -202,6 +199,10 @@ func (u *Updater) fetch(ctx context.Context, o link.UpdateOffer) error {
 		}
 	}
 	if err := errors.Join(f.Sync(), f.Close()); err != nil {
+		return err
+	}
+	// The installer names this version if it cannot even read the file.
+	if err := os.WriteFile(filepath.Join(u.Inbox, "version"), []byte(o.Version+"\n"), 0o600); err != nil {
 		return err
 	}
 	u.Log.Info("downloaded an update", "version", o.Version)

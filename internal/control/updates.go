@@ -125,7 +125,9 @@ func nextUpdate(t *turn, nodes []updatable, updates map[string]nodeUpdate, now t
 	}
 	for _, n := range nodes {
 		u := updates[n.platform]
-		if (t.id == "" || t.id == n.id) && n.status.State == link.UpdateIdle && version.Newer(u.version, n.version) {
+		// A node where another version failed may take this one.
+		free := n.status.State == link.UpdateIdle || n.status.State == link.UpdateFailed
+		if (t.id == "" || t.id == n.id) && free && version.Newer(u.version, n.version) {
 			*t = turn{id: n.id, state: link.UpdateIdle, lastSeen: now}
 			return n.id, u
 		}

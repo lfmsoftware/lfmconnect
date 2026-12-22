@@ -63,6 +63,12 @@ func TestNodesTakeTurns(t *testing.T) {
 	step("c", node("a", "v0.2.0", idle), node("b", "v0.2.0", idle), node("c", old, idle))
 	step("", node("c", "v0.2.0", idle), node("d", "v0.3.0", idle), node("e", "dev", idle))
 
+	// A version that failed does not keep a node from the next one.
+	failed := node("a", old, link.UpdateFailed)
+	failed.status.Version = "v0.1.9"
+	step("a", failed, node("b", old, idle))
+	step("", node("a", "v0.2.0", idle))
+
 	// A node that disappears while downloading does not keep the others waiting.
 	step("a", node("a", old, idle), node("b", old, idle))
 	step("", node("b", old, idle))

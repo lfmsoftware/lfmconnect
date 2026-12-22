@@ -542,7 +542,7 @@ This concerns nodes installed from an image. The control node's container has th
 3. `/usr/lib/lfmconnect/updater`, which runs as root, moves the file out of the program's reach and gives it to RAUC. RAUC checks the signature against the certificate in the image, and that the file is for this platform. The updater refuses everything but newer versions. RAUC then writes the partition that is not in use.
 4. When every radio has been quiet for 10 minutes, the updater stops the program, which releases PTT, and restarts the computer into the new version.
 5. The new version is on trial. It must reach the control node within 15 minutes and stay connected for half a minute. Only then is it kept. Otherwise the computer restarts into the previous version. It also does so if the new version does not start at all, or the power is cut during the trial.
-6. After a failure, no node is offered that version for 24 hours, and then the same node tries first. A newer version is offered at once.
+6. After a failure, no node is offered that version for 24 hours. A newer version is offered at once.
 
 On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once (*tryboot*), and the updater changes the lasting choice only when the version is kept.
 
