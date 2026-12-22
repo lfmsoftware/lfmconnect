@@ -24,7 +24,7 @@ env:
   VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
-  # First, so that a wrong key stops the release before anything is published.
+  # First, so that a key that does not work stops the release before anything is published.
   android:
     runs-on: ubuntu-24.04 # comes with the Android SDK and NDK
     timeout-minutes: 20

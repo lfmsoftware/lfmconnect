@@ -40,7 +40,9 @@ The workflow **Create new control node version** builds the app with the same
 version as everything else, signs it with `sign.sh`, and puts it on the
 [releases page](https://github.com/khuopio/lfmconnect/releases) as
 `lfmconnect-android_<version>.apk`. Without a signing key it warns, and makes the
-release without the app. With a wrong key it stops before anything is published.
+release without the app. With a damaged key or a wrong password it stops before
+anything is published. It can refuse a different key only when
+`signing-certificate.sha256` exists; without that file it only warns.
 
 A new release installs over the earlier one and keeps the user signed in. A test
 build has another signature, so **uninstall a test build before you install a
