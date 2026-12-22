@@ -72,7 +72,7 @@ type EnrolResponse struct {
 //
 // A node opens one connection to SetupPath, and one to NodePath for each radio
 // that it runs, with the radio's ID in RadioParam. Without RadioParam, the
-// radio has the same ID as its node, which is how nodes before v0.2 connect.
+// radio has the same ID as its node, which is how nodes before v0.3 connect.
 const (
 	EnrolPath  = "/v1/enrol"
 	NodePath   = "/v1/node"

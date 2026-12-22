@@ -147,9 +147,9 @@ At each start the program checks every signature, number and hash. Changing, rem
 
 Users and talkgroups cannot be removed, and nothing can be renamed or moved to another talkgroup. The number (ID) of a removed node or radio is never used again.
 
-**Radios from older releases.** Up to release 0.1.3, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
+**Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.1.3 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -320,7 +320,7 @@ The end that must be protected makes the ticks and measures their age with its o
 | The control node stops, or its link to the radio node is lost | The radio node misses fresh beats | At most about 0.8 s |
 | The radio node loses its connection and notices it | The radio node releases PTT | At once |
 | The interface card stops delivering audio | The radio node releases PTT, if the card still obeys | 0.8 s |
-| The interface card is unplugged | The card loses its power, and PTT with it. The radio node keeps that turn off the air even if the card returns | At once |
+| The interface card is unplugged | The card loses its power. An unpowered RIM-Lite still pulls a radio's PTT line down part of the way, so [its cable](../first-radio-test.md) needs a diode. The radio node keeps that turn off the air even if the card returns | At once |
 | A user talks for too long | The control node | 3 minutes |
 | A radio transmits for too long | The radio node's time-out timer | 2 minutes, unless changed |
 | The radio's signal disappears | The control node hears no audio from it | 0.3 s |
@@ -337,11 +337,12 @@ A radio whose own call was cut must be quiet for 0.3 seconds before it can take 
 | What fails | What releases PTT | How soon, measured in a virtual machine |
 | --- | --- | --- |
 | The program crashes or is killed | systemd runs `lfm-node -release` (`ExecStopPost`) | About 0.1 s |
-| The program or a card hangs while transmitting | The program no longer reports to systemd, which kills it and then releases PTT (`WatchdogSec`) | About 5 s |
+| The whole program hangs | The program no longer reports to systemd, which kills it and then releases PTT (`WatchdogSec`) | About 5 s |
+| Only the card hangs, so that PTT cannot be released | The program notices it after 2 s and stops reporting on purpose. Then the same happens | 6 to 7 s. Calculated from the code, not measured |
 | The whole computer hangs | The hardware watchdog restarts the computer, if it has one | Up to about 30 s and the restart |
-| Any of these, with a card that has its own missing pulse detector | The card itself | Not measured yet |
+| Any of these, with a card that has its own missing pulse detector | The card itself | About 1.1 s for the RIM-Lite V2, calculated from its drawing. Not measured yet |
 
-The last row is the one to rely on at a real site, because it needs no software. The RIM-Lite is sold with such a detector. We have not seen it work yet, so test it before you leave a radio unattended: see [First test with a real radio](../first-radio-test.md).
+The last row is the one to rely on at a real site, because it needs no software. The RIM-Lite has such a detector, which watches the chip's USB traffic light. A solder bridge on the card, SJ1, turns it off when closed. We have not seen it work yet, so test it before you leave a radio unattended: see [First test with a real radio](../first-radio-test.md).
 
 ### Network types stay apart
 
@@ -394,7 +395,7 @@ The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the
 
 ### The links to the control node
 
-The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.1.3 connect, and they still work.
+The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.2.0 connect, and they still work.
 
 **The setup link** carries the list of radios from the control node, with each one's card and settings. The list always replaces the whole earlier list: a radio that is missing from it stops, and a radio whose settings changed starts again. PTT is released first. If the control node is lost, the radios keep their settings but cannot transmit. In the other direction go the node's version and model, its cards and the readings of each radio, every 2 seconds, or 5 times a second while a manager looks at them. The node also sends a report when a manager asks for one. The settings are not saved on the node.
 
@@ -451,7 +452,7 @@ The radio interface has three layers, so that a new card needs as little new cod
 - **PTT** is the chip's output GPIO 3, on when high. It is released when a card is opened and when it is closed.
 - **Squelch (COS)** is the chip's volume-down input and tone (CTCSS) its volume-up input. The driver reads them every 40 ms. Usually a low line means that the radio receives. A setting turns that around for the squelch. The tone input is read but not used yet.
 - **Received sound** comes from the microphone input. **Transmitted sound** leaves on the left channel, and the right one stays silent. The card's own path from microphone to loudspeaker is muted.
-- **The loudspeaker stream runs all the time**, with silence between transmissions. If the program hangs, Linux stops the stream within 0.1 seconds. We expect the RIM-Lite's missing pulse detector to follow this stream.
+- **The loudspeaker stream runs all the time**, with silence between transmissions. If the program hangs, Linux stops the stream within 0.1 seconds. The USB traffic then ends, which is what the RIM-Lite's missing pulse detector waits for.
 - **At the start of a transmission** the driver collects 3 frames before it plays them, so that small network delays are not heard. The sound leaves the card 130 to 140 ms after PTT. At the end, sound that is still waiting is dropped, because PTT is already released.
 
 **Levels.** The receive and transmit level, 0 to 100 %, set the card's own volume controls. A new radio starts at 50 % and 10 %. The management page shows the received sound, whether the squelch is open or not. A **test transmission** is a 1 kHz tone at half of full scale for 5 seconds. It uses the same heartbeats and keyer as speech, is refused while the radio is in use, ends if somebody talks, and is written in the audit log.
@@ -590,7 +591,7 @@ On an installed node, set these in `/etc/lfmconnect/node.env` and run `sudo syst
 | None | `-sim-parrot` | Off | The same, and it plays each transmission back |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package leaves it empty. Up to release 0.1.3 the package set it to `-sim-parrot`, and `LFM_DRIVER` chose the driver. That variable no longer does anything. Radios and cards are set up on the management page. A node never uses simulated and real cards at the same time.
+`LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package leaves it empty. Up to release 0.2.0 the package set it to `-sim-parrot`, and `LFM_DRIVER` chose the driver. That variable no longer does anything. Radios and cards are set up on the management page. A node never uses simulated and real cards at the same time.
 
 ## Web requests
 
