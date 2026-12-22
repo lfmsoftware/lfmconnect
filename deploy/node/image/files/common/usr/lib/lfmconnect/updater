@@ -81,23 +81,25 @@ boot)
 	fi
 	;;
 install)
+	if [ -f "$state/pending" ]; then
+		echo "another version is already waiting"
+		rm -f "$inbox/bundle.raucb"
+		exit 1
+	fi
+	offered=unknown
+	[ ! -f "$inbox/version" ] || offered=$(head -c 40 "$inbox/version" | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+') || offered=unknown
+	say installing "$offered"
 	# Out of reach of the radio node, on the same file system.
 	rm -f "$state/bundle.raucb"
 	mv -T "$inbox/bundle.raucb" "$state/bundle.raucb"
 	trap 'rm -f "$state/bundle.raucb"' EXIT
 	if [ -L "$state/bundle.raucb" ] || [ ! -f "$state/bundle.raucb" ]; then
 		echo "the update is not a file"
+		failed "$offered"
 		exit 1
 	fi
 	chown root:root "$state/bundle.raucb"
 	chmod 0600 "$state/bundle.raucb"
-	if [ -f "$state/pending" ]; then
-		echo "another version is already waiting"
-		exit 1
-	fi
-	offered=unknown
-	[ ! -f "$inbox/version" ] || offered=$(head -c 40 "$inbox/version" | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+') || offered=unknown
-	say installing "$offered"
 	if ! info=$(rauc info --output-format=shell "$state/bundle.raucb"); then
 		echo "the update is damaged, or its signature is wrong"
 		failed "$offered"
