@@ -32,6 +32,27 @@
             android:textColor="@color/dim"
             android:textSize="14sp" />
 
+        <Switch
+            android:id="@+id/sticky"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:text="@string/sticky"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="8dp"
+            android:text="@string/sticky_help"
+            android:textColor="@color/dim"
+            android:textSize="14sp" />
+
         <Button
             android:id="@+id/settings_place"
             style="@style/SettingsRow"
