@@ -36,7 +36,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .tile.receiving .top { border-bottom-color: var(--rx); } .tile.receiving .status { color: var(--rx); }
 .tile.transmitting .top { border-bottom-color: var(--tx); } .tile.transmitting .status { color: var(--tx); }
 .tile.busy .top { border-bottom-color: var(--busy); } .tile.busy .status { color: var(--busy); }
-.tile.selected { border-color: var(--accent); }
+.tile.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.pick { padding: .1rem .6rem; font-size: .85rem; margin-left: auto; }
+.pick[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 700; }
 .ptt { min-height: 6.5rem; font-size: 1.35rem; font-weight: 700; border-radius: .75rem; touch-action: none; user-select: none; -webkit-user-select: none; }
 .transmitting .ptt { background: var(--tx); border-color: var(--tx); color: #220301; }
 .tile .volume { display: flex; align-items: center; gap: .6rem; margin: 0; }
