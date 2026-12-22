@@ -162,6 +162,7 @@ type Change struct {
 	AddUser        *User      `json:"addUser,omitempty"`
 	AcceptInvite   *Accept    `json:"acceptInvite,omitempty"`
 	SetDisabled    *Disable   `json:"setDisabled,omitempty"`
+	Reinvite       *Invite    `json:"reinvite,omitempty"`
 	AddTalkgroup   *Talkgroup `json:"addTalkgroup,omitempty"`
 	AddRadio       *Radio     `json:"addRadio,omitempty"`
 	OfferEnrolment *Offer     `json:"offerEnrolment,omitempty"`
@@ -178,6 +179,13 @@ type Founded struct {
 type Accept struct {
 	User         string `json:"user"`
 	PasswordHash string `json:"passwordHash"`
+}
+
+// Invite lets a user choose a new password. It ends the current one.
+type Invite struct {
+	User      string    `json:"user"`
+	TokenHash []byte    `json:"tokenHash"`
+	Expires   time.Time `json:"expires"`
 }
 
 // Disable blocks or unblocks a user.
@@ -230,6 +238,13 @@ func (s *State) apply(c Change) (*State, error) {
 			return nil, errors.New("no such user")
 		}
 		u.Disabled = c.SetDisabled.Disabled
+		n.Users[u.ID] = u
+	case c.Reinvite != nil:
+		u, ok := n.Users[c.Reinvite.User]
+		if !ok {
+			return nil, errors.New("no such user")
+		}
+		u.PasswordHash, u.InviteHash, u.InviteExpires = "", c.Reinvite.TokenHash, c.Reinvite.Expires
 		n.Users[u.ID] = u
 	case c.AddTalkgroup != nil:
 		return n, n.addTalkgroup(*c.AddTalkgroup)

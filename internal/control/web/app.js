@@ -112,6 +112,7 @@ async function receive(m) {
     }
     render();
   } else if (m.offer) {
+    sendPlace(); // the control node forgets it when the connection ends
     await answer(m.offer);
   } else if (m.denied) {
     if (m.denied.talkgroup) { endPress(); tone('denied'); }
@@ -147,6 +148,8 @@ async function answer(sdp) {
     if (pc === conn && conn.connectionState === 'failed') ws?.close();
   };
 }
+
+function sendPlace() { send({ place: $('place').value }); }
 
 function setLink(text) { $('link').textContent = text; }
 
@@ -234,13 +237,13 @@ function tone(kind) {
   }
 }
 
-// ---- Talkgroup tiles ----
+// ---- Talkgroup panels ----
 
 function makeTile(tg) {
   const t = { radios: new Map() };
   const saved = Number(localStorage.getItem(`volume.${tg.id}`) ?? 1);
   t.audio = el('audio', { autoplay: true, volume: saved });
-  t.name = el('h2');
+  t.name = el('h2', { id: `tg-${tg.id}` });
   t.network = el('span', { className: 'dim' });
   t.status = el('div', { className: 'status', role: 'status' });
   t.ptt = el('button', { className: 'ptt', type: 'button' });
@@ -256,12 +259,16 @@ function makeTile(tg) {
     t.audio.volume = Number(volume.value);
     localStorage.setItem(`volume.${tg.id}`, volume.value);
   });
-  t.list = el('div');
-  t.root = el('article', { className: 'card tile' },
+  t.list = el('ul');
+  t.noRadios = el('p', { className: 'dim' }, 'No radios');
+  t.people = el('ul');
+  t.root = el('article', { className: 'tile' },
     el('div', { className: 'top' }, t.name, t.network),
     t.status, t.ptt,
     el('label', { className: 'volume' }, 'Volume ', volume),
-    t.list, t.audio);
+    el('h3', {}, 'Radios'), t.noRadios, t.list,
+    el('h3', {}, 'Dispatcher terminals'), t.people, t.audio);
+  t.root.setAttribute('aria-labelledby', t.name.id);
   t.root.addEventListener('click', () => select(tg.id));
   return t;
 }
@@ -273,7 +280,7 @@ function makeRadio(r) {
     send({ channel: { radio: r.id, channel: Number(x.channel.value) } });
     render(); // shows the old channel until the radio confirms the new one
   });
-  x.root = el('div', { className: 'radio' }, x.text, x.channel);
+  x.root = el('li', {}, x.text, x.channel);
   return x;
 }
 
@@ -283,6 +290,18 @@ function radioText(r) {
   if (r.transmitting) return 'transmitting';
   if (r.receiving) return 'receiving';
   return 'ready';
+}
+
+function talkerPlace(tg) {
+  const place = tg.terminals.find((x) => x.talking)?.place;
+  return place ? `, ${place}` : '';
+}
+
+function terminalRow(x) {
+  const notes = [x.self && 'this terminal', x.talking ? 'talking' : !x.canTalk && 'listens only'].filter(Boolean);
+  return el('li', { className: x.talking ? 'talking' : '' },
+    el('span', {}, el('strong', {}, x.name), x.place ? ` ${x.place}` : ''),
+    el('span', { className: 'dim' }, notes.join(', ')));
 }
 
 function render() {
@@ -310,9 +329,9 @@ function render() {
     if (!tickAt && !lastTick) text = 'Connecting…';
     else if (ws?.readyState !== WebSocket.OPEN) text = 'Offline';
     else if (tg.mine) { kind = 'transmitting'; text = 'You are talking'; }
-    else if (tg.talker && pressed === tg.id) { kind = 'busy'; text = `Busy: ${tg.talker}`; }
-    else if (tg.talker) { kind = 'receiving'; text = `Receiving: ${tg.talker}`; }
-    t.root.className = `card tile ${kind}${tg.id === selected ? ' selected' : ''}`;
+    else if (tg.talker && pressed === tg.id) { kind = 'busy'; text = `Busy: ${tg.talker}${talkerPlace(tg)}`; }
+    else if (tg.talker) { kind = 'receiving'; text = `Receiving: ${tg.talker}${talkerPlace(tg)}`; }
+    t.root.className = `tile ${kind}${tg.id === selected ? ' selected' : ''}`;
     t.status.textContent = text;
     t.ptt.hidden = !tg.canTalk;
     t.ptt.disabled = !mic;
@@ -337,6 +356,8 @@ function render() {
       x.channel.value = r.channel;
     }
     for (const [id, x] of t.radios) if (!seen.has(id)) { x.root.remove(); t.radios.delete(id); }
+    t.noRadios.hidden = tg.radios.length > 0;
+    t.people.replaceChildren(...tg.terminals.map(terminalRow));
   }
 }
 
@@ -358,6 +379,12 @@ onSubmit($('invite'), async (v, form) => {
   say('Your password is saved. Sign in with your email or cluster handle.');
 });
 
+$('place').value = localStorage.getItem('place') ?? '';
+$('place').addEventListener('change', () => {
+  localStorage.setItem('place', $('place').value);
+  sendPlace();
+});
+$('place').addEventListener('keydown', (ev) => ev.key === 'Enter' && ev.target.blur());
 $('start-button').addEventListener('click', start);
 $('to-admin').addEventListener('click', () => { release(); show('admin'); showAdmin(); });
 $('to-talk').addEventListener('click', () => { say(''); show('talk'); render(); });

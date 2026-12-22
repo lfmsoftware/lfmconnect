@@ -45,6 +45,7 @@ From the client:
 | `beat` | The newest `tick`. Send it at once for every tick, always |
 | `ptt` | `{"talkgroup", "on", "tick"}`: press (`on: true`, with the newest tick) or release |
 | `channel` | `{"radio", "channel"}`: change a radio's channel, counted from 1 |
+| `place` | Text: this terminal's location or role, for example `"Station 2"` or `"Shift leader"` |
 
 The control node closes the connection after 5 seconds without a message. It
 also closes it when the user's talkgroups change. Connect again after a second
@@ -62,7 +63,11 @@ or two in both cases, and check `/api/session` first.
       "id": "0a1b2c3d4e5f", "name": "Hilltop", "online": true,
       "receiving": false, "transmitting": true, "deviceOk": true,
       "channel": 1, "channels": 7, "canChannel": false
-    }]
+    }],
+    "terminals": [
+      {"id": "7a6b5c4d3e2f", "name": "anna (Bravo 2)", "place": "Station 2", "canTalk": true, "self": true},
+      {"id": "1f2e3d4c5b6a", "name": "boss (Alfa 1)", "place": "Shift leader", "canTalk": true, "talking": true}
+    ]
   }]
 }
 ```
@@ -71,6 +76,17 @@ or two in both cases, and check `/api/session` first.
   if they have one. It is missing when nobody talks.
 - `mine` is true when this connection is talking. The same user on another
   device counts as someone else.
+- `terminals` lists the dispatcher terminals connected to the talkgroup now,
+  phone apps included. `self` marks this connection. `place`, `talking` and
+  `self` are missing when they are empty or false.
+
+### Location or role
+
+The user types this text for the terminal, and everyone in the same talkgroups
+sees it. Label the field "Location or role". Keep the text on the device, and
+send `place` after every new connection and when the user changes it, because
+the control node forgets it when the connection ends. Empty text clears it. Text
+over 40 characters is cut. Do not fill it in from the device's position.
 
 ## Audio
 

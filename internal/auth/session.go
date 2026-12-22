@@ -2,6 +2,7 @@ package auth
 
 import (
 	"encoding/base64"
+	"maps"
 	"sync"
 	"time"
 )
@@ -59,6 +60,13 @@ func (s *Sessions) Delete(token string) {
 		defer s.mu.Unlock()
 		delete(s.m, string(Hash(b)))
 	}
+}
+
+// DeleteUser ends all sessions of a user.
+func (s *Sessions) DeleteUser(user string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	maps.DeleteFunc(s.m, func(_ string, v Session) bool { return v.User == user })
 }
 
 // Limiter slows down password guessing. After a few failures for a key, tries

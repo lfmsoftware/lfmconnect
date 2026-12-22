@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/cookiejar"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -282,5 +283,64 @@ func TestTurnEndsWhenAClientStopsAnswering(t *testing.T) {
 	eventually(t, "the turn ends", func() bool { return bo.talkgroup().Talker == "" })
 	if d := time.Since(start); d > 1500*time.Millisecond {
 		t.Errorf("the turn ended after %v", d)
+	}
+}
+
+func TestDispatchersSeeEachOther(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	addDispatcher(t, s, "bo")
+	anna, bo := dialDispatcher(t, s, "anna"), dialDispatcher(t, s, "bo")
+	anna.send(map[string]any{"place": "  Station 2,\n desk 1 " + strings.Repeat("x", 100)})
+	want := "Station 2, desk 1 " + strings.Repeat("x", maxPlace-18)
+
+	eventually(t, "bo sees both terminals", func() bool {
+		l := bo.talkgroup().Terminals
+		return len(l) == 2 && l[0].Name == "anna (R-anna)" && l[0].Place == want && !l[0].Self && l[0].CanTalk &&
+			l[1].Name == "bo (R-bo)" && l[1].Place == "" && l[1].Self
+	})
+	anna.ptt(true)
+	eventually(t, "anna's terminal is marked as talking", func() bool {
+		l := bo.talkgroup().Terminals
+		return len(l) == 2 && l[0].Talking && !l[1].Talking
+	})
+	_ = anna.conn.CloseNow()
+	eventually(t, "anna's terminal goes away", func() bool { return len(bo.talkgroup().Terminals) == 1 })
+}
+
+func TestNewInvitationEndsTheOldPassword(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	addDispatcher(t, s, "bo")
+	dialDispatcher(t, s, "anna")
+	bo := dialDispatcher(t, s, "bo")
+	token := s.sessions.Create("anna")
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"user":"anna"}`))
+	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
+		ID: "chief", Name: "Chief", Email: "chief@example.org", Phone: "1", Handle: "chief", TOTPSecret: []byte("x"),
+		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightClusterManager}},
+	}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	s.reinviteUser(w, r, s.store.State().Users["chief"])
+	var res struct{ Invite string }
+	if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil || res.Invite == "" {
+		t.Fatalf("no invitation: %s", w.Body)
+	}
+	if auth.CheckPassword(testPassword, s.store.State().Users["anna"].PasswordHash) {
+		t.Error("the old password still works")
+	}
+	if _, ok := s.sessions.Get(token); ok {
+		t.Error("the old session still works")
+	}
+	eventually(t, "anna is disconnected", func() bool { return len(bo.talkgroup().Terminals) == 1 })
+
+	body, _ := json.Marshal(map[string]string{"token": res.Invite, "password": "another horse 2"})
+	w = httptest.NewRecorder()
+	s.acceptInvite(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", bytes.NewReader(body)))
+	if w.Code != http.StatusOK || !auth.CheckPassword("another horse 2", s.store.State().Users["anna"].PasswordHash) {
+		t.Errorf("the new invitation does not work: %d %s", w.Code, w.Body)
 	}
 }

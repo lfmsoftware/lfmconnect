@@ -31,6 +31,12 @@ function showCode(r) {
     code, el('p', {}, file), r.qr ? el('img', { src: r.qr, alt: 'The same code as a QR code', className: 'qr' }) : null);
 }
 
+function showInvite(name, token) {
+  result(el('h2', {}, `Invitation for ${name}`),
+    el('p', {}, 'Send this link to the user. It works once, for 7 days, and lets them choose a password.'),
+    el('textarea', { readOnly: true, value: `${location.origin}/#invite=${token}`, ariaLabel: 'Invitation link' }));
+}
+
 function draw(d) {
   const body = $('admin-body');
   const refresh = el('button', { type: 'button' }, 'Refresh');
@@ -75,7 +81,21 @@ function draw(d) {
         await api('POST', '/api/admin/users/disable', { user: u.id, disabled: !u.disabled });
         await showAdmin();
       }));
-      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active', button];
+      const invite = el('button', { type: 'button' }, 'New invitation');
+      invite.addEventListener('click', () => {
+        if (!invite.dataset.sure && !u.invited) {
+          invite.dataset.sure = '1';
+          invite.textContent = 'End the current password?';
+          return;
+        }
+        run(async () => {
+          const r = await api('POST', '/api/admin/users/invite', { user: u.id });
+          await showAdmin();
+          showInvite(u.name, r.invite);
+        });
+      });
+      const buttons = el('div', { className: 'buttons' }, u.self ? null : button, u.self || u.disabled ? null : invite);
+      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active', buttons];
     })));
     parts.push(el('p'), userForm(d));
 
@@ -107,9 +127,7 @@ function userForm(d) {
     v.networks = new FormData(form).getAll('networks');
     const r = await api('POST', '/api/admin/users', v);
     await showAdmin();
-    result(el('h2', {}, `Invitation for ${v.name}`),
-      el('p', {}, 'Send this link to the user. It works once, for 7 days, and lets them choose a password.'),
-      el('textarea', { readOnly: true, value: `${location.origin}/#invite=${r.invite}`, ariaLabel: 'Invitation link' }));
+    showInvite(v.name, r.invite);
   });
   return form;
 }

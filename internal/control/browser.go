@@ -1,6 +1,7 @@
 package control
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/coder/websocket"
 	"github.com/pion/ice/v4"
@@ -26,6 +28,7 @@ const (
 	opusClock        = 48000
 	samplesPerPacket = opusClock / 50
 	maxBrowserMsg    = 128 << 10
+	maxPlace         = 40 // characters
 )
 
 // newMedia prepares browser audio. All browsers share one UDP port, so a
@@ -67,6 +70,7 @@ type browser struct {
 	s      *Server
 	user   store.User
 	id     string
+	public string // the terminal's ID that other users see
 	conn   *websocket.Conn
 	cancel context.CancelCauseFunc
 	pc     *webrtc.PeerConnection
@@ -75,6 +79,7 @@ type browser struct {
 	kick   chan struct{}
 
 	mu     sync.Mutex
+	place  string // typed by the user: a location or a role
 	floors map[string]core.Floor
 	tick   uint64
 	sentAt map[uint64]time.Time
@@ -88,6 +93,7 @@ type fromBrowser struct {
 	Beat    uint64          `json:"beat"`
 	PTT     *pttRequest     `json:"ptt"`
 	Channel *channelRequest `json:"channel"`
+	Place   *string         `json:"place"`
 }
 
 type pttRequest struct {
@@ -130,6 +136,17 @@ type viewTalkgroup struct {
 	Mine    bool        `json:"mine,omitempty"`
 	ByRadio bool        `json:"byRadio,omitempty"`
 	Radios  []viewRadio `json:"radios"`
+	// Terminals are the dispatcher terminals connected now, this one included.
+	Terminals []viewTerminal `json:"terminals"`
+}
+
+type viewTerminal struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Place   string `json:"place,omitempty"`
+	CanTalk bool   `json:"canTalk"`
+	Talking bool   `json:"talking,omitempty"`
+	Self    bool   `json:"self,omitempty"`
 }
 
 type viewRadio struct {
@@ -176,6 +193,7 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	b := &browser{
 		s: s, user: user, conn: conn, cancel: cancel,
 		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
+		public: newID(),
 		listen: listenable(s.store.State(), user.ID),
 		tracks: map[string]*outTrack{},
 		floors: map[string]core.Floor{},
@@ -201,6 +219,7 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		for _, tg := range b.listen {
 			s.hub.Leave(tg, b.id)
 		}
+		s.nudgeBrowsers()
 	}()
 	st := s.store.State()
 	for _, tg := range b.listen {
@@ -213,6 +232,7 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.stateChanged(s.store.State()) // it may have changed since the start
+	s.nudgeBrowsers()
 
 	go func() { cancel(b.write(ctx, offer)) }()
 	err = b.read(ctx)
@@ -362,6 +382,8 @@ func (b *browser) nudge() {
 func (b *browser) stateChanged(st *store.State) {
 	if u, ok := st.Users[b.user.ID]; !ok || u.Disabled {
 		b.cancel(errors.New("the user is disabled"))
+	} else if len(u.InviteHash) > 0 {
+		b.cancel(errors.New("the user's password was reset"))
 	} else if !slices.Equal(b.listen, listenable(st, b.user.ID)) {
 		b.cancel(errors.New("the user's talkgroups changed"))
 	}
@@ -460,6 +482,11 @@ func (b *browser) read(ctx context.Context) error {
 			if err := b.changeChannel(ctx, *m.Channel); err != nil {
 				denied = &deniedInfo{Reason: err.Error()}
 			}
+		case m.Place != nil:
+			b.mu.Lock()
+			b.place = cleanPlace(*m.Place)
+			b.mu.Unlock()
+			b.s.nudgeBrowsers()
 		}
 		if denied != nil {
 			if err := b.send(ctx, toBrowser{Denied: denied}); err != nil {
@@ -467,6 +494,17 @@ func (b *browser) read(ctx context.Context) error {
 			}
 		}
 	}
+}
+
+// cleanPlace makes typed text safe to show on one line.
+func cleanPlace(text string) string {
+	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool {
+		return unicode.IsSpace(r) || !unicode.IsPrint(r)
+	}), " ")
+	if r := []rune(text); len(r) > maxPlace {
+		text = strings.TrimSpace(string(r[:maxPlace]))
+	}
+	return text
 }
 
 func (b *browser) startTalking(p pttRequest) error {
@@ -527,6 +565,31 @@ func (b *browser) changeChannel(ctx context.Context, c channelRequest) error {
 
 func (s *Server) talkgroupName(id string) string { return s.store.State().Talkgroups[id].Name }
 
+// terminals lists the dispatcher terminals of a talkgroup as b's user sees them.
+func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewTerminal {
+	st := s.store.State()
+	list := []viewTerminal{}
+	s.mu.Lock()
+	for x := range s.browsers {
+		if !slices.Contains(x.listen, tg.ID) {
+			continue
+		}
+		x.mu.Lock()
+		place := x.place
+		x.mu.Unlock()
+		list = append(list, viewTerminal{
+			ID: x.public, Name: displayName(x.user, tg.Network), Place: place,
+			CanTalk: st.Can(x.user.ID, store.RightTalk, tg.ID),
+			Talking: f.Spurt != 0 && f.Member == x.id, Self: x == b,
+		})
+	}
+	s.mu.Unlock()
+	slices.SortFunc(list, func(x, y viewTerminal) int {
+		return cmp.Or(strings.Compare(x.Name, y.Name), strings.Compare(x.ID, y.ID))
+	})
+	return list
+}
+
 // view builds what this user may see.
 func (b *browser) view() *viewState {
 	st := b.s.store.State()
@@ -549,7 +612,7 @@ func (b *browser) view() *viewState {
 			CanTalk: st.Can(b.user.ID, store.RightTalk, id),
 			Talker:  f.Name, Mine: f.Spurt != 0 && f.Member == b.id,
 			ByRadio: f.Spurt != 0 && f.Kind == core.KindRadio,
-			Radios:  []viewRadio{},
+			Radios:  []viewRadio{}, Terminals: b.s.terminals(b, tg, f),
 		}
 		for _, r := range st.Radios {
 			if r.Talkgroup != id {

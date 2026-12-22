@@ -35,6 +35,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/talkgroups", s.needs(cluster, s.addTalkgroup))
 	mux.HandleFunc("POST /api/admin/users", s.needs(cluster, s.addUser))
 	mux.HandleFunc("POST /api/admin/users/disable", s.needs(cluster, s.disableUser))
+	mux.HandleFunc("POST /api/admin/users/invite", s.needs(cluster, s.reinviteUser))
 	mux.HandleFunc("POST /api/admin/radios", s.needs(radios, s.addRadio))
 	mux.HandleFunc("POST /api/admin/radios/enrol", s.needs(radios, s.offerEnrolment))
 }
@@ -80,6 +81,7 @@ type adminUser struct {
 	Grants   []store.Grant `json:"grants"`
 	Disabled bool          `json:"disabled"`
 	Invited  bool          `json:"invited"`
+	Self     bool          `json:"self"`
 }
 
 type adminRadio struct {
@@ -129,7 +131,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, _ *http.Request, u store.U
 		for _, x := range st.Users {
 			out.Users = append(out.Users, adminUser{
 				ID: x.ID, Name: x.Name, Email: x.Email, Phone: x.Phone, Handle: x.Handle,
-				Networks: x.Networks, Grants: x.Grants, Disabled: x.Disabled, Invited: len(x.InviteHash) > 0,
+				Networks: x.Networks, Grants: x.Grants, Disabled: x.Disabled, Invited: len(x.InviteHash) > 0, Self: x.ID == u.ID,
 			})
 		}
 		slices.SortFunc(out.Users, func(a, b adminUser) int { return strings.Compare(a.Handle, b.Handle) })
@@ -214,6 +216,28 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request, u store.User) {
 		nu.Grants = append(nu.Grants, store.Grant{Scope: req.Scope, Right: right})
 	}
 	if s.commit(w, u, store.RightClusterManager, store.Change{AddUser: &nu}, "added user", nu.Handle) {
+		writeJSON(w, map[string]string{"invite": base64.RawURLEncoding.EncodeToString(token)})
+	}
+}
+
+// reinviteUser makes a new invitation for an existing user, because the first
+// one was lost or the password was forgotten.
+func (s *Server) reinviteUser(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req struct {
+		User string `json:"user"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	if req.User == u.ID {
+		fail(w, http.StatusBadRequest, "You cannot reset your own password here.")
+		return
+	}
+	token := auth.RandomToken(32)
+	invite := store.Invite{User: req.User, TokenHash: auth.Hash(token), Expires: time.Now().Add(inviteLife).UTC()}
+	handle := s.store.State().Users[req.User].Handle
+	if s.commit(w, u, store.RightClusterManager, store.Change{Reinvite: &invite}, "made new invitation", handle) {
+		s.sessions.DeleteUser(req.User)
 		writeJSON(w, map[string]string{"invite": base64.RawURLEncoding.EncodeToString(token)})
 	}
 }
