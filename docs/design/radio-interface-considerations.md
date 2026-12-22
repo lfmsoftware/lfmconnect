@@ -1,6 +1,8 @@
 # LFMconnect: radio interface considerations
 
-Version 0.5 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.6 · Dec 22, 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
 ## Summary
 
@@ -38,7 +40,7 @@ USB radio interfaces are a mature product category, mostly built for amateur rad
 | [Digirig Mobile](https://digirig.net/product/digirig-mobile/) | CM108 audio, PTT from serial RTS, separate serial port for radio control | Good for radios controlled over serial (CAT); COS is not a documented input |
 | DIY CM108/CM119 USB sound fob | GPIO soldered for PTT, COS and CTCSS | Cheapest, but hand-built and not repeatable at scale |
 
-The open-source AllStarLink project already drives these interfaces and is worth studying for driver behaviour. Its app_rpt code is GPL-2.0 only, so it can be reused directly only if LFMconnect is licensed GPL-2.0-or-later; otherwise it serves as a reference.
+The open-source AllStarLink project already drives these interfaces and is worth studying for driver behaviour. Its app\_rpt code is GPL-2.0 only, and LFMconnect is GPL-2.0-or-later, so it could be reused. A program that contains it can only be passed on under GPLv2, though, so the project rule is to ask first; it mainly serves as a reference.
 
 ## Raspberry Pi HAT option
 

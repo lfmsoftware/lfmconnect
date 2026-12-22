@@ -1,6 +1,8 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.28 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.29 · Dec 22, 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
 ## Vision and goals
 
@@ -40,7 +42,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 
 5.  Hardware-agnostic: different node computers (Raspberry Pi, x86 thin clients, mini PCs) and different radio interface cards (USB cards, Raspberry Pi HATs) are all supported through profiles, not locked to one product.
 
-**Open source under the GPL.** LFMconnect is free software under the GNU General Public License (version still open). The source code, interface designs and documentation are public, and the project is not sold. The design prefers hardware anyone can buy off the shelf. See Licensing.
+**Open source under the GPL.** LFMconnect is free software under the GNU General Public License, version 2 or later (GPL-2.0-or-later). The source code, interface designs and documentation are public, and the project is not sold. The design prefers hardware anyone can buy off the shelf. See Licensing.
 
 ## Decisions so far
 
@@ -58,11 +60,11 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 20 Dec 2026 | Remote operation of RHA68 radios is possible under a fixed base-station licence from Traficom |
 | 20 Dec 2026 | Emergency cross-connect: authorised by any fire service or law enforcement official (organisation and person recorded), activated only by master sysops |
 | 20 Dec 2026 | Recording is requested by the talkgroup’s or radio node’s authorisation owner and activated only by master sysops |
-| 20 Dec 2026 | Kauto owns the copyright and project name for now; a later transfer to a radio club or similar body is possible. Licence still being studied |
+| 20 Dec 2026 | Kauto owns the copyright and project name for now; a later transfer to a radio club or similar body is possible. Licence decided on 22 Dec 2026: GPL-2.0-or-later |
 | 20 Dec 2026 | Future repeaters are assumed to have a controller or link port with COS and audio |
 | 20 Dec 2026 | Emergency cross-connect lasts at most 24 hours at a time; all users of affected radio nodes and talkgroups get a UI message |
 | 20 Dec 2026 | Public listening on authorised talkgroups has no delay |
-| 22 Dec 2026 | Licence: GNU GPL (version kept open for now; see Licensing). GPL allows commercial use, and the earlier non-commercial requirement is removed |
+| 22 Dec 2026 | Licence: GNU GPL (version decided later the same day: GPL-2.0-or-later; see Licensing). GPL allows commercial use, and the earlier non-commercial requirement is removed |
 | 22 Dec 2026 | Control nodes authorised to work together form an LFMconnect cluster. A new control node joins only when a power user with cluster management right authorises it securely |
 | 22 Dec 2026 | Power users hold management rights granted individually; first rights: cluster management and radio node management |
 | 22 Dec 2026 | Rights form a tree; one user can hold any mix. Master sysop is a right on a talkgroup or network type. Emergency cross-connect needs master sysop on both talkgroups plus a cross-connect right granted by a cluster manager to that master sysop |
@@ -72,7 +74,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | Proposal: quorum or two co-signing cluster managers for control changes; management events signed by the person’s own key; offline recovery key |
 | 22 Dec 2026 | Master recovery key created and verified before a cluster is activated. MFA for all users with admin rights; cluster managers must use a passkey or security key. Only the owner side can transmit through a radio node in the first version |
 | 22 Dec 2026 | User profile: name, email, phone, optional callsign, RHA68 handle, cluster handle. Sign in with email or cluster handle |
-| 22 Dec 2026 | Go for control node and radio node software. Development starts in a private GitHub repository; GPL version stays open until the first public release. Radio interface hardware stays open: one driver interface supports several card types, plus a simulated card (see radio interface considerations v0.5) |
+| 22 Dec 2026 | Go for control node and radio node software. Development starts in a private GitHub repository; Licence GPL-2.0-or-later (decided 22 Dec 2026). Radio interface hardware stays open: one driver interface supports several card types, plus a simulated card (see radio interface considerations v0.5) |
 | 22 Dec 2026 | Installation covers the base OS for both node types. Design documents and the repository contain no deployment details of actual clusters (domains, node names, providers) |
 | 22 Dec 2026 | A front proxy such as Cloudflare’s free plan to be considered for the user web address |
 | 22 Dec 2026 | Very first test: one control node and two dispatcher terminals. Android client starts now, also as a mobile dispatcher terminal. User guides for five roles: cluster manager, dispatcher, talkgroup admin, control node admin, radio node admin |
@@ -80,6 +82,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | Phone sign-ins last 30 days for ordinary dispatchers, 12 hours with admin rights. Control node admins can end a user’s sign-in and connection at once |
 | 22 Dec 2026 | Network type TEST for test nets. Parrot test terminal that plays heard audio back into a talkgroup |
 | 22 Dec 2026 | Dispatchers may talk to several talkgroups with one press, also across network types, with the talk right in each. Busy talkgroups are skipped and shown; received sound is silenced while talking to more than one |
+| 22 Dec 2026 | Licence GPL-2.0-or-later, copyright Kauto Huopio OH2LFM, for everything in the repository including the documents |
 
 ## System architecture
 
@@ -110,7 +113,7 @@ Every device connects through the same kinds of lines: receive audio, transmit a
 
 The CM360’s rear accessory connector has programmable pins. One or more are set up as a squelch-detect output, so the node knows exactly when the radio is receiving. Others are set up as channel-select inputs, so the node can switch channels by driving those lines through opto-isolators. How many channels can be reached this way, and whether the radio reports the active channel back, must be checked against the CM360 service documentation. The node tracks the commanded channel and shows it in the UI.
 
-**Radio interface cards.** Radio nodes always connect to the radio through a dedicated interface card, either a CM108/CM119-class USB card or a Raspberry Pi HAT; the node computer’s own GPIO is never wired to the radio. The evaluation of interface options and the CM360 wiring are in a separate document, [LFMconnect: radio interface considerations](https://claude.ai/artifact/W71iybZi9RqeF2FjrSsKkq).
+**Radio interface cards.** Radio nodes always connect to the radio through a dedicated interface card, either a CM108/CM119-class USB card or a Raspberry Pi HAT; the node computer’s own GPIO is never wired to the radio. The evaluation of interface options and the CM360 wiring are in a separate document, [LFMconnect: radio interface considerations](radio-interface-considerations.md).
 
 **Hardware (proposed)**
 
@@ -638,9 +641,9 @@ The talkgroup mixer and network-type separation arrive in the pilot, because eve
 
 ## Licensing
 
-LFMconnect is licensed under the **GNU General Public License**. Which version is still open; the choice must be made before the first public release, because changing it later needs every contributor’s agreement unless a contributor licence agreement is in place. Under any version, anyone may use, study, change and share the software, and anyone who distributes a changed version must publish its source under the same licence.
+LFMconnect is licensed under the **GNU General Public License**. The version was decided on 22 Dec 2026: GPL-2.0-or-later, copyright Kauto Huopio OH2LFM, for everything in the repository, the documents included. Changing it later would need every contributor’s agreement unless a contributor licence agreement is in place. The comparison below is kept as the background to that choice. Under any version, anyone may use, study, change and share the software, and anyone who distributes a changed version must publish its source under the same licence.
 
-The GPL allows commercial use. It does not stop a company from running or selling LFMconnect, but it does stop anyone from making a closed version of it. Kauto owns the copyright and project name, so the project name and the official update service remain under his control.
+The GPL allows commercial use. It does not stop a company from running or selling LFMconnect, but it does stop anyone from making a closed version of it. Kauto owns the copyright and project name, so the project name and the official update service remain under Kauto’s control.
 
 **Which GPL version**
 
@@ -655,7 +658,7 @@ The GPL allows commercial use. It does not stop a company from running or sellin
 | Licence violations | Rights end at once | 30-day cure period for a first violation | Same as GPLv3 |
 | “Or later” clause | Lets users pick GPLv3 too | Lets users pick a future GPLv4 | Same for AGPL |
 
-**What this means for LFMconnect.** GPL-2.0-or-later keeps the AllStarLink route open but rules out Apache-2.0 libraries, which matters for a WebRTC-based audio core. GPL-3.0-or-later fits modern dependencies and protects users of radio-node appliances. AGPL-3.0-or-later also covers control nodes run as a cloud service, which is relevant because control nodes can be cloud-hosted.
+**What this means for LFMconnect.** GPL-2.0-or-later keeps the AllStarLink route open but rules out Apache-2.0 libraries, which matters for a WebRTC-based audio core. GPL-3.0-or-later fits modern dependencies and protects users of radio-node appliances. AGPL-3.0-or-later also covers control nodes run as a cloud service, which is relevant because control nodes can be cloud-hosted. GPL-2.0-or-later was chosen. Its “or later” clause lets anyone also use the code under GPLv3, so code in the repository must fit both GPLv2 and GPLv3.
 
 Licence headers checked 22 Dec 2026: SvxLink source files say “version 2 of the License, or (at your option) any later version”; [app_rpt](https://raw.githubusercontent.com/AllStarLink/app_rpt/master/apps/app_rpt.c) and [Asterisk](https://raw.githubusercontent.com/asterisk/asterisk/master/LICENSE) say GPL version 2.
 
@@ -678,13 +681,13 @@ Licence headers checked 22 Dec 2026: SvxLink source files say “version 2 of th
 
 - **Contributions.** Contributors either sign off each commit (Developer Certificate of Origin) or sign a contributor licence agreement. An agreement is only needed if Kauto, or a club he transfers the project to, may want to change the licence later.
 
-- **Dependencies.** GPL-compatible licences only: MIT, BSD, Apache-2.0 (with GPLv3), LGPL, and GPL of a compatible version.
+- **Dependencies.** only licences that fit both GPLv2 and GPLv3, such as MIT, BSD, LGPL and GPL-2.0-or-later. Apache-2.0 is not allowed, because it does not fit GPLv2. The rule is in CONTRIBUTING.md.
 
-- **Reuse of radio-edge code.** SvxLink code can be reused directly. AllStarLink code can be reused only under GPL-2.0-or-later.
+- **Reuse of radio-edge code.** SvxLink code can be reused directly. AllStarLink and Asterisk code is GPL-2.0 only: ask first, because a program that contains it can only be passed on under GPLv2.
 
 - **Name and update service.** Controlling the LFMconnect name and the official update server gives leverage over how the project is presented, whatever forks exist.
 
-- **Hardware and documentation:** CERN-OHL-S for interface-board designs (a GPL-like hardware licence) and CC BY-SA 4.0 for documentation.
+- **Hardware and documentation:** CERN-OHL-S for interface-board designs (a GPL-like hardware licence) (proposal). The documents are under GPL-2.0-or-later like the rest of the repository; CC BY-SA 4.0 remains a possible later choice for them.
 
 This is a technical summary, not legal advice. A short review by a lawyer familiar with open-source licensing is worth it before the first public release.
 
@@ -706,7 +709,7 @@ This is a technical summary, not legal advice. A short review by a lawyer famili
 
 **Open questions**
 
-- [ ] GPL version (kept open): GPL-2.0-or-later, GPL-3.0-or-later or AGPL-3.0-or-later; see the comparison under Licensing.
+- [ ] GPL version: decided 22 Dec 2026, GPL-2.0-or-later (see Licensing).
 
 - [ ] GDPR for recordings: legal basis, data controller, retention time and privacy notice. Needs careful study, possibly with a data protection expert.
 

@@ -1,12 +1,14 @@
 # LFMconnect: cluster manager guide
 
-Version 0.8 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
 
-**Which release.** The guide describes release 0.1.2. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
+**Which release.** The guide describes release 0.1.3. Release 0.1.2 works in the same way. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -47,7 +49,7 @@ The recovery key is meant to save the cluster if every cluster manager loses acc
 
 ![The recovery key page with three example parts](images/setup-recovery-key.png)
 
-*Example parts. Never photograph or email the real ones.*
+*These parts are only an example. They come from a test cluster that no longer exists. Never photograph or email the real ones.*
 
 1. Choose **Print the parts**, or copy them carefully by hand.
 2. Choose **I have saved the parts**. They disappear from the screen.
@@ -115,6 +117,8 @@ Half a second after a call ends, the parrot repeats up to 30 seconds of it to ev
 6. Send the invitation link to the user, and only to them. It works once, for 7 days.
 
 ![An example of an invitation link](images/invitation.png)
+
+*This link is only an example and does not work. Never show a real one to anyone but the user.*
 
 **Check the name, email, phone number and cluster handle before you add the user.** The test version cannot change them. If they are wrong, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved. Everything else in the form can be changed later.
 

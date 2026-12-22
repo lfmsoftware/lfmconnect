@@ -1,6 +1,8 @@
 # LFMconnect: open-source RoIP platforms, build or reuse?
 
-Version 0.2 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.3 · Dec 22, 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
 ## Summary
 
@@ -8,7 +10,7 @@ Building the core from a clean table is the right call. No existing open-source 
 
 The established platforms are strong at the **radio edge**: squelch handling, repeater logic, DTMF and simplex or full-duplex timing. Nothing in their software stops use on RHA68. The limits are in their design and licences: they assume licensed amateur operators, trust nodes rather than users, run around a single hub, and sit on older codebases. Like LFMconnect, they are GPL-licensed, so their code can be studied and, where GPL versions are compatible, reused.
 
-**Recommendation:** build the control plane, audio core, permissions and UIs fresh on modern components (WebRTC, Opus, containers). For the radio edge, reuse SvxLink code where it fits (GPL-2.0-or-later, compatible with LFMconnect’s GPL) and use AllStarLink as a reference design (GPL-2.0 only, reusable only if LFMconnect chooses GPL-2.0-or-later).
+**Recommendation:** build the control plane, audio core, permissions and UIs fresh on modern components (WebRTC, Opus, containers). For the radio edge, reuse SvxLink code where it fits (GPL-2.0-or-later, compatible with LFMconnect’s GPL) and use AllStarLink as a reference design (GPL-2.0 only, LFMconnect is GPL-2.0-or-later, so it could be combined, but only after asking first, because the result can only be passed on under GPLv2).
 
 ## Platforms compared
 
@@ -37,7 +39,7 @@ None of the open platforms technically refuses to run an RHA68 radio. A CM360 on
 | Single hub | One SvxReflector, one Mumble server, or one AllStarLink hub per network | Conflicts with the rule that every control node must run standalone |
 | No operator console | Interfaces are for technicians: config files, DTMF, status pages | Volunteer dispatchers need a simple web screen with PTT |
 | No channel-change control | Platforms switch audio, not radio channels | CM360 channel select through the accessory connector is a custom feature anyway |
-| GPL version mismatch | SvxLink and AllStarLink (to verify) | SvxLink code can go into a GPLv3 project; AllStarLink and Asterisk code (GPL-2.0 only) can be combined only if LFMconnect uses GPL-2.0-or-later |
+| GPL version mismatch | SvxLink and AllStarLink (to verify) | SvxLink code can go into a GPLv3 project; AllStarLink and Asterisk code (GPL-2.0 only) can be combined because LFMconnect is GPL-2.0-or-later, but the combined program can only be passed on under GPLv2, so the project asks first |
 | Older codebases | Asterisk channel drivers in C, TCL event scripts in SvxLink | Harder to harden, test and update over the air than a small modern node agent |
 
 ## What to reuse and what to build fresh

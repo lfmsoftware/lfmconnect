@@ -5,7 +5,7 @@
 # Checks the installers. It needs shellcheck, cloud-init, nft and python3.
 set -eu
 cd "$(dirname "$0")"
-shellcheck check.sh new-version.sh node/build-deb.sh node/make-installer.sh node/choose-disk node/finish node/package/take-enrolment
+shellcheck check.sh new-version.sh node/build-deb.sh node/make-installer.sh node/choose-disk node/finish node/package/take-enrolment ../android/*.sh
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
