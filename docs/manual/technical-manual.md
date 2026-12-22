@@ -1,10 +1,10 @@
 # LFMconnect: technical manual
 
-Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
-**What it describes.** The control node and radio node as they are after release 0.1.0, and Android app 0.1.1. Everything here is what the code does today. Where release 0.1.0 itself works differently, the text says so. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** Control node and radio node release 0.1.2, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -141,7 +141,7 @@ At each start the program checks every signature, number and hash. Changing, rem
 
 There is no change that deletes, renames or moves anything.
 
-Release 0.1.0 does not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, that release cannot start with the database, so going back to it is not possible.
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible.
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
