@@ -1,10 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
-**What it describes.** The control node and radio node as they are after release 0.1.2, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node and radio node as they are after release 0.1.3, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -275,7 +277,7 @@ Each talkgroup has one floor, and its holder is the only one heard. Users have p
 
 ### Talking to several talkgroups
 
-A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right. It came after release 0.1.2. The Android app talks to one talkgroup at a time.
+A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right. It came with release 0.1.3. The Android app talks to one talkgroup at a time.
 
 - **It is not a cross-connect.** The control node copies the dispatcher's microphone to each chosen talkgroup. Audio that comes in from a talkgroup still goes only to the members of that talkgroup. The dispatcher hears them all, but they do not hear each other.
 - **Each talkgroup has a turn of its own**, with its own number, heartbeat check and time limits. If one is busy, the call goes to the others, and the page shows which one does not get it. A busy one does not join later, even if it becomes free. If one turn is cut, the others go on.
@@ -451,7 +453,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
 | Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
 
-The container holds only the program and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
+The container holds only the program, its licence and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
 
 The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a port in `control.env`, change it there too.
 
@@ -611,6 +613,14 @@ A release that is published by hand on GitHub still works, but nothing checks it
 Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is not part of the release yet. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
 The tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types.
+
+## Licence
+
+All of LFMconnect, this manual included, is under the GNU General Public License, version 2 or any later version, unless a file says otherwise. The Gradle start scripts in `android/` are the work of others, under Apache-2.0. The licence came after release 0.1.3.
+
+- `LICENSE` in the repository holds the full text. Files with program code name the copyright holder and the licence in two lines at their start.
+- The container has the text in `/LICENSE`. The `lfm-node` package has a notice in `/usr/share/doc/lfm-node/copyright`.
+- `docs/dependencies.md` lists the libraries of others that the programs use, with their licences.
 
 ## Limits and plans
 
