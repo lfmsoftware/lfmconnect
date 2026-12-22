@@ -1,12 +1,22 @@
 name: Release
 
-# A new tag such as v0.1.0 builds the control node image and the radio node
-# packages. Publishing a release on GitHub's page makes such a tag too.
+# Builds the control node image and the radio node packages. The workflow
+# "Create new control node version" uses it. A new tag such as v0.1.0 starts it
+# too, also when the tag was made by publishing a release on GitHub's page.
 on:
   push:
     tags: ["v[0-9]*"]
+  workflow_call:
+    inputs:
+      version:
+        description: The version to build, such as v0.1.3
+        type: string
+        required: true
 
 permissions: {}
+
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
   control-node:
@@ -27,12 +37,14 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build --platform linux/amd64,linux/arm64 --push \
-            --build-arg VERSION="$GITHUB_REF_NAME" --provenance=true --sbom=true \
+            --build-arg VERSION="$VERSION" --provenance=true --sbom=true \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" \
             -f deploy/control/Dockerfile .
 
+  # This job also publishes the release, so it waits until the image exists.
   radio-node:
+    needs: control-node
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -48,16 +60,17 @@ jobs:
           cache: false
       - name: Build the packages
         run: |
-          deploy/node/build-deb.sh amd64 "$GITHUB_REF_NAME"
-          deploy/node/build-deb.sh arm64 "$GITHUB_REF_NAME"
+          deploy/node/build-deb.sh amd64 "$VERSION"
+          deploy/node/build-deb.sh arm64 "$VERSION"
           cd dist && sha256sum ./*.deb > SHA256SUMS
       - name: Publish the packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           # The release already exists when the tag was made on GitHub's page.
-          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-            gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+          # Otherwise this makes it, and the tag if that is missing too.
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber \
             dist/*.deb dist/SHA256SUMS
