@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.8 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
@@ -172,7 +172,7 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 
 An update cuts all audio for a moment, like a restart. People stay signed in. Open pages say that the control node has been updated and offer to reload.
 
-**Release 0.1.0 is a special case.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0, because that release does not know these changes. The way back is then the backup from step 1. Pages of release 0.1.0 do not show the version or the message about the update, so ask dispatchers to reload after the first update.
+**You cannot always go back from release 0.1.2.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. The way back is then the backup from step 1. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
 
 ## Back up
 
