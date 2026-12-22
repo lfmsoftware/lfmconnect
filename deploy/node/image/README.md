@@ -119,7 +119,7 @@ release stops if the key is any other.
 ## Build them yourself
 
 The release workflow does this. On Debian 13 or Ubuntu 24.04, with a key of your own
-in the two variables:
+in the two variables and its fingerprint in `update-key.sha256`:
 
 ```sh
 deploy/node/image/install-tools.sh
