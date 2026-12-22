@@ -9,7 +9,7 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 var errSystem = errors.New("radio interface cards need Linux on a 64-bit computer")

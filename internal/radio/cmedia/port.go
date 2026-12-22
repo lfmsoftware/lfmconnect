@@ -24,7 +24,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 const (

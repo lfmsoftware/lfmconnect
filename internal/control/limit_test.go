@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/core"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/core"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 func (c *testClient) in(tg string) viewTalkgroup {

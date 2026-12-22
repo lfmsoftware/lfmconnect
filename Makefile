@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
-LDFLAGS := -s -w -X github.com/khuopio/lfmconnect/internal/version.Version=$(VERSION)
+LDFLAGS := -s -w -X github.com/lfmsoftware/lfmconnect/internal/version.Version=$(VERSION)
 GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags '$(LDFLAGS)'
 
 .PHONY: all build build-all test lint fmt check clean android android-core android-release

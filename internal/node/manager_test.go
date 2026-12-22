@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 // cards counts how often each card is opened, and what is released.

@@ -19,7 +19,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 // Timing shared by both ends of a link.

@@ -2,12 +2,29 @@
 
 ## Workflow
 
-1. Create a branch from `main`.
-2. Make the change, with tests.
-3. Run `make check`.
-4. Open a pull request. CI must pass before it is merged.
+Contributors can read this repository, and work in their own copy of it (a fork).
+Only the maintainer, Kauto Huopio (`khuopio`), merges changes and makes releases.
+
+1. For anything larger than a small fix, open an issue first, so that we agree on
+   the idea before you spend time on it.
+2. Choose **Fork** on GitHub, clone your fork, and create a branch from `main`.
+3. Make the change, with tests.
+4. Run `make check`.
+5. Push the branch to your fork, and open a pull request to `main` of
+   `lfmsoftware/lfmconnect`. The checks start when the maintainer has approved
+   them, and must pass before the change is merged.
+
+To bring your fork up to date, choose **Sync fork** on its page.
 
 Keep each pull request to one subject, and explain why the change is needed.
+
+While the repository is private, so is every fork of it. Please do not pass the
+code or the releases on to others without asking. This is a request, and does not
+limit your rights under the licence.
+
+**The Go module path** is `github.com/lfmsoftware/lfmconnect`. The Android app keeps
+the ID `io.github.khuopio.lfmconnect`, from before the project moved. Never change
+the ID, because phones would then treat the app as a different one.
 
 If the change affects anything that the
 [technical manual](docs/manual/technical-manual.md) describes, correct the
@@ -75,4 +92,5 @@ domain names, node names, addresses or accounts, in code, tests, documents,
 commit messages or pull requests. Make them settings that are filled in outside
 the repository, and use `example.com` names in examples.
 
-Report a security problem privately to the maintainer, not in an issue.
+Report a security problem privately, as [SECURITY.md](SECURITY.md) tells. Never put
+it in an issue or a pull request.

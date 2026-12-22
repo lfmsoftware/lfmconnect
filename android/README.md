@@ -45,7 +45,7 @@ Android Studio.
 
 The workflow **Create new LFMconnect version** builds the app with the same
 version as everything else, signs it with `sign.sh`, and puts it on the
-[releases page](https://github.com/khuopio/lfmconnect/releases) as
+[releases page](https://github.com/lfmsoftware/lfmconnect/releases) as
 `lfmconnect-android_<version>.apk`. Without a signing key it warns, and makes the
 release without the app. With a damaged key or a wrong password it stops before
 anything is published. It also stops with any key other than the one whose
@@ -109,7 +109,7 @@ GitHub keeps the key as a secret. Its value can be replaced but not read again.
    Set-Clipboard ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\LFMconnect signing key\lfmconnect-app.pfx")))
    ```
 
-2. Open [New repository secret](https://github.com/khuopio/lfmconnect/settings/secrets/actions/new).
+2. Open [New repository secret](https://github.com/lfmsoftware/lfmconnect/settings/secrets/actions/new).
    Type the name `ANDROID_KEY`, paste into **Secret** and choose **Add secret**.
 3. Copy the password:
 

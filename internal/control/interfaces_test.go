@@ -16,10 +16,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/node"
-	"github.com/khuopio/lfmconnect/internal/radio"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/node"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 // twoRadios runs one node with an RHA68 radio on card a and a HAM radio on

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
 )
 
 func TestFindUpdates(t *testing.T) {

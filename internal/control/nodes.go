@@ -17,10 +17,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/khuopio/lfmconnect/internal/auth"
-	"github.com/khuopio/lfmconnect/internal/core"
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/core"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 func (s *Server) nodeTLS() *tls.Config {

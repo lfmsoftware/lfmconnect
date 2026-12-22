@@ -34,7 +34,7 @@ The code works once, for 7 days. Until it is used, anyone who has it could conne
 
 ## Install the node
 
-Each release after 0.3.0 has two ready-made images on the [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it.
+Each release after 0.3.0 has two ready-made images on the [releases page](https://github.com/lfmsoftware/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it.
 
 | File | For |
 | --- | --- |
@@ -93,7 +93,7 @@ The page also shows the node's computer, version and the interface cards that no
 
 ## Add a radio
 
-**Have you never connected this kind of card or radio before?** Then follow [First test with a real radio](https://github.com/khuopio/lfmconnect/blob/main/docs/first-radio-test.md) with the person at the site. It explains the cable, tests the card alone, and transmits into a dummy load first.
+**Have you never connected this kind of card or radio before?** Then follow [First test with a real radio](https://github.com/lfmsoftware/lfmconnect/blob/main/docs/first-radio-test.md) with the person at the site. It explains the cable, tests the card alone, and transmits into a dummy load first.
 
 The talkgroup must exist, and the node must be online. Connect the card to the node and choose **Refresh**.
 

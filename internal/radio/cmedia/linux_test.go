@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 func realPort(t *testing.T, id string, set radio.Settings) *Port {

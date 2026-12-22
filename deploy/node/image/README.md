@@ -100,7 +100,7 @@ in this repository. Without the key, a release has no radio node images.
    Set-Clipboard ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\LFMconnect node update key\lfmconnect-node-updates.pfx")))
    ```
 
-2. Open [New repository secret](https://github.com/khuopio/lfmconnect/settings/secrets/actions/new).
+2. Open [New repository secret](https://github.com/lfmsoftware/lfmconnect/settings/secrets/actions/new).
    Type the name `NODE_UPDATE_KEY`, paste into **Secret** and choose **Add secret**.
 3. Copy the password:
 

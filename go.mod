@@ -1,4 +1,4 @@
-module github.com/khuopio/lfmconnect
+module github.com/lfmsoftware/lfmconnect
 
 go 1.27
 

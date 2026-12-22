@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 // startSeveral makes an RHA68 talkgroup "tg" with bo, a TEST talkgroup "test"

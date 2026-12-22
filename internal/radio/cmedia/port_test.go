@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 // fake is a card made of software.

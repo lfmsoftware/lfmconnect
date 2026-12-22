@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/khuopio/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
 )
 
 // vendor is C-Media's USB vendor ID.

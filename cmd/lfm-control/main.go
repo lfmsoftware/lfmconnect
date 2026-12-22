@@ -17,8 +17,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/khuopio/lfmconnect/internal/control"
-	"github.com/khuopio/lfmconnect/internal/version"
+	"github.com/lfmsoftware/lfmconnect/internal/control"
+	"github.com/lfmsoftware/lfmconnect/internal/version"
 )
 
 // Every setting can be given as a flag or as an environment variable.

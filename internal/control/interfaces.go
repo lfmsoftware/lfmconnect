@@ -19,10 +19,10 @@ import (
 	"github.com/coder/websocket"
 	"github.com/pion/opus"
 
-	"github.com/khuopio/lfmconnect/internal/auth"
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/radio"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 // nodeLink is the connection that sets up one node's radios.

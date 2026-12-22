@@ -20,10 +20,10 @@ import (
 
 	"github.com/coder/websocket"
 
-	"github.com/khuopio/lfmconnect/internal/link"
-	"github.com/khuopio/lfmconnect/internal/radio"
-	"github.com/khuopio/lfmconnect/internal/radio/cmedia"
-	"github.com/khuopio/lfmconnect/internal/version"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/radio"
+	"github.com/lfmsoftware/lfmconnect/internal/radio/cmedia"
+	"github.com/lfmsoftware/lfmconnect/internal/version"
 )
 
 // Hardware finds and opens interface cards.

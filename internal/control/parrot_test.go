@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/core"
-	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/lfmsoftware/lfmconnect/internal/core"
+	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
 // startParrot gives anna and bo access to one TEST talkgroup with a parrot.

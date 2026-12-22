@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/khuopio/lfmconnect/internal/link"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
 )
 
 func newTestUpdater(t *testing.T, h http.HandlerFunc) *Updater {
