@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
@@ -93,7 +93,20 @@ The test version cannot rename or remove a talkgroup, so check the name before y
 
 ![An example of an invitation link](images/invitation.png)
 
-**Check everything before you add the user.** The test version cannot change a user's details or rights, make a new invitation, or reset a password. If one of these is needed, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved.
+**Check everything before you add the user.** The test version cannot change a user's details or rights. If they are wrong, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved.
+
+## Help someone who cannot sign in
+
+Use this when a user has forgotten their password, or when an invitation was lost or has expired.
+
+1. Make sure that the request really comes from that person, for example by calling the number in the **Users** table.
+2. Choose **New invitation** on their row.
+3. If the user already has a password, the button asks **End the current password?** Choose it again. The old password stops working and the user is signed out everywhere.
+4. Send the new link to the user. It works once, for 7 days.
+
+![The Users table, with the button asking for confirmation](images/new-invitation.png)
+
+You cannot do this for yourself. If you are the only cluster manager, keep your own password and authenticator key safe.
 
 ## Remove someone's access
 
@@ -119,6 +132,7 @@ Names, email addresses and phone numbers are personal data. Collect only what LF
 | The setup link is not valid | The control node makes a new link each time it starts. Ask the control node admin for the newest one |
 | "These parts do not make the recovery key" | Check your copy letter by letter. Make sure you typed two different parts |
 | "The one-time code is wrong" | Set your phone's clock to automatic time, then wait for a new code |
+| You lost both your phone and the saved text key | Nobody can manage the cluster in the test version. It has to be created again |
 | You lost your phone | Add the saved text key to an authenticator app on another phone |
 | Your account may be in someone else's hands | Ask the control node admin to stop the control node at once |
 

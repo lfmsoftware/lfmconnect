@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a web browser and a headset. This guide also covers using a phone as a mobile dispatcher terminal.
 
@@ -24,7 +24,7 @@ A cluster manager sends you an invitation link. It works once, for 7 days.
 2. Choose a password of at least 12 characters and type it twice.
 3. Choose **Save password**.
 
-Write down nothing that others could find. A password manager is the best place for the password, because the test version has no way to reset it.
+Do not write the password where others could find it. A password manager is the best place for the password.
 
 ## Start listening
 
@@ -33,11 +33,15 @@ Write down nothing that others could find. A password manager is the best place 
 3. Choose **Start listening**.
 4. When the browser asks to use the microphone, allow it. The microphone is sent only while you hold a talk button.
 
+5. In **Location or role**, type where you are or what you do, for example `Station 2, desk 1` or `Shift leader`. Other dispatchers in your talkgroups see it.
+
+The browser remembers your location or role on this computer. Change it when you move or hand over, and leave it empty if you do not want to show anything. LFMconnect never reads your position from the device.
+
 You now hear all your talkgroups at the same time. Set how loud each one is with its **Volume** slider. Use a headset, because sound from a loudspeaker can get back into your microphone.
 
 ![The dispatcher screen while the radio Hilltop is receiving](images/dispatcher-receiving.png)
 
-*Each talkgroup has its own panel on the screen. Here the radio Hilltop is receiving a call in Rescue 1.*
+*Each talkgroup has its own panel on the screen, with its radios and dispatcher terminals. Here the radio Hilltop is receiving a call in Rescue 1.*
 
 ## Talk
 
@@ -71,9 +75,9 @@ Two low tones mean that you are not being heard. Release the button, read the me
 | Busy, and a name | Yellow | You pressed the button, but this person is already talking |
 | Offline | None | You have no connection. It comes back by itself |
 
-A talker's name is their cluster handle. Their RHA68 handle or callsign follows in brackets.
+A talker's name is their cluster handle. Their RHA68 handle or callsign follows in brackets, and then their location or role.
 
-Each talkgroup panel also shows its radios:
+Under **Radios**, each talkgroup panel shows the state of its radios:
 
 | Text | Meaning |
 | --- | --- |
@@ -82,6 +86,8 @@ Each talkgroup panel also shows its radios:
 | transmitting | The radio is sending |
 | offline | The radio node has no connection. Tell the radio node admin |
 | radio interface missing | The radio node works but cannot find its radio card. Tell the radio node admin |
+
+Under **Dispatcher terminals** you see who is connected to the talkgroup right now, with their location or role. Your own row says *this terminal*. A user who can only listen is marked *listens only*. Someone signed in on two devices appears twice.
 
 ## Change a radio's channel
 
@@ -122,8 +128,9 @@ Choose **Sign out**, especially on a shared computer. You are signed out automat
 | "Your transmission was cut off" | You reached the time limit or the connection broke. Release and press again |
 | "Offline, reconnecting…" | Check your internet connection. LFMconnect keeps trying by itself |
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
+| "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |
 | "You have no talkgroups yet" | Ask a cluster manager for access |
-| Forgotten password | Contact a cluster manager. They have to create a new account for you |
+| Forgotten password | Contact a cluster manager. They send you a new invitation link, and you choose a new password |
 
 If LFMconnect does not work, use your organisation's normal backup, such as a radio at hand or the phone.
 
@@ -131,7 +138,6 @@ If LFMconnect does not work, use your organisation's normal backup, such as a ra
 
 These are in the design but not in the test version:
 
-- Seeing which other dispatchers are in each talkgroup, with a location or role that they have typed themselves, for example "Station 2, desk 1".
 - Looking up another user's contact details by their cluster handle.
 - Joining talkgroups together for a time, called a patch.
 - Choosing another key or a foot pedal for talking.
