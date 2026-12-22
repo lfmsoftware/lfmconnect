@@ -48,8 +48,8 @@ version as everything else, signs it with `sign.sh`, and puts it on the
 [releases page](https://github.com/khuopio/lfmconnect/releases) as
 `lfmconnect-android_<version>.apk`. Without a signing key it warns, and makes the
 release without the app. With a damaged key or a wrong password it stops before
-anything is published. It can refuse a different key only when
-`signing-certificate.sha256` exists; without that file it only warns.
+anything is published. It also stops with any key other than the one whose
+fingerprint is in `signing-certificate.sha256`.
 
 A new release installs over the earlier one and keeps the user signed in. A test
 build has another signature, so **uninstall a test build before you install a
@@ -123,8 +123,8 @@ GitHub keeps the key as a secret. Its value can be replaced but not read again.
 6. When both USB sticks have the folder, delete it from the computer and empty the
    Recycle Bin.
 
-The fingerprint is not secret. It belongs in `android/signing-certificate.sha256`,
-and `sign.sh` then refuses any other key.
+The fingerprint is not secret. It is in `android/signing-certificate.sha256`, and
+`sign.sh` refuses any other key. Only a new key needs a new fingerprint there.
 
 ## Install a test build
 
