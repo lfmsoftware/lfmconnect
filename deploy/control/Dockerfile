@@ -11,13 +11,16 @@ COPY . .
 ARG TARGETOS TARGETARCH VERSION=dev
 RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
     -ldflags "-s -w -X github.com/khuopio/lfmconnect/internal/version.Version=$VERSION" \
-    -o /lfm-control ./cmd/lfm-control
+    -o /lfm-control ./cmd/lfm-control && \
+    GOOS=$TARGETOS GOARCH=$TARGETARCH deploy/licences.sh ./cmd/lfm-control >/licences.txt
 
-# Nothing but the program, its licence and the public CA list, which it needs to
+# Nothing but the program, the licences and the public CA list, which it needs to
 # reach Let's Encrypt.
 FROM scratch
 LABEL org.opencontainers.image.licenses="GPL-2.0-or-later"
 COPY LICENSE /LICENSE
+COPY --from=build /licences.txt /licences/libraries.txt
+COPY --from=build /usr/share/doc/ca-certificates/copyright /licences/ca-certificates.txt
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
 COPY --from=build /lfm-control /lfm-control
 USER 10001:10001

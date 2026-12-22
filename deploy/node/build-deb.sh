@@ -51,7 +51,11 @@ License: GPL-2.0-or-later
  A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  .
  The full text is in /usr/share/common-licenses/GPL-2.
+ .
+ The program also contains libraries of others. Their licences are in
+ /usr/share/doc/lfm-node/libraries.txt.
 EOF
+GOOS=linux GOARCH=$arch deploy/licences.sh ./cmd/lfm-node >"$root/usr/share/doc/lfm-node/libraries.txt"
 
 # A computer that hangs is restarted by its hardware watchdog, if it has one.
 mkdir -p "$root/usr/lib/systemd/system.conf.d" "$root/usr/lib/sysusers.d" "$root/DEBIAN"
