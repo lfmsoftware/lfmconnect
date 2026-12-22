@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Remembers the system partition to use when neither looks usable to GRUB.
+exec grub-editenv /efi/EFI/debian/grubenv set "GOOD=$1"

@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[Unit]
+Description=Data that survives updates
+Requires=lfm-grow.service
+After=lfm-grow.service
+
+[Mount]
+What=/dev/disk/by-label/lfm-data
+Where=/data
+Type=ext4
+Options=noatime,nodev,nosuid,noexec
+
+[Install]
+WantedBy=multi-user.target

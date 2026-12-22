@@ -41,6 +41,7 @@ func (s *Server) nodeHandler() http.Handler {
 	mux.HandleFunc("POST "+link.EnrolPath, s.enrolNode)
 	mux.HandleFunc("GET "+link.NodePath, s.serveRadio)
 	mux.HandleFunc("GET "+link.SetupPath, s.serveNodeSetup)
+	mux.HandleFunc("GET "+link.UpdatePath, s.serveUpdate)
 	return mux
 }
 

@@ -56,6 +56,8 @@ type Config struct {
 	// TrustedProxies are the networks of reverse proxies whose
 	// X-Forwarded-For header is believed.
 	TrustedProxies []netip.Prefix
+	// NodeUpdates is a folder with updates for radio nodes. Empty means none.
+	NodeUpdates string
 }
 
 // Server is a running control node.
@@ -75,6 +77,7 @@ type Server struct {
 	mu       sync.Mutex
 	radios   map[string]*radioLink
 	nodes    map[string]*nodeLink
+	updates  map[string]nodeUpdate // by platform; never changes
 	browsers map[*browser]struct{}
 
 	// parrots is used only by syncHub, which never runs twice at once.
@@ -114,6 +117,7 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 		refresh:  make(chan struct{}, 1),
 		radios:   map[string]*radioLink{},
 		nodes:    map[string]*nodeLink{},
+		updates:  findUpdates(cfg.NodeUpdates, log),
 		browsers: map[*browser]struct{}{},
 		parrots:  map[string]*parrot{},
 		founded:  make(chan struct{}),
@@ -145,6 +149,7 @@ func (s *Server) Run(ctx context.Context) error {
 	defer wg.Wait()
 	wg.Go(func() { s.writeAudits(ctx) })
 	wg.Go(func() { s.housekeeping(ctx) })
+	wg.Go(func() { s.runUpdates(ctx) })
 	serve := func(name string, srv *http.Server, l net.Listener) {
 		srv.ReadHeaderTimeout = 10 * time.Second
 		srv.IdleTimeout = 2 * time.Minute

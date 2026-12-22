@@ -81,6 +81,8 @@ type NodeSetup struct {
 	Watch bool `json:"watch,omitempty"`
 	// Report asks for a NodeState with a report.
 	Report bool `json:"report,omitempty"`
+	// Update offers a newer version of the whole node.
+	Update *UpdateOffer `json:"update,omitempty"`
 }
 
 // RadioSetup is one radio that a node must run.
@@ -99,6 +101,10 @@ type NodeState struct {
 	Cards    []radio.Card `json:"cards"`
 	Radios   []RadioState `json:"radios"`
 	Report   string       `json:"report,omitempty"`
+	// Platform is the kind of image the node was installed from, and Update is
+	// how its updating goes. Only such nodes update themselves.
+	Platform string        `json:"platform,omitempty"`
+	Update   *UpdateStatus `json:"update,omitempty"`
 }
 
 // RadioState holds the readings of one radio on its node.

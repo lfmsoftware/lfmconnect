@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# RAUC asks this about the boot loader. The other scripts in this folder do the
+# real work, because the Raspberry Pi has no counter for failed starts.
+case ${1:-} in
+get-primary | get-current)
+	sed -n 's/.*rauc\.slot=\([AB]\).*/\1/p' /proc/cmdline
+	;;
+get-state) echo good ;;
+set-primary | set-state) ;;
+*) exit 1 ;;
+esac
