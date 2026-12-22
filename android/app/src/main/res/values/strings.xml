@@ -13,6 +13,9 @@
     <string name="sign_in_ends">Your sign-in ends on %s. Sign out and in again before that, or the phone stops listening.</string>
     <string name="fill_in">Fill in the address, your name and your password.</string>
 
+    <string name="licences">Licences</string>
+    <string name="close">Close</string>
+
     <string name="certificate_title">Unknown certificate</string>
     <string name="certificate_text">This is a test version of the app, so you can continue if this is your own test control node.\n\nSHA-256:\n%s</string>
     <string name="certificate_accept">Continue</string>

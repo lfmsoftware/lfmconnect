@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the control node image and the radio node packages. The workflow
+# Builds the control node image, the radio node packages and the Android app. The workflow
 # "Create new control node version" uses it. A new tag such as v0.1.0 starts it
 # too, also when the tag was made by publishing a release on GitHub's page.
 on:
@@ -12,6 +12,11 @@ on:
         description: The version to build, such as v0.1.3
         type: string
         required: true
+    secrets: # android/README.md tells how to make them
+      ANDROID_KEY:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
 
 permissions: {}
 
@@ -19,7 +24,56 @@ env:
   VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
+  # First, so that a wrong key stops the release before anything is published.
+  android:
+    runs-on: ubuntu-24.04 # comes with the Android SDK and NDK
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - name: Is there a signing key?
+        id: key
+        env:
+          KEY: ${{ secrets.ANDROID_KEY != '' }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          if [ "$KEY" != "$PASSWORD" ]; then
+            echo "::error::Only one of the secrets ANDROID_KEY and ANDROID_KEY_PASSWORD is set. See android/README.md."
+            exit 1
+          fi
+          [ "$KEY" = true ] || echo "::warning::This release has no Android app, because there is no signing key. See android/README.md."
+          echo "signed=$KEY" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.signed == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.key.outputs.signed == 'true'
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+      - name: Build the app
+        if: steps.key.outputs.signed == 'true'
+        run: make android-release VERSION="$VERSION"
+      - name: Sign the app
+        if: steps.key.outputs.signed == 'true'
+        env: # only this step sees the key
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: android/sign.sh dist/lfmconnect-unsigned.apk "dist/lfmconnect-android_${VERSION#v}.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.key.outputs.signed == 'true'
+        with:
+          name: android
+          path: dist/lfmconnect-android_*.apk
+          if-no-files-found: error
+          retention-days: 1
+
   control-node:
+    needs: android
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -44,7 +98,7 @@ jobs:
 
   # This job also publishes the release, so it waits until the image exists.
   radio-node:
-    needs: control-node
+    needs: [android, control-node]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -62,8 +116,12 @@ jobs:
         run: |
           deploy/node/build-deb.sh amd64 "$VERSION"
           deploy/node/build-deb.sh arm64 "$VERSION"
-          cd dist && sha256sum ./*.deb > SHA256SUMS
-      - name: Publish the packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.android.outputs.signed == 'true'
+        with:
+          name: android
+          path: dist
+      - name: Publish the packages and the app
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -72,5 +130,9 @@ jobs:
           gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
             gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          cd dist
+          shopt -s nullglob # there may be no app
+          files=(./*.deb ./*.apk)
+          sha256sum "${files[@]}" >SHA256SUMS
           gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber \
-            dist/*.deb dist/SHA256SUMS
+            "${files[@]}" SHA256SUMS

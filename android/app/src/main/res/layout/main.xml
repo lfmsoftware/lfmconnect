@@ -62,6 +62,18 @@
                 android:text="@string/sign_in"
                 android:textAllCaps="false"
                 android:textSize="18sp" />
+
+            <Button
+                android:id="@+id/licences"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_horizontal"
+                android:layout_marginTop="16dp"
+                android:minHeight="48dp"
+                android:text="@string/licences"
+                android:textAllCaps="false"
+                android:textColor="@color/dim" />
         </LinearLayout>
     </ScrollView>
 

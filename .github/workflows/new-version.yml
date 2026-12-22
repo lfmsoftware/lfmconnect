@@ -1,7 +1,7 @@
 name: Create new control node version
 
-# Started by hand on the Actions page. The radio node packages get the same
-# version, because both programs come from the same code. The tag and the
+# Started by hand on the Actions page. The radio node packages and the Android
+# app get the same version, because they all come from the same code. The tag and the
 # release are made last, so after a failed run you can simply start it again.
 on:
   workflow_dispatch:
@@ -55,3 +55,6 @@ jobs:
     uses: ./.github/workflows/release.yml
     with:
       version: ${{ needs.check.outputs.version }}
+    secrets:
+      ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}

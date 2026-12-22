@@ -608,7 +608,7 @@ New versions are made on GitHub: **Actions**, **Create new control node version*
 
 A release that is published by hand on GitHub still works, but nothing checks it first.
 
-Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is not part of the release yet. The version number is written into the programs when they are built, and `-version` shows it with the commit.
+Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a wrong key, the run stops before anything is published. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
 The tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types.
 

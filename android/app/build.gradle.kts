@@ -2,6 +2,11 @@ plugins {
     id("com.android.application")
 }
 
+// The version of the release, such as v0.1.4. The number that Android compares
+// must grow with every release, so it is worked out from the same version.
+val appVersion = providers.gradleProperty("appVersion").getOrElse("dev").removePrefix("v")
+val numbers = Regex("""^(\d+)\.(\d{1,3})\.(\d{1,3})(-.*)?$""").find(appVersion)?.destructured
+
 android {
     namespace = "io.github.khuopio.lfmconnect.app"
     compileSdk = 36
@@ -10,8 +15,10 @@ android {
         applicationId = "io.github.khuopio.lfmconnect"
         minSdk = 26 // Android 8; the Makefile builds the shared core for the same
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = numbers?.let { (major, minor, fix) ->
+            major.toInt() * 1_000_000 + minor.toInt() * 1_000 + fix.toInt()
+        } ?: 1
+        versionName = appVersion
     }
     buildFeatures {
         buildConfig = true
