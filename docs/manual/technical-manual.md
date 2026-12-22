@@ -1,10 +1,10 @@
 # LFMconnect: technical manual
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
-**What it describes.** Control node and radio node version 0.1.0, and Android app 0.1.1. Everything here is what the code does today. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node and radio node as they are after release 0.1.0, and Android app 0.1.1. Everything here is what the code does today. Where release 0.1.0 itself works differently, the text says so. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -178,7 +178,7 @@ The time counts from signing in and is not extended by use. The live connection 
 | --- | --- |
 | Sign out, or a manager ends the sign-in | Deleted. Its live connection closes at once, which ends a turn |
 | New invitation | All of the user's sign-ins are deleted and connections close |
-| User disabled | Refused at once and connections close, but not deleted. If the user is enabled again, a sign-in that has not run out works again |
+| User disabled | All of the user's sign-ins are deleted and connections close at once. Enabling the user again does not bring them back. In release 0.1.0, a sign-in that had not run out worked again |
 | Control node restarts | They stay |
 
 ### Invitations
@@ -200,7 +200,7 @@ A right is always given at one place in a tree:
 | --- | --- | --- |
 | `listen` | Hearing a talkgroup and seeing its panel | The talkgroup |
 | `talk` | Talking in a talkgroup | The talkgroup |
-| `channel` | Changing a radio's channel | **The radio**, not its talkgroup |
+| `channel` | Changing a radio's channel | The radio, or the talkgroup it is in |
 | `cluster_manager` | Talkgroups, users, sign-ins and the audit log | The cluster only |
 | `radio_node_manager` | Radio nodes and enrolment codes | The cluster only |
 
@@ -214,7 +214,7 @@ The management page offers three ready-made sets, for the whole cluster or for o
 | Operator | `listen`, `talk` |
 | Dispatcher | `listen`, `talk`, `channel` |
 
-**Known gap:** a dispatcher who is limited to one talkgroup cannot change any channels. The `channel` right is stored on the talkgroup but checked against the radio. The role works fully only for the whole cluster.
+A dispatcher who is limited to one talkgroup can change the channels of the radios in it. In release 0.1.0 this did not work: such a dispatcher could not change any channel.
 
 All checks happen on the control node. The page hides what a user may not do, but that is only for convenience.
 
@@ -238,7 +238,7 @@ A browser or phone opens a WebSocket at `/ws` after signing in. It carries JSON 
 
 Either side gives up after 5 seconds without a message. The client then connects again by itself.
 
-**Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear change, the control node closes the connection and the client comes back a second or two later. **Adding a talkgroup therefore cuts the connection, and any turn, of every user who has listening rights that cover it.**
+**Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear change, the control node closes the connection and the client comes back a second or two later. If the user has lost a talkgroup, this happens at once. If the user has only gained one, the control node waits until nobody is talking in any of the user's talkgroups. In release 0.1.0 it did not wait, so adding a talkgroup could cut a turn.
 
 **Terminals.** Each connection is one dispatcher terminal in the talkgroup panels. The location or role is text that the user types. It is cut to 40 characters, kept only in memory and never written to the logs. LFMconnect does not read a device's position.
 
@@ -578,7 +578,6 @@ These things do not exist in this version. The concept plan describes the intend
 | Use of the recovery key | It is made and tested, but nothing accepts it |
 | More than one manager | If the only manager loses the phone and the saved authenticator key, nobody can manage the cluster |
 | Changing rights, deleting or renaming | A user can be disabled. Anything else stays |
-| Channel right through a talkgroup | See the known gap under [Rights](#rights) |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
 | Updating radio nodes from the control node | Install the new package by hand |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |
