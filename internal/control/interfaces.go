@@ -106,6 +106,7 @@ func (s *Server) serveNodeSetup(w http.ResponseWriter, r *http.Request) {
 			log.Warn("radio node disconnected", "why", err)
 			break
 		}
+		s.logUpdate(log, l.snapshot().Update, st.Update)
 		l.mu.Lock()
 		if st.Report != "" && l.report != nil {
 			l.report <- st.Report
@@ -153,6 +154,8 @@ type adminNode struct {
 	Computer string       `json:"computer"`
 	Cards    []radio.Card `json:"cards"`
 	Radios   []adminRadio `json:"radios"`
+	// Update is missing when there is nothing to tell.
+	Update *link.UpdateStatus `json:"update,omitempty"`
 }
 
 type adminRadio struct {
@@ -175,6 +178,9 @@ func (s *Server) adminNodes(st *store.State) []adminNode {
 			x := l.snapshot()
 			an.Online, an.Version, an.Computer = true, x.Version, x.Computer
 			an.Cards = append(an.Cards, x.Cards...)
+			if x.Update != nil && x.Update.State != link.UpdateIdle {
+				an.Update = x.Update
+			}
 		}
 		for _, r := range st.Radios {
 			if r.Node != n.ID {

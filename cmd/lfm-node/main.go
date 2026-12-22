@@ -21,7 +21,11 @@ import (
 	"github.com/khuopio/lfmconnect/internal/version"
 )
 
-const defaultMaxTX = 2 * time.Minute
+const (
+	defaultMaxTX = 2 * time.Minute
+	// updateState is written by deploy/node/image/files/common/usr/lib/lfmconnect/updater.
+	updateState = "/run/lfmconnect/update"
+)
 
 func main() {
 	if err := run(); err != nil {
@@ -42,6 +46,7 @@ func run() error {
 		showVersion = flag.Bool("version", false, "print the version, copyright and licence, and exit")
 		dir         = flag.String("data", envOr("LFM_DATA", "data-node"), "folder for the node's identity (LFM_DATA)")
 		enrolFile   = flag.String("enrol", envOr("LFM_ENROL_FILE", ""), "file with an enrolment code; it is used once and then deleted (LFM_ENROL_FILE)")
+		platform    = flag.String("platform", envOr("LFM_PLATFORM", ""), "kind of image that this node runs from, \"pc\" or \"rpi\"; the node then updates itself (LFM_PLATFORM)")
 		maxTX       = flag.Duration("max-tx", defaultMaxTX, "time-out timer: the longest single transmission of a radio")
 		cards       = flag.Bool("cards", false, "list the radio interface cards in this computer and exit; this cannot transmit")
 		release     = flag.Bool("release", false, "release PTT on the cards that were in use and exit; systemd does this after the program has stopped")
@@ -83,6 +88,9 @@ func run() error {
 	m, err := node.NewManager(id, *dir, hw, *maxTX, log)
 	if err != nil {
 		return err
+	}
+	if *platform != "" {
+		m.UpdateItself(*platform, updateState)
 	}
 	manager.Store(m)
 	return m.Run(ctx)
@@ -128,7 +136,8 @@ func keepAlive(ctx context.Context, healthy func() bool, log *slog.Logger) {
 }
 
 // identity enrols the node if there is an enrolment file, and otherwise loads
-// the identity from an earlier enrolment.
+// the identity from an earlier enrolment. A code that doesn't work must not stop
+// a node that is already enrolled.
 func identity(ctx context.Context, log *slog.Logger, dir, enrolFile string) (*node.Identity, error) {
 	if enrolFile != "" {
 		code, err := os.ReadFile(enrolFile) //nolint:gosec // the administrator chooses the file
@@ -136,6 +145,10 @@ func identity(ctx context.Context, log *slog.Logger, dir, enrolFile string) (*no
 		case err == nil:
 			id, err := node.Enrol(ctx, dir, string(code))
 			if err != nil {
+				if old, oldErr := node.LoadIdentity(dir); oldErr == nil {
+					log.Warn("the enrolment code does not work; staying enrolled as before", "error", err)
+					return old, nil
+				}
 				return nil, fmt.Errorf("enrolling: %w", err)
 			}
 			if err := os.Remove(enrolFile); err != nil {

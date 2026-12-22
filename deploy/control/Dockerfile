@@ -22,7 +22,10 @@ COPY LICENSE /LICENSE
 COPY --from=build /licences.txt /licences/libraries.txt
 COPY --from=build /usr/share/doc/ca-certificates/copyright /licences/ca-certificates.txt
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+# Updates for radio nodes, if the release has them. Their signatures are checked
+# by the nodes.
+COPY deploy/control/node-updates/ /node-updates/
 COPY --from=build /lfm-control /lfm-control
 USER 10001:10001
-ENV LFM_DATA=/data
+ENV LFM_DATA=/data LFM_NODE_UPDATES=/node-updates
 ENTRYPOINT ["/lfm-control"]

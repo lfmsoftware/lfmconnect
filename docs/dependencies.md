@@ -27,6 +27,17 @@ AndroidX, Jetpack Compose, Kotlin or Google Play services, because those are
 Apache-2.0 or closed. Android's build tools add libraries by themselves
 sometimes, so `android/app/build.gradle.kts` stops the build if there are any.
 
+## Radio node images
+
+The images for the USB stick and the Raspberry Pi's memory card are Debian 13 with
+our `lfm-node` package. Debian's packages, such as Linux, GRUB, systemd and RAUC, are
+separate programs under their own licences, which are in `/usr/share/doc` on the node.
+Two things are not free software, but may be passed on unchanged: firmware for Realtek
+network chips and updates for processors (Debian's `non-free-firmware`), and Raspberry
+Pi's boot firmware.
+`packages.txt` in each release lists all packages. [The images' page](../deploy/node/image/README.md#build-them-yourself)
+tells where their source code is.
+
 ## Logo
 
 The letters in the logo are outlines from the typeface Inter (SIL Open Font
