@@ -1,6 +1,6 @@
 # LFMconnect: talkgroup admin guide
 
-Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A talkgroup admin looks after one or more talkgroups: what they are called, whic
 
 **About this version.** The talkgroup admin role is proposed in the design but does not exist in the test version. Until it does, a cluster manager makes these changes. Use this guide today to plan your talkgroups and to ask for the right changes.
 
-**Which release.** The guide describes release 0.1.3. Releases 0.1.0 and 0.1.1 cannot change the access of an existing user, and do not have the network type TEST or the parrot.
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 cannot change the access of an existing user, and do not have the network type TEST or the parrot.
 
 ## What the role covers
 
@@ -18,6 +18,7 @@ A talkgroup admin looks after one or more talkgroups: what they are called, whic
 | Rename or remove a talkgroup | Not possible | Talkgroup admin |
 | Give a new user access | Cluster manager | Talkgroup admin |
 | Change or remove a user's access | Cluster manager | Talkgroup admin |
+| Set the talk time limit | Cluster manager | Not decided |
 | Add a parrot to a test talkgroup | Cluster manager | Not decided |
 | Let several people talk at once | Not possible | Talkgroup admin |
 | Turn on recording | Not possible | Master sysop |
@@ -81,6 +82,10 @@ For an existing user, choose **Change access** in the **Users** table instead. I
 2. One of them talks. The other should hear it and see the talker's cluster handle.
 3. If the group has a radio, check that it shows **ready**, and then **transmitting** while someone talks.
 4. Ask someone who should *not* have access to check that they cannot see the group.
+
+### Choose the talk time limit
+
+Each call ends at the talkgroup's talk time limit, so that a stuck button cannot block the group. It is 1 minute at first. A cluster manager can choose 15 seconds to 3 minutes for you. Think of your longest ordinary message, and tell the members the limit. A radio can have a shorter limit of its own, and the smallest one counts for everyone.
 
 ### Use a test talkgroup
 
