@@ -10,8 +10,8 @@ android {
         applicationId = "io.github.khuopio.lfmconnect"
         minSdk = 26 // Android 8; the Makefile builds the shared core for the same
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
     buildFeatures {
         buildConfig = true

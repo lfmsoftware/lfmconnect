@@ -22,6 +22,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -174,7 +175,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
         new Thread(() -> {
             String error = null;
             try {
-                client.login(user, secret, oneTime);
+                client.login(user, secret, oneTime, Build.MODEL);
             } catch (Exception e) {
                 error = sentence(e.getMessage());
             }
@@ -190,7 +191,8 @@ public final class MainActivity extends Activity implements ServiceConnection {
             service.settings().edit().putString("name", user).putString("certificate", certificate).apply();
             password.setText("");
             code.setText("");
-            service.listen(client);
+            service.signedIn(client);
+            getSystemService(InputMethodManager.class).hideSoftInputFromWindow(code.getWindowToken(), 0);
             askPermissions();
             return;
         }

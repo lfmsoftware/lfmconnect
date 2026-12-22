@@ -51,14 +51,17 @@ func newPhone(t *testing.T, s *Server, handle string) *testPhone {
 		t.Fatal(err)
 	}
 	eventually(t, "the certificate is refused", func() bool {
-		if p.Login(handle, testPassword, "") == nil {
+		if p.Login(handle, testPassword, "", "Test phone") == nil {
 			t.Fatal("signed in although the certificate is not trusted")
 		}
 		return p.UntrustedCertificate() != ""
 	})
 	p.TrustCertificate(p.UntrustedCertificate())
-	if err := p.Login(handle, testPassword, ""); err != nil {
+	if err := p.Login(handle, testPassword, "", "Test phone"); err != nil {
 		t.Fatal(err)
+	}
+	if days := time.Until(time.Unix(p.SessionExpires(), 0)).Hours() / 24; days < 29 || days > 31 {
+		t.Errorf("the sign-in lasts %.1f days, want 30", days)
 	}
 	p.Start()
 	done := make(chan struct{})

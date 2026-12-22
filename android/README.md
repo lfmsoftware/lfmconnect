@@ -19,6 +19,7 @@ large talk button for the chosen talkgroup.
 | --- | --- |
 | `MainActivity.java` | The screen |
 | `RadioService.java` | Keeps the connection and sound running in the background |
+| `Vault.java` | Keeps the sign-in, encrypted |
 | `Sound.java` | Loudspeaker, microphone, tones and sharing the sound with other apps |
 
 ## Build
@@ -41,6 +42,12 @@ permission to install apps from that source. Or use
 
 Only a debug build can accept a control node's self-signed certificate. It shows
 the certificate's fingerprint and asks first.
+
+## Signing in
+
+A sign-in lasts 30 days, or 12 hours for a user with management rights. The app
+warns a day (or an hour) before it ends. When it has ended, or a manager has
+ended it, the app stops listening and says so with a notification.
 
 ## Safety rules
 
