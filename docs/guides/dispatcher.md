@@ -1,12 +1,12 @@
 # LFMconnect: dispatcher guide
 
-Version 0.8 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. The test version has only simulated radios, so do not rely on it for real operations.
 
-**Which release.** The guide describes the release after 0.1.0. Release 0.1.0 does not have the parrot, the installation of the page as an app, or the control node's version at the top of the page.
+**Which release.** The guide describes release 0.1.2. Releases 0.1.0 and 0.1.1 do not have the parrot, the installation of the page as an app, or the control node's version at the top of the page.
 
 ## Words you will meet
 
