@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Package store keeps the cluster's configuration as a log of signed changes.

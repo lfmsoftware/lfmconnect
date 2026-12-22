@@ -1,4 +1,7 @@
 #cloud-config
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
 # LFMconnect control node on a new Debian 13 cloud server.
 #
 # Change the five values marked CHANGE, then paste the whole file as the
@@ -105,6 +108,9 @@ write_files:
 
   - path: /etc/lfmconnect/compose.yaml
     content: |
+      # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+      # SPDX-License-Identifier: GPL-2.0-or-later
+      #
       # Runs one control node. Works with Docker Compose and Podman Compose.
       # Settings are read from control.env in the same folder.
       name: lfmconnect

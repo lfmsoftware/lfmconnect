@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Command lfm-node runs an LFMconnect radio node.
@@ -38,7 +38,7 @@ func envOr(name, value string) string {
 
 func run() error {
 	var (
-		showVersion = flag.Bool("version", false, "print the version and exit")
+		showVersion = flag.Bool("version", false, "print the version, copyright and licence, and exit")
 		dir         = flag.String("data", envOr("LFM_DATA", "data-node"), "folder for the node's identity (LFM_DATA)")
 		enrolFile   = flag.String("enrol", envOr("LFM_ENROL_FILE", ""), "file with an enrolment code; it is used once and then deleted (LFM_ENROL_FILE)")
 		driver      = flag.String("driver", envOr("LFM_DRIVER", "simulated"), "radio interface driver; only \"simulated\" exists so far (LFM_DRIVER)")
@@ -49,6 +49,7 @@ func run() error {
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("lfm-node", version.String())
+		fmt.Println(version.Notice)
 		return nil
 	}
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))

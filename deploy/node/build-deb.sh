@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Builds the radio node's Debian package.
@@ -39,7 +39,7 @@ Upstream-Name: LFMconnect
 Source: https://github.com/khuopio/lfmconnect
 
 Files: *
-Copyright: 2026 Kauto Huopio OH2LFM
+Copyright: © 2026 Kauto Huopio OH2LFM
 License: GPL-2.0-or-later
  LFMconnect is free software: you can redistribute it and/or modify it under
  the terms of the GNU General Public License as published by the Free Software
@@ -51,7 +51,11 @@ License: GPL-2.0-or-later
  A PARTICULAR PURPOSE. See the GNU General Public License for more details.
  .
  The full text is in /usr/share/common-licenses/GPL-2.
+ .
+ The program also contains libraries of others. Their licences are in
+ /usr/share/doc/lfm-node/libraries.txt.
 EOF
+GOOS=linux GOARCH=$arch deploy/licences.sh ./cmd/lfm-node >"$root/usr/share/doc/lfm-node/libraries.txt"
 
 # A computer that hangs is restarted by its hardware watchdog, if it has one.
 mkdir -p "$root/usr/lib/systemd/system.conf.d" "$root/usr/lib/sysusers.d" "$root/DEBIAN"

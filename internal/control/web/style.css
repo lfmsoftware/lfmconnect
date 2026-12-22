@@ -1,4 +1,4 @@
-/* SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+/* SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
    SPDX-License-Identifier: GPL-2.0-or-later */
 
 :root {
@@ -14,6 +14,8 @@ header h1 { font-size: 1.1rem; margin: 0; display: flex; align-items: center; ga
 /* The picture is square with empty space around it, so the top and bottom are cut off. */
 header img { width: 5.5rem; height: 3rem; margin-left: -.6rem; object-fit: cover; }
 header .space { flex: 1; }
+footer { max-width: 72rem; margin: 0 auto; padding: 0 1rem 1rem; font-size: .85rem; color: var(--dim); }
+footer p { margin: .3rem 0; max-width: 45rem; } a { color: var(--accent); }
 main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
 h2 { font-size: 1.15rem; margin: 0; }
 h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
