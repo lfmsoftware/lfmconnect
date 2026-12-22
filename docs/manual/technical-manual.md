@@ -6,7 +6,7 @@ Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.2.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.1.3. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
