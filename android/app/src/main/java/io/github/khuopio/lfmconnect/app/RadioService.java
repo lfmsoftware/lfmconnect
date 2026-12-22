@@ -110,6 +110,17 @@ public final class RadioService extends Service {
         screen = s;
     }
 
+    /** Whether a tone tells that the user can talk. The refusal tones cannot be turned off. */
+    boolean permitTone() {
+        return settings.getBoolean("permitTone", true);
+    }
+
+    /** Plays the tone once when it is turned on, so that the user knows it. */
+    void setPermitTone(boolean on) {
+        settings.edit().putBoolean("permitTone", on).apply();
+        if (on && listening()) sound.permitTone();
+    }
+
     SharedPreferences settings() {
         return settings;
     }
@@ -343,7 +354,7 @@ public final class RadioService extends Service {
             post(() -> {
                 if (talk != Talk.ASKING) return;
                 talk = Talk.TALKING;
-                sound.permitTone();
+                if (permitTone()) sound.permitTone();
             });
         }
 

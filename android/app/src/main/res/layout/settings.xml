@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+     SPDX-License-Identifier: GPL-2.0-or-later -->
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="8dp">
+
+        <Switch
+            android:id="@+id/permit_tone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:text="@string/permit_tone"
+            android:textColor="@color/text"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="8dp"
+            android:text="@string/permit_tone_help"
+            android:textColor="@color/dim"
+            android:textSize="14sp" />
+
+        <Button
+            android:id="@+id/settings_place"
+            style="@style/SettingsRow"
+            android:text="@string/place" />
+
+        <Button
+            android:id="@+id/settings_about"
+            style="@style/SettingsRow"
+            android:text="@string/about" />
+
+        <Button
+            android:id="@+id/sign_out"
+            style="@style/SettingsRow"
+            android:text="@string/sign_out" />
+    </LinearLayout>
+</ScrollView>
