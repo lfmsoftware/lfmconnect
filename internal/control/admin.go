@@ -326,6 +326,10 @@ func (s *Server) disableUser(w http.ResponseWriter, r *http.Request, u store.Use
 	}
 	handle := s.store.State().Users[req.User].Handle
 	if s.commit(w, u, store.RightClusterManager, store.Change{SetDisabled: &req}, action, handle) {
+		// Otherwise the old sign-ins would work again if the user is enabled.
+		if err := s.sessions.EndUser(req.User); err != nil {
+			s.log.Error("could not delete a sign-in", "error", err)
+		}
 		writeJSON(w, struct{}{})
 	}
 }

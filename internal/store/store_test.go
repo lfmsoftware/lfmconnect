@@ -137,6 +137,21 @@ func TestRightsFollowTheTree(t *testing.T) {
 	}
 }
 
+func TestChannelRightOnOneTalkgroupCoversItsRadios(t *testing.T) {
+	s := founded(t, t.TempDir())
+	u := user("group", []string{NetworkRHA68}, Grant{"talkgroup:r", RightChannel})
+	commit(t, s, Change{AddUser: &u})
+	for id, tg := range map[string]string{"in": "r", "out": "r2"} {
+		commit(t, s, Change{AddRadio: &Radio{ID: id, Name: id, Network: NetworkRHA68, Talkgroup: tg}})
+	}
+	if !s.State().CanRadio(u.ID, RightChannel, "in") {
+		t.Error("the radio of the user's talkgroup is refused")
+	}
+	if s.State().CanRadio(u.ID, RightChannel, "out") || s.State().CanRadio(u.ID, RightTalk, "in") {
+		t.Error("the right covers too much")
+	}
+}
+
 func TestInvalidChangesAreRefused(t *testing.T) {
 	s := founded(t, t.TempDir())
 	refuse(t, s, "a HAM radio in an RHA68 talkgroup",
