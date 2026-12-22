@@ -1,7 +1,8 @@
 # LFMconnect
 
 Distributed RoIP controller infrastructure: small radio nodes connect radios to
-a control cluster, and people listen, talk and manage from a web browser.
+a control cluster, and people listen, talk and manage from a web browser or an
+Android phone.
 
 **Status:** early development. One control node, simulated radios and the web
 dispatcher work together. Real radio interface cards are not supported yet. Try
@@ -13,6 +14,7 @@ it with [the test setup](docs/test-setup.md).
 | --- | --- | --- |
 | Control node | `lfm-control` | Signs users in, routes talkgroup audio, decides who may transmit, serves the web dispatcher |
 | Radio node | `lfm-node` | Sits next to a radio and handles its audio, PTT, squelch and channel through a radio interface card |
+| Android app | `android/` | A mobile dispatcher terminal: listen, talk and change channels |
 
 ## Build and test
 
@@ -27,12 +29,16 @@ make check   # linters and tests, before a pull request
 `make build-all` builds for x86-64 (such as the Dell Wyse 3040) and arm64
 (Raspberry Pi). Each program is one file that needs no other libraries.
 
+The Android app is built separately. See [android/README.md](android/README.md).
+
 ## Folders
 
 | Folder | Contents |
 | --- | --- |
 | `cmd/` | One folder per program |
 | `internal/` | Shared code |
+| `phone/` | Shared core of the phone apps: connection, talk rules and audio |
+| `android/` | The Android app |
 | `deploy/control/` | Installing a control node (container) |
 | `deploy/node/` | Installing a radio node (Debian) |
 | `docs/` | Developer documentation |
