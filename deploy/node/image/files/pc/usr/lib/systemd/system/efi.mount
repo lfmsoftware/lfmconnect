@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[Unit]
+Description=Boot loader
+Before=lfm-boot.service
+
+[Mount]
+What=/dev/disk/by-partlabel/lfm-esp
+Where=/efi
+Type=vfat
+Options=noatime,sync,umask=0077,nodev,nosuid,noexec
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=lfm-boot.service

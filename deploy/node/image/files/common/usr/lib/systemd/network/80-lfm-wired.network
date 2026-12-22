@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The system partition is read-only, so the machine ID changes at every start.
+# The hardware address keeps the node's IP address the same.
+[Match]
+Type=ether
+Kind=!*
+
+[Network]
+DHCP=yes
+
+[DHCPv4]
+ClientIdentifier=mac
+
+[DHCPv6]
+DUIDType=link-layer

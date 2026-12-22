@@ -9,6 +9,16 @@ const table = (heads, rows) => el('div', { className: 'scroll' }, el('table', {}
   el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
   el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', {}, c ?? '')))))));
 
+// What the state of a radio node's update means.
+const UPDATE = {
+  downloading: (v) => `downloading ${v}`,
+  installing: (v) => `installing ${v}`,
+  ready: (v) => `${v} is installed and starts when all radios have been quiet for 10 minutes`,
+  restarting: (v) => `restarting into ${v}`,
+  trial: (v) => `trying ${v}`,
+  failed: (v) => `${v} did not work, so this is the previous version again`,
+};
+
 async function run(f) {
   say('');
   try { await f(); } catch (e) { say(e.message); }
@@ -145,6 +155,7 @@ function nodeCard(d, n) {
   const free = n.cards.filter((c) => !used.includes(c.id));
   const parts = [el('h2', {}, n.name),
     el('p', { className: 'dim' }, [state, n.computer, n.version && `version ${n.version}`].filter(Boolean).join(' · ')),
+    n.update ? el('p', {}, `Update: ${UPDATE[n.update.state]?.(n.update.version) ?? n.update.state}`) : null,
     n.radios.length ? table(['Radio', 'Talkgroup', 'State', 'Interface card', ''], rows)
       : el('p', {}, 'No radio has been set up, so this node cannot transmit.')];
   if (free.length) {

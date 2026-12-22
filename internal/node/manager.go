@@ -129,7 +129,10 @@ type Manager struct {
 	maxTX time.Duration
 	log   *slog.Logger
 
-	mu     sync.Mutex
+	mu sync.Mutex
+	// updates is nil on nodes that do not update themselves.
+	updates *Updater
+
 	radios map[string]*runner
 	order  []string
 	// stopping holds radios that have been told to stop but may still use
@@ -161,6 +164,14 @@ func NewManager(id *Identity, dir string, hw Hardware, maxTX time.Duration, log 
 	return &Manager{id: id, dir: dir, hw: hw, maxTX: maxTX, log: log, radios: map[string]*runner{}}, nil
 }
 
+// UpdateItself lets the node install new versions. platform names its image, and
+// stateFile is where the system's installer reports. Call it before Run.
+func (m *Manager) UpdateItself(platform, stateFile string) {
+	m.updates = &Updater{
+		Platform: platform, Inbox: filepath.Join(m.dir, "update"), StateFile: stateFile, Busy: m.Busy, Log: m.log,
+	}
+}
+
 // Run keeps the node connected until ctx ends. It releases PTT on every radio
 // before it returns.
 func (m *Manager) Run(ctx context.Context) error {
@@ -169,6 +180,11 @@ func (m *Manager) Run(ctx context.Context) error {
 		return err
 	}
 	defer m.stopAll()
+	if u := m.updates; u != nil {
+		u.Address, u.Client = m.id.Address, client
+		u.Linked(false)
+		go u.Run(ctx)
+	}
 	stayConnected(ctx, m.log, func() error { return m.connect(ctx, client) })
 	return nil
 }
@@ -194,6 +210,10 @@ func (m *Manager) connect(ctx context.Context, client *http.Client) error {
 	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(link.MaxSetup)
 	m.log.Info("connected to the control node", "address", m.id.Address)
+	if m.updates != nil {
+		m.updates.Linked(true)
+		defer m.updates.Linked(false)
+	}
 
 	ctx, cancel := context.WithCancelCause(ctx)
 	defer cancel(nil)
@@ -245,6 +265,9 @@ func (m *Manager) connect(ctx context.Context, client *http.Client) error {
 		case s := <-setups:
 			if s.Radios != nil {
 				m.apply(s.Radios)
+			}
+			if s.Update != nil && m.updates != nil {
+				m.updates.Offer(ctx, *s.Update)
 			}
 			if s.Watch {
 				watched = time.Now()
@@ -428,6 +451,10 @@ func (m *Manager) State() link.NodeState {
 	s := link.NodeState{Version: version.Version, Computer: computer(), Cards: m.hw.Cards(), Radios: []link.RadioState{}}
 	for _, r := range m.each(false) {
 		s.Radios = append(s.Radios, r.state())
+	}
+	if m.updates != nil {
+		u := m.updates.Status()
+		s.Platform, s.Update = m.updates.Platform, &u
 	}
 	return s
 }

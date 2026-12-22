@@ -517,7 +517,7 @@ The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a p
 
 ### Radio node computer
 
-The Debian package `lfm-node` installs the program, the service and its settings. It works on Debian 13 and 64-bit Raspberry Pi OS.
+The Debian package `lfm-node` installs the program, the service and its settings. It is in the ready-made images, and works on Debian 13 and 64-bit Raspberry Pi OS. A node where only the package is installed does not update itself.
 
 - The service runs as its own user, `lfm-node`, with only the `audio` group added. systemd shuts it out of almost everything else on the computer.
 - A udev rule, `70-lfm-node.rules`, gives this user the control lines of C-Media cards.
@@ -525,7 +525,29 @@ The Debian package `lfm-node` installs the program, the service and its settings
 - It restarts 5 seconds after stopping, for as long as it takes.
 - If the computer has a hardware watchdog, systemd uses it to restart a computer that hangs for 30 seconds.
 
-`deploy/node/make-installer.sh` makes a USB installer from Debian's own image. It answers Debian's questions, uses the internal disk (it asks if there are several), installs the package and leaves the enrolment code in place. The computer gets a firewall that lets nothing in, automatic security updates and no SSH. The local account is `lfmadmin`, with a password that the script prints once. On a Dell Wyse 3040, the installer also turns off a driver that can hang the restart.
+**The ready-made images** are the usual way to install a node. One is for a USB stick that installs small x86-64 computers with UEFI, and one is a memory card for the Raspberry Pi 4 and 5. One image fits every node, and it holds no code, password or name of any network.
+
+- The system is Debian 13 with the `lfm-node` package, in a read-only file system. The Raspberry Pi image uses Raspberry Pi's own kernel and firmware.
+- There are two system partitions, A and B, so that a new version never overwrites the one that runs. What must stay is in the partition `/data`: the node's key in `/data/node`, and the state of updates in `/data/system`. The log is in memory only.
+- The enrolment code is taken from the drive LFMCONNECT, or from any USB stick, at the start, and deleted from there.
+- The firewall lets nothing in, there is no SSH, and nobody can sign in at the keyboard. A file `admin-password.txt` on a USB stick at the start sets a password for the local account `lfmadmin`, on the second console (Alt+F2). A password shorter than 12 characters is ignored.
+- The USB stick's installer shows the internal disks and writes nothing before somebody types `ERASE`.
+- On a Dell Wyse 3040, the image turns off a driver that can hang the restart. Other models are not affected.
+
+### Updates of radio nodes
+
+This concerns nodes installed from an image. The control node's container has the update files of its own release in `/node-updates`.
+
+1. A node tells its version and platform (`pc` or `rpi`) on the setup link. If the control node has a newer version for that platform, it offers it in the node's settings. One node at a time gets a turn, and the turn ends when the node runs the new version, when the update failed, or after 10 minutes without connection. **A node that does not come back after its restart keeps the turn**, so that a bad version cannot take down one node after another. The others wait until it is back or the control node is restarted. They also wait while a node with a very busy radio finds no quiet time.
+2. The node fetches the file with `GET /v1/update`, at 500 kB/s at most, and goes on from where it was if the connection breaks. The program has no rights to change the system: it leaves the file in `/data/node/update`.
+3. `/usr/lib/lfmconnect/updater`, which runs as root, moves the file out of the program's reach and gives it to RAUC. RAUC checks the signature against the certificate in the image, and that the file is for this platform. The updater refuses everything but newer versions. RAUC then writes the partition that is not in use.
+4. When every radio has been quiet for 10 minutes, the updater stops the program, which releases PTT, and restarts the computer into the new version.
+5. The new version is on trial. It must reach the control node within 15 minutes and stay connected for half a minute. Only then is it kept. Otherwise the computer restarts into the previous version. It also does so if the new version does not start at all, or the power is cut during the trial.
+6. After a failure, no node is offered that version for 24 hours. The control node remembers this also when the failed node is not connected, but not after its own restart. A newer version is offered at once.
+
+On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once (*tryboot*, which a Raspberry Pi 4 has only with a bootloader from 25 November 2022 or later), and the updater changes the lasting choice only when the version is kept.
+
+**The control node cannot make its own updates for nodes**, because it does not have the key that signs them. The key belongs to the project and is used only when a release is built. [The images' own page](../../deploy/node/image/README.md) tells how the images are built, and how the key is made and kept.
 
 ## Settings reference
 
@@ -547,6 +569,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | `LFM_TLS_CERT` | `-tls-cert` | Empty | Certificate file for the web address, instead of Let's Encrypt. Restart after replacing the file |
 | `LFM_TLS_KEY` | `-tls-key` | Empty | Key file for `LFM_TLS_CERT` |
 | `LFM_TRUSTED_PROXIES` | `-trusted-proxies` | Empty | Networks, such as `192.0.2.0/24`, whose `X-Forwarded-For` header is believed. Leave it empty without a proxy of your own |
+| `LFM_NODE_UPDATES` | `-node-updates` | Empty | Folder with the update files for radio nodes, `/node-updates` in the container. Without it, the nodes are not updated |
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
@@ -559,7 +582,8 @@ On an installed node, set these in `/etc/lfmconnect/node.env` and run `sudo syst
 | Variable | Flag | Default | What it does |
 | --- | --- | --- | --- |
 | `LFM_DATA` | `-data` | `data-node` | Folder for `node.json`. The service uses `/var/lib/lfmconnect` |
-| `LFM_ENROL_FILE` | `-enrol` | Empty | File with an enrolment code. Deleted after use |
+| `LFM_ENROL_FILE` | `-enrol` | Empty | File with an enrolment code. Deleted after use. If the code does not work, a node that is already enrolled stays as it was |
+| `LFM_PLATFORM` | `-platform` | Empty | The kind of image that the node runs from, `pc` or `rpi`. The node then updates itself. Only the images set it |
 | None | `-max-tx` | `2m` | Time-out timer of every radio. It can be set only here, not from the control node |
 | None | `-cards` | | Lists the interface cards of this computer and stops. It cannot transmit |
 | None | `-release` | | Releases PTT on the cards that were in use and stops. For systemd |
@@ -601,7 +625,7 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `POST /api/admin/radios/remove` | Radio node manager | Removes a radio |
 | `POST /api/admin/radios/test` | Radio node manager | Transmits a tone for 5 seconds |
 
-The setup wizard has its own address and three requests: `POST /api/setup/manager`, `POST /api/setup/recovery` and `POST /api/setup/finish`. The radio node port has three: `POST /v1/enrol`, `GET /v1/setup` and `GET /v1/node`.
+The setup wizard has its own address and three requests: `POST /api/setup/manager`, `POST /api/setup/recovery` and `POST /api/setup/finish`. The radio node port has four: `POST /v1/enrol`, `GET /v1/setup`, `GET /v1/node` and `GET /v1/update`, which sends an update file.
 
 ## Times and limits
 
@@ -629,6 +653,9 @@ These values are part of the code and cannot be set. The last column is the exac
 | Time between looks at the squelch | 40 ms | `internal/radio/cmedia/port.go` | `pollEvery = 40 * time.Millisecond` |
 | Test transmission | 5 s | `internal/control/interfaces.go` | `testLength = 5 * time.Second` |
 | Voice bit rate, radio node | 32 kbit/s | `internal/node/agent.go` | `voiceBitrate = 32000` |
+| Quiet time before a radio node restarts into an update | 10 min | `internal/node/update.go` | `updateQuiet = 10 * time.Minute` |
+| Connection lost during a download, until the turn ends | 10 min | `internal/control/updates.go` | `updateGiveUp = 10 * time.Minute` |
+| Time before a failed update is tried again | 24 h | `internal/link/update.go` | `RetryUpdateAfter = 24 * time.Hour` |
 | Longest wait before a radio node tries again | 15 s | `internal/node/agent.go` | `maxBackoff = 15 * time.Second` |
 | Sign-in | 12 h | `internal/auth/session.go` | `SessionLife = 12 * time.Hour` |
 | Sign-in on a phone | 30 days | `internal/auth/session.go` | `PhoneSessionLife = 30 * 24 * time.Hour` |
@@ -663,6 +690,8 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `browser disconnected` | Control | `why` gives the reason. Phones are called browsers here too |
 | `not repeating more radio calls for now` | Control | The parrot answered 5 radio calls in a row. A radio may be hearing a parrot |
 | `radio node connected`, `radio node disconnected` | Control | With the address, or the reason |
+| `found an update for radio nodes` | Control | The container has an update file for this platform |
+| `offering an update`, `update of the radio node` | Control | A node's update, with its state: downloading, installing, ready, restarting, trial or failed |
 | `refused an enrolment` | Control | The code was used, replaced or too old |
 | `refused to connect network types` | Control | A member of the wrong network type was kept out |
 | `not connected to the control node` | Radio | With the error, and when it tries again |
@@ -685,11 +714,13 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `usb-cards` | The driver for interface cards, with Debian's real kernel in a virtual machine and a simulated USB card |
 | `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
 
+When the images' files change, two more jobs (`node-images.yml`) build both images and sign an update with a throwaway key.
+
 New versions are made on GitHub: **Actions**, **Create new LFMconnect version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
 
 A release that is published by hand on GitHub still works, but nothing checks it first.
 
-Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. The same happens with a key whose fingerprint is not the one in `android/signing-certificate.sha256`, because phones accept an update only if it is signed with the same key. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The version number is written into the programs when they are built, and `-version` shows it with the commit.
+Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. The same happens with a key whose fingerprint is not the one in `android/signing-certificate.sha256`, because phones accept an update only if it is signed with the same key. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The radio node images are built for both platforms in the same way, and their updates are signed with the secrets `NODE_UPDATE_KEY` and `NODE_UPDATE_KEY_PASSWORD`. Without them, the release has no images, and the container has no updates. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
 Most tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types. `deploy/node/test-usb.sh` tests the C-Media driver: it starts a virtual machine with a CM119 made of software, and checks sound in both directions, PTT, squelch, unplugging, and that PTT is released after a crash. It also runs for arm64, slowly. **No test replaces a real card and a real radio.**
 
@@ -717,7 +748,8 @@ These things do not exist in this version. The concept plan describes the intend
 | More than one manager | If the only manager loses the phone and the saved authenticator key, nobody can manage the cluster |
 | Changing management rights, renaming, and removing users or talkgroups | A user can be disabled, and their other rights changed. Radio nodes and radios can be removed |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
-| Updating radio nodes from the control node | Install the new package by hand |
+| Updating radio nodes that were not installed from an image | Install the new package by hand |
+| A test of the images on real computers | They have been tried only in virtual machines |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |
 | Repeaters and full duplex | The driver interface allows for them. The talk rules do not |
 | Audio to radio nodes over UDP | It uses TCP, which can delay audio on a bad network |

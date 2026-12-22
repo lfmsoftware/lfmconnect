@@ -42,3 +42,7 @@ Thumbs.db
 # Local Go workspace
 go.work
 go.work.sum
+
+# Built images and updates
+*.raucb
+*.img.xz
