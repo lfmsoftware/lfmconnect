@@ -156,7 +156,7 @@ write_files:
       docker compose --env-file control.env pull
       systemctl restart lfm-control
       docker image prune -f >/dev/null
-      echo "Running. Follow the log with: journalctl -fu lfm-control"
+      echo "Running. Follow the log with: sudo journalctl -fu lfm-control"
 
 package_update: true
 package_upgrade: true
