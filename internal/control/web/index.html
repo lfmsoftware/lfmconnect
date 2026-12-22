@@ -48,6 +48,26 @@
       <p class="dim" id="hint">Hold a talk button to talk. The space bar talks to the selected talkgroup.</p>
       <label class="place">Location or role, shown to the other dispatchers
         <input id="place" maxlength="40" placeholder="Station 2, or Shift leader" autocomplete="off"></label>
+      <details id="sound">
+        <summary>Sound settings</summary>
+        <div class="card settings">
+          <div>
+            <label>Microphone <select id="mic"></select></label>
+            <label>Microphone level <input id="mic-level" type="range" min="0.1" max="3" step="0.1"></label>
+            <label>Your voice <meter id="mic-meter" min="0" max="1" low="0.5" high="0.95" optimum="0.8"></meter></label>
+            <button id="test-mic" type="button">Test microphone</button>
+            <p class="dim">Speak normally and set the level so that the bar stays in the green. The test plays your voice back to you only.</p>
+          </div>
+          <div>
+            <label>Speaker <select id="speaker"></select></label>
+            <p id="no-speaker" class="dim" hidden>This browser cannot choose the speaker. Choose it in the computer's own sound settings.</p>
+            <label>Volume of everything <input id="volume" type="range" min="0" max="1" step="0.05"></label>
+            <button id="test-speaker" type="button">Test speaker</button>
+            <button id="more-speakers" type="button" hidden>Other speakers…</button>
+            <p class="dim">These choices are kept on this computer. Each talkgroup also has its own volume.</p>
+          </div>
+        </div>
+      </details>
       <div id="tiles" class="grid"></div>
       <p id="empty" class="card" hidden>You have no talkgroups yet. Ask a cluster manager for access.</p>
     </section>
