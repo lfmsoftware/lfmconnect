@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.11 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.12 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.2.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.4.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -376,9 +376,90 @@ All audio is Opus at 48 kHz in packets of 20 ms. The control node never decodes 
 | 7 | The radio node decodes it and hands it to the driver | The browser evens out the timing, decodes and plays |
 
 - **Encryption.** Browser and phone audio uses SRTP with keys agreed over DTLS. Radio node audio travels inside TLS. The control node itself handles the audio unencrypted, so it must be trusted.
-- **Bandwidth.** A radio or phone that talks produces 32 kbit/s, which is about 50 kbit/s with the packets' overhead. This is calculated, not measured. A listener gets one such stream for each talkgroup where someone is talking. Silence uses almost nothing.
-- **Pauses.** Packets are sent only while someone talks. The control node lets the packets' clock run on through silence, so that a browser does not take the pause for network delay.
-- **Limits on the radio side.** Audio to the radio node uses TCP, so a lost packet delays the ones after it. The radio node does not cover up missing packets, and evens out the timing only at the start of a transmission. The control node keeps at most 50 packets (1 second) waiting for a slow node and drops the rest.
+- **Bandwidth.** A call needs about 60 kbit/s, see [Network traffic](#network-traffic).
+- **Pauses.** The control node, radio nodes and the app send audio only while someone talks. The web page sends silence in between, and the control node throws it away. The control node lets the packets' clock run on through silence, so that a browser does not take the pause for network delay.
+- **Limits on the radio side.** Audio to the radio node uses TCP, so a lost packet delays the ones after it. The radio node does not cover up missing packets, and evens out the timing only at the start of a transmission and after a gap. The control node keeps at most 50 packets (1 second) waiting for a slow node and drops the rest.
+
+## Network traffic
+
+A call needs about 60 kbit/s in one direction. That is little for any modern connection. How steady the connection is matters more than how fast it is.
+
+### How much each connection carries
+
+The figures are measured with the code of release 0.4.0 and count whole IP packets, with TLS, TCP and UDP included. The speech was synthetic. *Down* is from the control node, and *up* is towards it.
+
+| Connection | Idle, down / up | While the user or radio hears a call | While the user or radio talks |
+| --- | --- | --- | --- |
+| Radio node with 1 radio | 7 / 8 kbit/s | 71 / 17 kbit/s | 15 / 73 kbit/s |
+| Radio node with 4 radios | 27 / 27 kbit/s | 91 / 35 kbit/s | 35 / 92 kbit/s |
+| Android app, 1 talkgroup | 7 / 5 kbit/s | 62 / 5 kbit/s | 8 / 60 kbit/s |
+| Web page, 1 talkgroup | 13 / 45 kbit/s | 68 / 45 kbit/s | 14 / 61 kbit/s |
+
+For a radio node, the middle column is a radio that transmits, and the last one a radio that receives.
+
+- **Where it comes from.** Opus takes 32 kbit/s. The rest is the packing of 50 small packets a second. When nobody talks, what remains is mostly the heartbeats, five a second in each direction for every radio and every client.
+- **The web page sends all the time.** Its microphone track is silent while nobody talks, but the browser still sends about 40 kbit/s of silence. The app sends no audio while it is quiet.
+- **Several calls at once.** Each talkgroup where someone talks adds one stream of about 55 kbit/s to a listener. Each further radio on a node adds about 6 kbit/s in both directions. Nine more talkgroups added 6 kbit/s to the app's upload.
+- **The control node** carries the sum of all connections. It sends one stream to every listener: with 20 listeners, one call is a little over 1 Mbit/s of upload.
+- **Starting the page** loads about 0.13 MB from the control node.
+- **An update of a radio node** is the largest transfer: 188 MB for a PC and 96 MB for a Raspberry Pi in release 0.4.0. At 500 kB/s, or 4 Mbit/s, it takes about 6 or 3 minutes at the least. One node downloads at a time. The download does not wait for a quiet moment, so it can disturb a call on a slow connection.
+
+Data for a month of 30 days, calculated from the measurements, both directions together:
+
+| Connection | Idle for a month | Each hour of calls adds |
+| --- | --- | --- |
+| Radio node with 1 radio | 5 GB | 0.03 GB |
+| Android app | 4 GB | 0.03 GB |
+| Web page, open all the time | 19 GB | 0.03 GB or less |
+
+### Over a satellite connection such as Starlink
+
+**In short:** Starlink has far more speed than needed. Listening works well, and talking from the app mostly works. A radio node works too, but its audio breaks up for a moment now and then, and its transmitter can drop out briefly in the middle of a call. Do not make Starlink the only connection of an important radio node before its audio uses UDP. This has been tested on a simulated connection only, never on a real Starlink.
+
+**What is published about Starlink**
+
+| Property | Published value | What it means here |
+| --- | --- | --- |
+| Delay, there and back | Median 45 ms among the users of one program [1]. From Oulu, 85 ms to Helsinki and 55 ms to Frankfurt, against 15 and 33 ms on a fixed network, in 2024 [2] | Well within the limits, which are 700 to 800 ms |
+| Lost packets | About 1.4 %, mostly when the dish changes satellite [3] | The main problem, see the test |
+| Changes of satellite | The network is rearranged every 15 seconds [4]. A change can add 80 to 100 ms for a moment [3] | The main problem, see the test |
+| Upload | Median above 19.9 Mbit/s in Oulu in 2024 [2] | More than 200 times what one call needs |
+| Address | Shared with others (CGNAT). Nothing can connect in from outside. Business plans can have a public address [5] | Radio nodes, pages and phones only connect out, so they need nothing. **A control node cannot be behind it** without a public address |
+
+**What the test showed.** A program between the control node and the other end delayed and dropped packets. Each case had four or six calls of 50 seconds in each direction. The delay was about 48 ms there and back, and for half a second in every 15 it was 90 ms longer in each direction. The published figures do not tell how the losses are spread over time, so the test had two kinds of the same size, a little over 1 % in all:
+
+| | Losses spread evenly | Losses mostly at the changes of satellite |
+| --- | --- | --- |
+| App, listening | No interruptions | No interruptions |
+| App, talking | 4 of 4 calls went through | 5 of 6 calls went through, and 1 was cut |
+| Radio node, transmitting | PTT dropped once in 4 calls | PTT dropped 16 times in 6 calls, for 0.13 seconds at most |
+| Radio node, speech missing on the air | About 0.5 % | About 2 % |
+| Radio node, receiving | 1 of 4 calls broke in two | 5 of 6 calls broke into pieces |
+
+On a connection with the same delay and no losses, nothing of this happened to the radio node. With a longer delay (92 ms) and 1 % lost evenly, 1 of 4 calls from the app was cut, and the radio node's PTT did not drop. On a much worse connection (110 ms, 4 % lost), listening in the app still worked, but only 3 of 4 calls from the app started and all of those were cut, and the radio node's PTT dropped 37 times in 6 calls. The web page was not part of the test. Its audio uses UDP and its heartbeats TCP, as in the app.
+
+**Why the radio node suffers more.** Everything to and from it goes over TCP. When a packet is lost, TCP holds back all later ones until it has been sent again, heartbeats and speech alike. If the heartbeats are late by more than 0.8 seconds, the safety rule releases PTT, and the next one keys the radio again. The app's audio goes over UDP, where only the lost packet is missing and is covered up. Only its heartbeats use TCP, so a long enough delay cuts the call. The limits are part of the protection against a transmitter that stays on, so making them longer is not the right cure.
+
+**When the connection stops for a moment** in the middle of a call (each case tried once, with a delay of about 48 ms):
+
+| Interruption | Radio node | App |
+| --- | --- | --- |
+| 0.3 s | PTT stays on when transmitting. A received call breaks in two | Listening goes on. A call from the app is cut |
+| 0.6 to 3 s | PTT is released after about 0.5 s. It comes back within 0.3 seconds of the connection, or 1.5 s after a 3-second one | The same. The user must press again |
+| 6 s or more | The connection is closed and made again. This took 1 to 5 s after the interruption | The same. It took about 1 s, but 17 s or more after a 40-second interruption, because the app waits longer between tries |
+
+In every case with an interruption of 0.6 s or more, the transmitter was released, as it should be.
+
+
+**What would help:** heartbeats and audio over UDP for radio nodes, and heartbeats over WebRTC for the page and the app. Neither exists yet. Until then, give a radio node a fixed or mobile connection where there is one.
+
+Sources, read on 22 December 2026:
+
+1. Speedify, [Starlink updates December 2026](https://speedify.com/blog/satellite-internet/starlink-december-2026/). A maker of connection software, from its own users.
+2. VTT, the National Defence University and the University of Oulu, [Starlink in Northern Europe](https://arxiv.org/html/2502.15552v1). Measured in May and June 2024.
+3. APNIC Labs, [Starlink presentation at LACNIC, May 2025](https://labs.apnic.net/presentations/store/2025-05-07-starlink-lacnic.pdf).
+4. Fries and others, [Looking at Stars, IMC 2026](https://www.nitindermohan.com/documents/2026/pubs/imc26-looking-stars.pdf).
+5. NATChecker, [Starlink port forwarding](https://natchecker.com/blog/starlink-port-forwarding), which refers to Starlink's own support pages.
 
 ## Inside the radio node
 
@@ -771,7 +852,8 @@ These things do not exist in this version. The concept plan describes the intend
 | A test of the images on real computers | They have been tried only in virtual machines |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |
 | Repeaters and full duplex | The driver interface allows for them. The talk rules do not |
-| Audio to radio nodes over UDP | It uses TCP, which can delay audio on a bad network |
+| Audio and heartbeats of radio nodes over UDP | They use TCP. On a connection that loses packets, audio breaks up and PTT can drop out for a moment, see [the satellite test](#over-a-satellite-connection-such-as-starlink) |
+| A test over a real satellite connection | Only a simulated one has been tried |
 
 ## Keeping this manual correct
 

@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.13 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.14 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio time-out, and one turn can last 3 minutes, or 2 with a radio. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -231,7 +231,7 @@ This has been checked in a phone-sized browser window, but not yet on real phone
 
 The app is a mobile dispatcher terminal for phones with Android 8 or newer. It keeps playing your talkgroups when the screen is off.
 
-**The app is in early testing.** It has been tried on a simulated Android phone, but not yet on a real one. Changing channels, volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
+**The app is in early testing.** It has been tried mostly on a simulated Android phone, and only briefly on a real one. How the tones sound on a real phone has not been checked. Changing channels, volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
 
 **Install the app**
 
@@ -240,7 +240,7 @@ The app is a mobile dispatcher terminal for phones with Android 8 or newer. It k
 3. Under the newest release, download `lfmconnect-android_` with the version number and `.apk` at the end. Do not install the app from anywhere else.
 4. Open the file. Android asks if it may install apps from this source. Allow it, and choose to install.
 
-To update, install the newer file in the same way. It replaces the old version, and you stay signed in. **About** in the app shows the version.
+To update, install the newer file in the same way. It replaces the old version, and you stay signed in. To see the version, choose **Settings** and then **About**.
 
 **Sign in**
 
@@ -254,17 +254,40 @@ If the app shows **Unknown certificate**, choose **Cancel** and ask the control 
 
 ![The Android app](images/android-app.png)
 
-*Left: receiving another user. Right: you are talking.*
+*Left: receiving the radio Hilltop. Right: you are talking, with 24 seconds left. In these pictures **Press once to talk** is on. Without it, the button says **Hold to talk**.*
 
 1. Tap a talkgroup panel to choose it. Its name appears above the large button.
-2. Hold **Hold to talk**. Wait until the button says **Talk now**, then speak.
+2. Hold **Hold to talk**. Wait for the short tone and the text **Talk now**, then speak. The button shows the time left.
 3. Release the button when you have finished.
+
+Two short tones warn you 10 seconds before the time runs out, or closer to the end if the limit is under 30 seconds. Two low tones mean that nobody hears you. The tones follow the phone's media volume.
 
 Tap **Set your location or role** to tell others where you are or what you do. Tap a radio's channel to change it.
 
+**Settings**
+
+Choose **Settings** at the top right.
+
+| Setting | What it does |
+| --- | --- |
+| **Beep when I can talk** | A short high tone when your turn starts. On at first |
+| **Press once to talk** | One press starts to talk, and the next one stops. Off at first |
+| **Location or role** | What other dispatchers see next to your name |
+| **About** | The version and the licences |
+| **Sign out** | Stops listening on this phone |
+
+![The settings of the Android app, and a muted radio](images/android-settings.png)
+
+*Left: the settings. Right: the radio Hilltop is muted.*
+
+With **Press once to talk**, look at the button after you press. You stay on the air until you press again, your time runs out or you leave the app. After a turn has ended by itself, the app ignores presses for 1 second.
+
+**Good to know**
+
 - **Keep the app on the screen while you talk.** Your turn ends if the screen turns off, another app opens or a phone call starts.
-- **The time limit is the same as in the browser.** The app does not show the time left yet, and it does not have the sticky talk button.
+- **The time limit is the same as in the browser.** The time left and the timeout of a radio are shown only if the control node also has a release newer than 0.3.0.
 - **If your turn is cut off,** the button says **Release the button**. Release it and press again.
+- **"Radio Hilltop PTT timeout"** on a talkgroup means that the radio Hilltop is muted, as described under [What the screen tells you](#what-the-screen-tells-you).
 - **You stay signed in for 30 days,** or for 12 hours if you have management rights. A notification warns you one day before the 30 days end, or one hour before the 12 hours end. Sign out and in again before that, or the phone stops listening.
 - **If a cluster manager ends your sign-in,** the phone stops listening at once and shows a notification. It does not connect again until you sign in.
 - **After the phone restarts,** open the app again. It does not start by itself.
@@ -273,7 +296,7 @@ The app cannot yet use a headset's talk button, talk with the screen off, or man
 
 ## Finish
 
-Choose **Sign out**, especially on a shared computer. In a browser you are signed out automatically 12 hours after signing in. The Android app keeps you signed in longer, as described above. A cluster manager can also sign you out. If the system is restarted or updated, the sound breaks for a moment, but you stay signed in.
+Choose **Sign out**, especially on a shared computer. In the Android app it is under **Settings**. In a browser you are signed out automatically 12 hours after signing in. The Android app keeps you signed in longer, as described above. A cluster manager can also sign you out. If the system is restarted or updated, the sound breaks for a moment, but you stay signed in.
 
 After an update, an open page says **The control node has been updated**. Choose **Reload** when nobody needs you, and then **Start listening**. You hear nothing between the two.
 
@@ -291,7 +314,8 @@ After an update, an open page says **The control node has been updated**. Choose
 | "Your call does not reach …" | That talkgroup is busy. The others hear you. Call it again when it is free |
 | "Your talk time ended" | You reached the time limit. Press again to go on |
 | "Your transmission was cut off" | The connection broke, or a radio ended the call. Release and press again |
-| Your call stays on after you release the button | **Sticky talk button** is ticked. Press again to stop |
+| Your call stays on after you release the button | **Sticky talk button** is ticked, or **Press once to talk** is on in the Android app. Press again to stop |
+| No tones in the Android app | Turn up the phone's media volume. Check **Beep when I can talk** under **Settings** |
 | "Offline, reconnecting…" | Check your internet connection. LFMconnect keeps trying by itself |
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
 | "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |
