@@ -14,6 +14,7 @@ let state = null; // the newest state from the control node
 let ws = null;
 let pc = null;
 let running = false;
+let pageVersion = null; // the control node's version when the page connected first
 let lastTick = 0;
 let tickAt = 0;
 let selected = localStorage.getItem('selected');
@@ -96,6 +97,10 @@ async function receive(m) {
   } else if (m.state) {
     const before = new Map((state?.talkgroups || []).map((t) => [t.id, t]));
     state = m.state;
+    // A page from before an update may not fit the new software. The user
+    // chooses when to reload, because the sound stops until they start again.
+    pageVersion ??= state.version;
+    $('updated').hidden = state.version === pageVersion;
     for (const tg of state.talkgroups) {
       if (tg.mine && !before.get(tg.id)?.mine) tone('permit');
       if (!tg.mine && before.get(tg.id)?.mine && pressed === tg.id) {
@@ -297,6 +302,7 @@ function terminalRow(x) {
 function render() {
   if (!state) return;
   $('cluster').textContent = state.cluster;
+  $('node').textContent = `${state.node} ${state.version}`;
   $('me').textContent = state.handle;
   $('to-admin').hidden = $('talk').hidden || !state.manager;
   $('empty').hidden = state.talkgroups.length > 0;
@@ -377,6 +383,21 @@ $('place').addEventListener('change', () => {
 $('place').addEventListener('keydown', (ev) => ev.key === 'Enter' && ev.target.blur());
 $('start-button').addEventListener('click', start);
 $('to-admin').addEventListener('click', () => { release(); show('admin'); showAdmin(); });
+$('reload').addEventListener('click', () => location.reload());
+// Chrome and Edge report when the page can be installed. Other browsers have
+// their own menu for it, if any.
+let installer = null;
+addEventListener('beforeinstallprompt', (ev) => {
+  ev.preventDefault();
+  installer = ev;
+  $('install').hidden = false;
+});
+$('install').addEventListener('click', () => {
+  $('install').hidden = true; // the browser allows one question for each event
+  installer?.prompt();
+  installer = null;
+});
+addEventListener('appinstalled', () => { $('install').hidden = true; });
 $('to-talk').addEventListener('click', () => { say(''); show('talk'); render(); });
 $('logout').addEventListener('click', async () => {
   stop();

@@ -64,7 +64,7 @@ or two in both cases, and check `/api/session` first.
 
 ```json
 {
-  "cluster": "Example", "handle": "anna", "manager": false,
+  "cluster": "Example", "node": "cn1", "version": "v0.1.1", "handle": "anna", "manager": false,
   "talkgroups": [{
     "id": "f3df6defedd9", "name": "Rescue 1", "network": "RHA68", "canTalk": true,
     "talker": "boss (Alfa 1)", "mine": false, "byRadio": false,
@@ -81,6 +81,7 @@ or two in both cases, and check `/api/session` first.
 }
 ```
 
+- `node` and `version` are the control node's name and its software version.
 - `talker` is the talker's cluster handle, with their RHA68 handle or callsign
   if they have one. It is missing when nobody talks.
 - `mine` is true when this connection is talking. The same user on another

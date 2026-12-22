@@ -22,6 +22,7 @@ import (
 	"github.com/khuopio/lfmconnect/internal/core"
 	"github.com/khuopio/lfmconnect/internal/link"
 	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/khuopio/lfmconnect/internal/version"
 )
 
 const (
@@ -125,6 +126,8 @@ type deniedInfo struct {
 
 type viewState struct {
 	Cluster    string          `json:"cluster"`
+	Node       string          `json:"node"`    // the control node's name
+	Version    string          `json:"version"` // the control node's software
 	Handle     string          `json:"handle"`
 	Manager    bool            `json:"manager"`
 	Talkgroups []viewTalkgroup `json:"talkgroups"`
@@ -638,7 +641,7 @@ func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewT
 func (b *browser) view() *viewState {
 	st := b.s.store.State()
 	v := &viewState{
-		Cluster: st.Cluster.Name, Handle: b.user.Handle,
+		Cluster: st.Cluster.Name, Node: b.s.cfg.Name, Version: version.Version, Handle: b.user.Handle,
 		Manager: st.Manages(b.user.ID, store.RightClusterManager) ||
 			st.Manages(b.user.ID, store.RightRadioNodeManager),
 		Talkgroups: []viewTalkgroup{},
