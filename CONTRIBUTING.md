@@ -37,12 +37,29 @@ These apply to every change, and tests must cover them:
 
 ## Dependencies and licences
 
-The project will use the GPL, but the version is still open. Until it is chosen,
-every dependency must work with both GPLv2 and GPLv3:
+LFMconnect is under the [GNU GPL, version 2 or any later version](LICENSE)
+(GPL-2.0-or-later). You keep the copyright to what you contribute, and by
+contributing it you license it under the same terms. Contribute only what you
+have the right to.
 
-- **Fine:** MIT, BSD (2 or 3 clause), ISC, public domain, GPL-2.0-or-later.
-- **Not now:** Apache-2.0 only (conflicts with GPLv2), GPL-2.0 only (conflicts
-  with GPLv3), GPL-3.0 and AGPL-3.0 (conflict with GPLv2).
+Each new source file starts with these lines, with the year and the name of the
+copyright holder. Scripts have them after the `#!` line:
+
+```go
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+```
+
+Every dependency, and all code copied from elsewhere, must work with both GPLv2
+and GPLv3. Then our programs keep the choice of either version:
+
+- **Fine:** MIT, BSD (2 or 3 clause), ISC, public domain, GPL-2.0-or-later,
+  LGPL-2.1-or-later.
+- **Ask first:** GPL-2.0 only, such as AllStarLink's app_rpt and Asterisk. It is
+  allowed by our licence, but a program that contains it can only be passed on
+  under GPLv2, and never together with GPLv3 code.
+- **Not allowed:** Apache-2.0 only, GPL-3.0, LGPL-3.0 and AGPL-3.0. They conflict
+  with GPLv2.
 
 List each new direct dependency in [docs/dependencies.md](docs/dependencies.md),
 and check the licences of what it brings along.

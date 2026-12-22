@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Command lfm-node runs an LFMconnect radio node.
 package main
 

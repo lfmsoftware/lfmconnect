@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
 # Works out the next version and checks that main is ready for it. It is used by
 # the workflow "Create new control node version", and changes nothing itself.
 #

@@ -1,5 +1,7 @@
 # Dependencies and licences
 
+LFMconnect is under GPL-2.0-or-later, and everything below fits it.
+
 Every direct dependency that ends up in our programs, with its licence. The
 rules are in [CONTRIBUTING.md](../CONTRIBUTING.md#dependencies-and-licences).
 
@@ -25,10 +27,12 @@ sometimes, so `android/app/build.gradle.kts` stops the build if there are any.
 ## Logo
 
 The letters in the logo are outlines from the typeface Inter (SIL Open Font
-License). No font file is included.
+License). That licence covers the font file, not pictures made with it, and no
+font file is included.
 
 ## Development tools
 
 These run during development and are not part of our programs, so their licences
 do not limit ours: golangci-lint, govulncheck, GitHub Actions, gomobile, Gradle,
-the Android Gradle plugin, and the Android SDK and NDK.
+the Android Gradle plugin, and the Android SDK and NDK. Gradle's start scripts
+and `gradle-wrapper.jar` (Apache-2.0) are in `android/`, but not in the app.

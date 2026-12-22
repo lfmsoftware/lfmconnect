@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package io.github.khuopio.lfmconnect.app;
 
 import android.content.SharedPreferences;
