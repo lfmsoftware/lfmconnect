@@ -1,10 +1,12 @@
 # LFMconnect: dispatcher guide
 
-Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.8 · 22 December 2026 · Kauto Huopio OH2LFM
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. The test version has only simulated radios, so do not rely on it for real operations.
+
+**Which release.** The guide describes the release after 0.1.0. Release 0.1.0 does not have the parrot, the installation of the page as an app, or the control node's version at the top of the page.
 
 ## Words you will meet
 
@@ -13,8 +15,9 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 | Talkgroup | A named group of people and radios that hear each other |
 | Talkgroup panel | The area of the screen that belongs to one talkgroup |
 | Cluster handle | Your short name in LFMconnect. Other dispatchers see it when you talk |
+| Parrot | A helper in a test talkgroup that repeats what you said, so that you hear how you sound |
 | Radio node | The small computer next to a radio that connects it to LFMconnect |
-| Network type | The kind of radio network, such as RHA68 or amateur radio (HAM). Different types are never connected in normal use |
+| Network type | The kind of radio network, such as RHA68, amateur radio (HAM) or test nets (TEST). Different types are never connected in normal use |
 
 ## Prepare your computer
 
@@ -29,9 +32,19 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 On a computer that you use for dispatching:
 
 - **Allow the microphone for good.** When the browser asks, choose to allow it on every visit, not only this time.
-- **Give LFMconnect its own window.** Then other tabs do not hide it.
+- **Give LFMconnect its own window.** Then other tabs do not hide it. The easiest way is to install it as an app, as described below.
 - **Keep the page awake.** In the settings of Chrome or Edge, search for **Always keep these sites active** and add your cluster's web address.
 - **Turn off sleep mode** in the computer's power settings. A sleeping computer cannot receive calls.
+
+### Install the page as an app
+
+In Chrome and Edge you can install the page as an app. It then has its own window and icon.
+
+1. Open the web address of your cluster.
+2. Choose **Install as an app** at the top of the page. If you do not see the button, look for the installation in the browser's own menu or address bar.
+3. Confirm in the browser's question.
+
+The app is the same page and needs a network connection in the same way. The browser accepts the page as installable, but the installation itself has not been tried yet.
 
 ## First time: choose your password
 
@@ -98,6 +111,22 @@ Two low tones mean that you are not being heard. Release the button, read the me
 - **You can interrupt a radio.** Your talk button takes priority over a call from a radio. Avoid it: someone who is transmitting on an ordinary radio cannot hear you.
 - **There is a time limit.** One turn can last 3 minutes, or 2 minutes when the talkgroup has a radio. After that you must release and press again.
 - **Stay on the page.** If you switch to another window while talking, your turn ends.
+
+### Test your sound with the parrot
+
+A test talkgroup, marked **TEST**, can have a parrot. If you do not see one, ask a cluster manager.
+
+1. Hold **Hold to talk** in the test talkgroup, say a few words and release.
+2. Half a second later the parrot repeats what you said, up to 30 seconds. The panel shows **Receiving: Parrot**.
+3. If you sound weak or distorted, change the microphone level under **Sound settings** and try again.
+
+![A test talkgroup while the parrot is talking](images/dispatcher-parrot.png)
+
+*The parrot in the talkgroup Test net is repeating a call.*
+
+You can talk over the parrot at any time. Everyone in the talkgroup hears it, and **every radio in the talkgroup transmits it on the air**. The parrot keeps your call only until it has repeated it.
+
+If only radios talk, the parrot stops after five calls. It starts again when a dispatcher talks, or after 10 minutes.
 
 ## What the screen tells you
 
@@ -188,6 +217,10 @@ The app cannot yet use a headset's talk button, talk with the screen off, or man
 
 Choose **Sign out**, especially on a shared computer. In a browser you are signed out automatically 12 hours after signing in. The Android app keeps you signed in longer, as described above. A cluster manager can also sign you out. If the system is restarted or updated, the sound breaks for a moment, but you stay signed in.
 
+After an update, an open page says **The control node has been updated**. Choose **Reload** when nobody needs you, and then **Start listening**. You hear nothing between the two.
+
+![The message after an update](images/page-updated.png)
+
 ## If something goes wrong
 
 | Problem | What to do |
@@ -206,6 +239,8 @@ Choose **Sign out**, especially on a shared computer. In a browser you are signe
 | Forgotten password | Contact a cluster manager. They send you a new invitation link, and you choose a new password |
 
 If LFMconnect does not work, use your organisation's normal backup, such as a radio at hand or the phone.
+
+When you report a fault, tell the name and version of the control node. They are at the top of the page, after the cluster's name.
 
 ## Planned features
 
