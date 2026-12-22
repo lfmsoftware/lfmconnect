@@ -1,6 +1,8 @@
 # LFMconnect: dispatcher guide
 
-Version 0.10 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.11 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 

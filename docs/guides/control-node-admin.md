@@ -1,10 +1,12 @@
 # LFMconnect: control node admin guide
 
-Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.10 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
-**About this version.** The control node program works in the test version. The settings of the cloud server installer have been checked on Debian 13, but it has **not yet been tried on a real cloud server**. It fetches the newest released version of the program. Do not use it for real operations.
+**About this version.** The control node program works in the test version. The cloud server installer has been used **only once** on a real cloud server, with release 0.1.0. It fetches the newest released version of the program. Do not use it for real operations.
 
 ## What the role covers
 
@@ -172,7 +174,7 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 
 An update cuts all audio for a moment, like a restart. People stay signed in. Open pages say that the control node has been updated and offer to reload.
 
-**You cannot always go back from release 0.1.2.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. The way back is then the backup from step 1. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
+**You cannot always go back from release 0.1.2 or newer.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. The way back is then the backup from step 1. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
 
 ## Back up
 
