@@ -1,12 +1,12 @@
 # LFMconnect: radio node admin guide
 
-Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A radio node is a small computer next to one or more radios. It connects them to LFMconnect over the internet. As a radio node admin you add radio nodes and radios, help get them installed, and replace them when they break.
 
-**About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The installation has been tested in a virtual machine, but not yet on a real Wyse 3040 or Raspberry Pi, or from a real USB stick. In the test version, only the first cluster manager has the radio node admin's rights.
+**About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the start of a Raspberry Pi not even there. In the test version, only the first cluster manager has the radio node admin's rights.
 
 **Which release.** The guide describes the release that comes after 0.2.0. Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
@@ -34,49 +34,50 @@ The code works once, for 7 days. Until it is used, anyone who has it could conne
 
 ## Install the node
 
-There are two ways. Both need the radio node package, `lfm-node_VERSION_amd64.deb` or `lfm-node_VERSION_arm64.deb`, from the [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it.
+Each release has two ready-made images on the [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it.
 
-### A new computer without an operating system
+| File | For |
+| --- | --- |
+| `lfmconnect-node-pc_VERSION.img.xz` | A USB stick that installs small computers with an x86-64 processor and UEFI, such as the Dell Wyse 3040 and 5070 and the Fujitsu Futro S740. The disk needs at least 8 GB |
+| `lfmconnect-node-rpi_VERSION.img.xz` | A memory card of at least 8 GB for the Raspberry Pi 4 or 5 |
 
-This is for ordinary (x86-64) computers, such as the Dell Wyse 3040. You prepare a USB stick, and the person at the site only starts the computer from it.
+A node installed from an image [updates itself](#updates).
 
-**Prepare the stick** on a Linux computer that has `xorriso` and `openssl`:
+### Write the image
 
-1. Download the Debian 13 *netinst* image for amd64 from [debian.org](https://www.debian.org/distrib/), and check it as the page describes.
-2. Make the installer in the project's folder:
+You can do this on Windows, Mac or Linux.
 
-```sh
-deploy/node/make-installer.sh -i debian-13-amd64-netinst.iso \
-    -d lfm-node_VERSION_amd64.deb -e lfmconnect-enrol.txt -n hilltop
-```
+1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/). It writes both images. Do not unpack the file.
+2. Choose **Use custom** as the operating system, and then the image file. Choose the stick or the card. **Everything on it is erased.** If Imager offers to change settings, answer **No**.
+3. Take the stick or card out and put it back in. A small drive named **LFMCONNECT** appears. If Windows wants to format another part, answer **Cancel**.
+4. Copy the enrolment code `lfmconnect-enrol.txt` to the drive LFMCONNECT, and eject it.
 
-3. Write down the administrator password that it prints, and keep it safe.
-4. Copy the image to the stick. This erases the stick, so check the device name first:
+Keep the stick or card as safe as the code until it has been used. The node deletes the code when it has taken it over. You can use a USB stick again for the next node, with a new code.
 
-```sh
-sudo dd if=lfm-node-installer.iso of=/dev/sdX bs=4M conv=fsync status=progress
-```
+### Start a Raspberry Pi
 
-**At the site:**
+Put the card in, connect the network cable, and then the power. The network must give addresses automatically (DHCP). The node should be **Online** after a few minutes. A screen shows how it is doing, but you do not need one.
 
-1. Connect the network cable. The network must give addresses automatically (DHCP).
-2. In the computer's BIOS settings, set it to turn on when power returns, often called *AC Recovery*.
-3. Start from the stick and choose **Install an LFMconnect radio node**. **This erases the computer.**
-4. When the computer restarts, remove the stick.
-5. Ask the radio node admin to check that the node is **Online**.
+**If a Raspberry Pi 4 does not start**, its board may need a newer start program. In Raspberry Pi Imager, choose **Misc utility images**, **Bootloader**, **SD Card Boot**, and write that to another card. Start the Pi with it and wait until the green light blinks evenly. Then put the radio node's card back.
 
-Erase the stick afterwards.
+### Install a small computer
+
+1. Connect a screen, a keyboard and the network cable, and put the stick in.
+2. In the computer's settings, make it turn on by itself when power returns. On a Dell, press F2 at the start and set *AC Recovery* to *Power On*.
+3. Start from the stick. On a Dell, press F12 and choose the stick. Secure Boot can stay on.
+4. The screen names the disk that will be erased. Check it, type `ERASE` and press Enter. **This erases the computer.** Anything else changes nothing.
+5. When the screen says that it is ready, press Enter. Wait until the computer is off, take the stick out and turn the computer on.
+
+The node should be **Online** after a minute or two. It no longer needs the screen and keyboard.
 
 ### Debian 13 or Raspberry Pi OS (64-bit) already installed
 
-Copy the code and the package to the computer. Choose `arm64` for a Raspberry Pi and `amd64` for an ordinary computer:
+You can also install only the program, but **such a node does not update itself**. Copy the code and the package to the computer. Choose `arm64` for a Raspberry Pi and `amd64` for an ordinary computer:
 
 ```sh
 sudo install -D -m 0600 lfmconnect-enrol.txt /etc/lfmconnect/enrol.txt
 sudo apt install ./lfm-node_VERSION_arm64.deb
 ```
-
-The node deletes the code when it has used it.
 
 ## Check the node
 
@@ -136,7 +137,7 @@ With the RIM-Lite, the radio stays on the channel that was set on it by hand.
 
 ### Practise without a card
 
-On the node, set `LFM_OPTIONS=-sim-parrot` in `/etc/lfmconnect/node.env` and restart the node. It then offers one simulated card and does not use real ones. The simulated radio plays every call back, so you hear your own words. It has 7 channels, so you can also practise changing them. Empty the setting and restart to use real cards again.
+This works only on a node where you installed the program on Debian or Raspberry Pi OS yourself. There, set `LFM_OPTIONS=-sim-parrot` in `/etc/lfmconnect/node.env` and restart the node. It then offers one simulated card and does not use real ones. The simulated radio plays every call back, so you hear your own words. It has 7 channels, so you can also practise changing them. Empty the setting and restart to use real cards again.
 
 ## Remove a radio or a node
 
@@ -153,21 +154,40 @@ Use this when a node is broken, lost or stolen. The radios keep their names, tal
 
 1. Under **Management**, find the node and choose **Replace node**.
 2. Choose the button again when it asks **Disconnect the current node?**
-3. Save the new code and install the new computer with it.
+3. Save the new code and install the new computer with it. If you keep a computer that was installed from an image, copy the code to a USB stick instead, put it in and restart the computer.
 4. Connect the cards and look at **Interface card**. If it says **Card not found**, choose **Set up** and choose the card again.
 
 The old node is cut off at once. If a node is stolen, do steps 1 and 2 immediately, even without a new computer.
 
 ## Look after the nodes
 
+### Updates
+
+A node that was installed from an image gets new versions from the control node. **You do nothing**, and Debian's security fixes come the same way.
+
+1. When the control node has been updated, it offers the new version to its nodes, one node at a time.
+2. The node downloads and installs it while the radios work as usual.
+3. When every radio has been quiet for 10 minutes, the node restarts. Its radios are away for a minute or two.
+4. If the new version does not reach the control node within 15 minutes, the node goes back to the previous one by itself.
+
+The node's panel in **Management** shows how it goes, for example "is installed and starts when all radios have been quiet for 10 minutes". If it says "did not work, so this is the previous version again", the node still works. The other nodes then do not get that version, and the node tries it again after a day. Save a report and tell the project.
+
+The node accepts only versions that are signed with the project's key.
+
+### Find a fault
+
+An image node lets nobody in over the network, and nobody can sign in at its keyboard. Its screen shows whether the network and the control node are reached. If you need to sign in:
+
+1. Make a text file `admin-password.txt` with a password of at least 12 characters on one line. Copy it to a USB stick.
+2. Put the stick in the node, and turn the power off and on. The node deletes the file.
+3. Press Alt+F2 and sign in as `lfmadmin`.
+
 | Task | How, on the node itself |
 | --- | --- |
-| Follow the log | `sudo journalctl -fu lfm-node` |
-| Change settings | Edit `/etc/lfmconnect/node.env`, then `sudo systemctl restart lfm-node` |
+| Follow the log | `sudo journalctl -fu lfm-node`. On an image node, the log is lost at a restart |
 | List the interface cards | `lfm-node -cards`. This cannot transmit |
-| Update | Install the newer package in the same way as the first |
-
-The USB installer does not install SSH, so these need a screen and keyboard at the site. Debian installs its own security updates. The radio node program does not update itself yet.
+| Change settings, only without an image | Edit `/etc/lfmconnect/node.env`, then `sudo systemctl restart lfm-node` |
+| Update, only without an image | Install the newer package in the same way as the first |
 
 **Save a report** on the Management page makes a text file about the node, its cards and recent readings. It has no names, addresses, keys or serial numbers. Read it before you send it to somebody who helps you.
 
@@ -177,14 +197,14 @@ The USB installer does not install SSH, so these need a screen and keyboard at t
 
 1. Ask the control node admin to back up and update the control node first. **They cannot go back to 0.2.0 or older without the backup.**
 2. Nodes that you have not updated keep working as before.
-3. Update the node. Its radio keeps its name, talkgroup and rights, but **it cannot transmit until you choose an interface card for it** with **Set up**.
+3. Update the node with the new package. To get a node that updates itself, install it again from an image with **Replace node** instead. Either way, its radio keeps its name, talkgroup and rights, but **it cannot transmit until you choose an interface card for it** with **Set up**.
 4. An updated node no longer starts with a simulated radio. See [Practise without a card](#practise-without-a-card) if you want it.
 
 ## If something goes wrong
 
 | Problem | What to do |
 | --- | --- |
-| The node stays at "Waiting for enrolment" | Check the network cable and internet connection, then the log. If the code has expired, make a new one |
+| The node stays at "Waiting for enrolment" | Check the network cable and internet connection. A screen connected to an image node tells what is wrong. If the code has expired, make a new one |
 | The node is offline | Ask the site to check power and network. The node reconnects by itself |
 | "Radio interface missing" in the talkgroup panel, or **Card not found** | Check the USB cable, and that the card is in the same port as before. If it was moved, choose it again under **Set up** |
 | No interface card to choose | Connect the card and choose **Refresh**. `lfm-node -cards` on the node shows the cards and why one cannot be used |
@@ -192,7 +212,9 @@ The USB installer does not install SSH, so these need a screen and keyboard at t
 | "The radio is in use, or its interface card is missing" | Wait until nobody talks. If it does not help, check the card and the squelch setting |
 | The radio transmits when it should not | Turn off its power at once, and tell the project what happened |
 | Every node is offline | Contact the control node admin |
-| The computer does not start from the stick | Turn off Secure Boot in the BIOS settings and try again |
+| The computer does not start from the stick | Check that it is set to start with UEFI, and choose the stick in its start menu. Write the stick again if it does not help |
+| "There was no enrolment code on the USB stick" | Copy the code to a USB stick, put it in the computer and turn it on |
+| The Raspberry Pi 4 does not start | See [Start a Raspberry Pi](#start-a-raspberry-pi) |
 
 ## Safety and permission on the air
 
@@ -206,5 +228,4 @@ The USB installer does not install SSH, so these need a screen and keyboard at t
 
 - **More cards.** Other USB cards, and add-on boards for the Raspberry Pi.
 - **Changing channels.** The first radio is the Motorola CM360, with up to 7 channels. The RIM-Lite has no lines for this, so it needs another card. LFMconnect does not program the radio itself.
-- **Easier installation.** The plan is a ready-made image for each type of computer, with updates that install themselves and go back if they fail.
 - **Two or more control nodes.** The radio node will switch to another control node if the first one fails.
