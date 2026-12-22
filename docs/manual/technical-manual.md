@@ -1,10 +1,10 @@
 # LFMconnect: technical manual
 
-Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
-**What it describes.** Control node and radio node release 0.1.2, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node and radio node as they are after release 0.1.2, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -275,11 +275,11 @@ Each talkgroup has one floor, and its holder is the only one heard. Users have p
 
 ### Talking to several talkgroups
 
-A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right.
+A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right. It came after release 0.1.2. The Android app talks to one talkgroup at a time.
 
 - **It is not a cross-connect.** The control node copies the dispatcher's microphone to each chosen talkgroup. Audio that comes in from a talkgroup still goes only to the members of that talkgroup. The dispatcher hears them all, but they do not hear each other.
 - **Each talkgroup has a turn of its own**, with its own number, heartbeat check and time limits. If one is busy, the call goes to the others, and the page shows which one does not get it. A busy one does not join later, even if it becomes free. If one turn is cut, the others go on.
-- **The page plays nothing while the user talks to several talkgroups**, so that the microphone cannot carry sound from the speaker into another network. When the user talks to only one, the others can still be heard.
+- **The page plays nothing while the user talks to several talkgroups**, so that the microphone cannot carry sound from the speaker into another network. When the user talks to only one, the others can still be heard. The control node cannot check this silence, so every client must keep it.
 - **After a reload** only one talkgroup is connected, so that nobody talks to several by mistake.
 
 ### The parrot
