@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package control
 
 import (
@@ -162,7 +165,7 @@ func (id *identity) serverCert(names ...string) (*tls.Certificate, error) {
 }
 
 // nodeCert signs a radio node's certificate request.
-func (id *identity) nodeCert(radioID string, csrDER []byte) (*x509.Certificate, error) {
+func (id *identity) nodeCert(nodeID string, csrDER []byte) (*x509.Certificate, error) {
 	csr, err := x509.ParseCertificateRequest(csrDER)
 	if err != nil {
 		return nil, err
@@ -177,7 +180,7 @@ func (id *identity) nodeCert(radioID string, csrDER []byte) (*x509.Certificate, 
 	// Only the public key is taken from the request.
 	tmpl := &x509.Certificate{
 		SerialNumber: link.Serial(),
-		Subject:      pkix.Name{CommonName: radioID},
+		Subject:      pkix.Name{CommonName: nodeID},
 		NotBefore:    now.Add(-time.Hour),
 		NotAfter:     now.Add(nodeLife),
 		KeyUsage:     x509.KeyUsageDigitalSignature,

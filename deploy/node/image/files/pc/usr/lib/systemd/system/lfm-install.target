@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# The USB stick starts this instead of the radio node.
+[Unit]
+Description=Install LFMconnect on this computer
+Requires=basic.target lfm-install.service
+After=basic.target
+Conflicts=rescue.service rescue.target
+AllowIsolate=yes

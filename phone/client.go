@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Package phone is the shared core of the phone apps: it signs in to a control
 // node, keeps the live connection, and handles the talk rules and the audio.
 //
@@ -59,6 +62,8 @@ type Listener interface {
 	SignedOut()
 }
 
+var errNotLFM = errors.New("this address did not answer like an LFMconnect control node")
+
 // Client is a connection to one cluster.
 type Client struct {
 	base     string
@@ -74,6 +79,7 @@ type Client struct {
 	stopped   chan struct{}
 	live      *session
 	place     string
+	expires   int64
 }
 
 // NewClient prepares a client. address is the control node's web address, with or
@@ -102,7 +108,7 @@ func NewClient(address string, listener Listener) (*Client, error) {
 }
 
 func webAddress(address string) (string, error) {
-	errBad := errors.New("this is not a valid address. It looks like radio.example.org")
+	errBad := errors.New("this is not a valid address. It looks like radio.example.com")
 	a := strings.TrimSpace(address)
 	if !strings.Contains(a, "://") {
 		a = "https://" + a
@@ -173,32 +179,48 @@ func (c *Client) SetSession(token string) {
 }
 
 // Login signs in. code is the one-time code, or empty for a user without one.
-// The error text can be shown to the user.
-func (c *Client) Login(name, password, code string) error {
-	cookies, err := c.post("/api/login", map[string]string{"name": name, "password": password, "code": code})
+// device names this phone in the list of sign-ins that managers see. The error
+// text can be shown to the user.
+func (c *Client) Login(name, password, code, device string) error {
+	var answer struct {
+		Expires time.Time `json:"expires"`
+	}
+	cookies, err := c.post("/api/login", map[string]any{
+		"name": name, "password": password, "code": code, "device": device, "phone": true,
+	}, &answer)
 	if err != nil {
 		return err
 	}
 	for _, k := range cookies {
 		if k.Name == sessionCookie && k.Value != "" {
-			c.SetSession(k.Value)
+			c.mu.Lock()
+			c.token, c.expires = k.Value, answer.Expires.Unix()
+			c.mu.Unlock()
 			return nil
 		}
 	}
-	return errors.New("this address did not answer like an LFMconnect control node")
+	return errNotLFM
+}
+
+// SessionExpires returns when the sign-in made by Login ends, in seconds since
+// 1970.
+func (c *Client) SessionExpires() int64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.expires
 }
 
 // Logout stops the connection and ends the sign-in, also on the control node if
 // it can be reached.
 func (c *Client) Logout() error {
 	c.Stop()
-	_, err := c.post("/api/logout", struct{}{})
+	_, err := c.post("/api/logout", struct{}{}, &struct{}{})
 	c.SetSession("")
 	return err
 }
 
-// post returns the cookies that the control node set.
-func (c *Client) post(path string, body any) ([]*http.Cookie, error) {
+// post reads the answer into out and returns the cookies that came with it.
+func (c *Client) post(path string, body, out any) ([]*http.Cookie, error) {
 	b, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
@@ -220,15 +242,19 @@ func (c *Client) post(path string, body any) ([]*http.Cookie, error) {
 		return nil, errors.New("the control node cannot be reached. Check the address and your connection")
 	}
 	defer func() { _ = res.Body.Close() }()
+	answer := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 64<<10))
 	if res.StatusCode == http.StatusOK {
+		if err := answer.Decode(out); err != nil {
+			return nil, errNotLFM
+		}
 		return res.Cookies(), nil
 	}
 	var fail struct {
 		Error string `json:"error"`
 	}
-	_ = json.NewDecoder(http.MaxBytesReader(nil, res.Body, 64<<10)).Decode(&fail) // no text means the default below
+	_ = answer.Decode(&fail) // no text means the default below
 	if fail.Error == "" {
-		fail.Error = "this address did not answer like an LFMconnect control node"
+		return nil, errNotLFM
 	}
 	return nil, errors.New(fail.Error)
 }

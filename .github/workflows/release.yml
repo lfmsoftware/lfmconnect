@@ -1,15 +1,172 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
 name: Release
 
-# Pushing a tag such as v0.1.0 builds the control node image and the radio node
-# packages.
+# Builds the control node image, the radio node images and packages, and the
+# Android app. The workflow "Create new LFMconnect version" uses it. A new tag such
+# as v0.1.0 starts it too, also when the tag was made by publishing a release on
+# GitHub's page.
 on:
   push:
     tags: ["v[0-9]*"]
+  workflow_call:
+    inputs:
+      version:
+        description: The version to build, such as v0.1.3
+        type: string
+        required: true
+    secrets: # android/README.md tells how to make them
+      ANDROID_KEY:
+        required: false
+      ANDROID_KEY_PASSWORD:
+        required: false
+      NODE_UPDATE_KEY: # deploy/node/image/README.md tells how to make them
+        required: false
+      NODE_UPDATE_KEY_PASSWORD:
+        required: false
 
 permissions: {}
 
+env:
+  VERSION: ${{ inputs.version || github.ref_name }}
+
 jobs:
+  # First, so that a key that does not work stops the release before anything is published.
+  android:
+    runs-on: ubuntu-24.04 # comes with the Android SDK and NDK
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+    steps:
+      - name: Is there a signing key?
+        id: key
+        env:
+          KEY: ${{ secrets.ANDROID_KEY != '' }}
+          PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          if [ "$KEY" != "$PASSWORD" ]; then
+            echo "::error::Only one of the secrets ANDROID_KEY and ANDROID_KEY_PASSWORD is set. See android/README.md."
+            exit 1
+          fi
+          [ "$KEY" = true ] || echo "::warning::This release has no Android app, because there is no signing key. See android/README.md."
+          echo "signed=$KEY" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.signed == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.key.outputs.signed == 'true'
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+      - name: Build the app
+        if: steps.key.outputs.signed == 'true'
+        run: make android-release VERSION="$VERSION"
+      - name: Sign the app
+        if: steps.key.outputs.signed == 'true'
+        env: # only this step sees the key
+          ANDROID_KEY: ${{ secrets.ANDROID_KEY }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: android/sign.sh dist/lfmconnect-unsigned.apk "dist/lfmconnect-android_${VERSION#v}.apk"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.key.outputs.signed == 'true'
+        with:
+          name: android
+          path: dist/lfmconnect-android_*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # The ready-made radio node images, and the updates for installed nodes. They
+  # come before the control node's image, which carries the updates.
+  node-images:
+    strategy:
+      matrix:
+        include:
+          - { platform: pc, arch: amd64, runner: ubuntu-24.04 }
+          - { platform: rpi, arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+      pc: ${{ steps.sums.outputs.pc }}
+      rpi: ${{ steps.sums.outputs.rpi }}
+      pc-key: ${{ steps.sums.outputs.pc-key }}
+      rpi-key: ${{ steps.sums.outputs.rpi-key }}
+    steps:
+      - name: Is there a signing key?
+        id: key
+        env:
+          KEY: ${{ secrets.NODE_UPDATE_KEY != '' }}
+          PASSWORD: ${{ secrets.NODE_UPDATE_KEY_PASSWORD != '' }}
+        run: |
+          if [ "$KEY" != "$PASSWORD" ]; then
+            echo "::error::Only one of the secrets NODE_UPDATE_KEY and NODE_UPDATE_KEY_PASSWORD is set. See deploy/node/image/README.md."
+            exit 1
+          fi
+          # A node installed without the key could never be updated.
+          [ "$KEY" = true ] || echo "::warning::This release has no radio node images, because there is no signing key. See deploy/node/image/README.md."
+          echo "signed=$KEY" >>"$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.key.outputs.signed == 'true'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: steps.key.outputs.signed == 'true'
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          cache: false
+      - name: Take the public certificate from the key
+        if: steps.key.outputs.signed == 'true'
+        env:
+          NODE_UPDATE_KEY: ${{ secrets.NODE_UPDATE_KEY }}
+          NODE_UPDATE_KEY_PASSWORD: ${{ secrets.NODE_UPDATE_KEY_PASSWORD }}
+        run: deploy/node/image/certificate.sh >"$RUNNER_TEMP/updates.crt"
+      - name: Build the image
+        if: steps.key.outputs.signed == 'true'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          deploy/node/build-deb.sh "$ARCH" "$VERSION"
+          deploy/node/image/install-tools.sh
+          sudo deploy/node/image/build.sh "$PLATFORM" "$VERSION" "$RUNNER_TEMP/updates.crt"
+      - name: Sign the update
+        if: steps.key.outputs.signed == 'true'
+        env:
+          NODE_UPDATE_KEY: ${{ secrets.NODE_UPDATE_KEY }}
+          NODE_UPDATE_KEY_PASSWORD: ${{ secrets.NODE_UPDATE_KEY_PASSWORD }}
+          PLATFORM: ${{ matrix.platform }}
+        run: deploy/node/image/sign.sh "$PLATFORM" "$VERSION" "$RUNNER_TEMP/updates.crt"
+      # The files are too large for the free space for artifacts, so they travel
+      # in the cache. The checksums go another way.
+      - name: Note the checksums
+        id: sums
+        if: steps.key.outputs.signed == 'true'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          # Later jobs may run again on their own, with a new attempt number.
+          KEY: node-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          echo "$PLATFORM-key=$KEY" >>"$GITHUB_OUTPUT"
+          mkdir node-files
+          mv dist/lfmconnect-node-"$PLATFORM"_* node-files/
+          cd node-files
+          echo "$PLATFORM=$(sha256sum -- * | base64 -w0)" >>"$GITHUB_OUTPUT"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.key.outputs.signed == 'true'
+        with:
+          path: node-files
+          key: ${{ steps.sums.outputs[format('{0}-key', matrix.platform)] }}
+
   control-node:
+    needs: [android, node-images]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
@@ -19,6 +176,30 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.node-images.outputs.signed == 'true'
+        with:
+          path: node-files
+          key: ${{ needs.node-images.outputs.pc-key }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.node-images.outputs.signed == 'true'
+        with:
+          path: node-files
+          key: ${{ needs.node-images.outputs.rpi-key }}
+          fail-on-cache-miss: true
+      - name: Check the radio node files
+        if: needs.node-images.outputs.signed == 'true'
+        env:
+          PC: ${{ needs.node-images.outputs.pc }}
+          RPI: ${{ needs.node-images.outputs.rpi }}
+        run: |
+          cd node-files
+          echo "$PC" | base64 -d | sha256sum -c --strict
+          echo "$RPI" | base64 -d | sha256sum -c --strict
+      - name: Put the updates for radio nodes in the image
+        if: needs.node-images.outputs.signed == 'true'
+        run: mv node-files/*.raucb deploy/control/node-updates/
       - name: Build and publish the image
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -27,12 +208,14 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker buildx create --use
           docker buildx build --platform linux/amd64,linux/arm64 --push \
-            --build-arg VERSION="$GITHUB_REF_NAME" --provenance=true --sbom=true \
+            --build-arg VERSION="$VERSION" --provenance=true --sbom=true \
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            -t "$IMAGE:$GITHUB_REF_NAME" -t "$IMAGE:latest" \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" \
             -f deploy/control/Dockerfile .
 
+  # This job also publishes the release, so it waits until the image exists.
   radio-node:
+    needs: [android, node-images, control-node]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -48,12 +231,47 @@ jobs:
           cache: false
       - name: Build the packages
         run: |
-          deploy/node/build-deb.sh amd64 "$GITHUB_REF_NAME"
-          deploy/node/build-deb.sh arm64 "$GITHUB_REF_NAME"
-          cd dist && sha256sum ./*.deb > SHA256SUMS
-      - name: Publish the packages
+          deploy/node/build-deb.sh amd64 "$VERSION"
+          deploy/node/build-deb.sh arm64 "$VERSION"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.android.outputs.signed == 'true'
+        with:
+          name: android
+          path: dist
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.node-images.outputs.signed == 'true'
+        with:
+          path: node-files
+          key: ${{ needs.node-images.outputs.pc-key }}
+          fail-on-cache-miss: true
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: needs.node-images.outputs.signed == 'true'
+        with:
+          path: node-files
+          key: ${{ needs.node-images.outputs.rpi-key }}
+          fail-on-cache-miss: true
+      - name: Check the radio node files
+        if: needs.node-images.outputs.signed == 'true'
+        env:
+          PC: ${{ needs.node-images.outputs.pc }}
+          RPI: ${{ needs.node-images.outputs.rpi }}
+        run: |
+          cd node-files
+          echo "$PC" | base64 -d | sha256sum -c --strict
+          echo "$RPI" | base64 -d | sha256sum -c --strict
+      - name: Publish everything
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
-            --title "$GITHUB_REF_NAME" --generate-notes dist/*.deb dist/SHA256SUMS
+          # The release already exists when the tag was made on GitHub's page.
+          # Otherwise this makes it, and the tag if that is missing too.
+          gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "$VERSION" --generate-notes
+          cd dist
+          shopt -s nullglob # there may be no app and no images
+          [ ! -d ../node-files ] || mv ../node-files/* .
+          files=(./*.deb ./*.apk ./lfmconnect-node-*)
+          sha256sum "${files[@]}" >SHA256SUMS
+          gh release upload "$VERSION" --repo "$GITHUB_REPOSITORY" --clobber \
+            "${files[@]}" SHA256SUMS

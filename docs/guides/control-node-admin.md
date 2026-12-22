@@ -1,10 +1,12 @@
 # LFMconnect: control node admin guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.13 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
-**About this version.** The control node program works in the test version. The installer for cloud servers has been written and its settings checked on Debian 13, but it is **still being tested** and is not yet in the main version of the project. Do not use it for real operations.
+**About this version.** The control node program works in the test version. The cloud server installer has been used **only once** on a real cloud server, with release 0.1.0. It fetches the newest released version of the program. Do not use it for real operations.
 
 ## What the role covers
 
@@ -16,7 +18,7 @@ A control node signs users in, connects the talkgroups' audio and links the radi
 | Install updates | Approve new control nodes |
 | Make and test backups | Hold the recovery key, unless you are also trusted with a part |
 
-Those tasks belong to the cluster manager. In the test version your role is access to the server. A matching right inside LFMconnect, to see a node's health and start updates, is planned.
+Those tasks belong to the cluster manager. In the test version your role is access to the server. A matching right inside LFMconnect is planned. With it you will see a node's health, start updates and sign users out.
 
 ## Before you start
 
@@ -24,7 +26,7 @@ You need:
 
 - An account with a cloud provider, or your own server. Two processor cores and 4 GB of memory are plenty.
 - An SSH key pair.
-- A domain name whose DNS records you can edit. The examples use `lfmconnect.example.org` for users and `cn1.lfmconnect.example.org` for the control node.
+- A domain name whose DNS records you can edit. The examples use `lfmconnect.example.com` for users and `cn1.lfmconnect.example.com` for the control node.
 - The file `cloud-init.yaml` from the project's `deploy/control` folder.
 - The cluster manager at hand, for the last step.
 
@@ -41,7 +43,7 @@ Copy `cloud-init.yaml` and change the values marked `CHANGE`:
 | SSH public key | Your own public key. Password sign-in is turned off |
 | `LFM_NAME` | The control node's permanent name |
 | `LFM_DOMAINS` | The users' address first, then the control node's own name |
-| `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.org:8444` |
+| `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.com:8444` |
 | `admin4` | The network addresses that may use SSH |
 
 Do not put passwords in the file, because the provider stores it. Keep your copy private and out of the project's repository.
@@ -63,14 +65,49 @@ If you use IPv6, also limit `admin6`. It allows every address unless you change 
 
 ### 3. Add the DNS records
 
-Point both names to the server: an A record for IPv4, and an AAAA record if the server has IPv6. If your DNS provider offers a web proxy, turn it off for both names. Audio and radio links cannot pass through it.
+Add a record for each name, pointing to the server's address:
+
+| Type | Name | Address |
+| --- | --- | --- |
+| A | `lfmconnect.example.com` | The server's IPv4 address |
+| A | `cn1.lfmconnect.example.com` | The same address |
+
+If the server has IPv6, add the same two names as AAAA records with its IPv6 address.
+
+**Turn off the web proxy.** Some DNS providers can put their own servers between users and yours. This is called a proxy. It must be off for both names, or the control node will not work.
+
+With Cloudflare as the example, for each record:
+
+1. Open your domain in the Cloudflare dashboard and go to its DNS records.
+2. Choose **Add record**, or **Edit** on a record that exists already.
+3. Switch **Proxy status** off, so that it says **DNS only** with a grey cloud. **Proxied** with an orange cloud is wrong. Look at this every time, because the proxy can be on when you add a record.
+4. Choose **Save**.
+
+Other names in the same domain can keep their proxy, because each record has its own setting.
+
+The proxy must be off, and stay off, because:
+
+- **Certificate:** the certificate service, Let's Encrypt, checks the name by connecting to your server on port 443. With the proxy on, it reaches Cloudflare instead, and the control node gets no certificate. The check is repeated at every renewal.
+- **Radio nodes:** they connect to port 8444, which Cloudflare's proxy does not pass on. They also accept only the control node's own certificate.
+- **SSH:** it does not pass through the proxy, so you could not connect by name.
+
+Audio always goes straight to the server's address, so a proxy would not protect or hide it either.
+
+**Check both names** from your own computer:
+
+```sh
+nslookup lfmconnect.example.com 1.1.1.1
+nslookup cn1.lfmconnect.example.com 1.1.1.1
+```
+
+Both must answer with your server's own address. If you see other addresses, the proxy is still on. After switching it off, wait five minutes and check again. If you had already opened the web page, the certificate can take up to an hour more, because Let's Encrypt limits how often it can be tried.
 
 ### 4. Start the control node
 
 Wait a few minutes, then connect:
 
 ```sh
-ssh lfmadmin@cn1.lfmconnect.example.org
+ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
 
@@ -81,18 +118,27 @@ sudo docker login ghcr.io -u YOUR-GITHUB-NAME
 sudo lfm-update
 ```
 
+The control node starts only after this step. Until then its log repeats `unauthorized`, which is expected.
+
 ### 5. Open the setup page with the cluster manager
 
 The setup page can be reached only from the server itself. Open a tunnel from the computer that the cluster manager will use, and leave it open:
 
 ```sh
-ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.org
+ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.com
 ```
 
 In the same window, find the newest one-time link:
 
 ```sh
 sudo journalctl -u lfm-control | grep -o 'http://localhost:8445/.*' | tail -1
+```
+
+If nothing is printed, your server may have been set up with the settings file of version 0.1.0. Use this command instead:
+
+```sh
+sudo journalctl -a -u lfm-control |
+  grep -ao 'http://localhost:8445/[^[:cntrl:][:space:]]*' | tail -1
 ```
 
 The cluster manager opens the link in a browser on that computer and follows the *cluster manager guide*. Do not look at or copy the recovery key.
@@ -114,7 +160,7 @@ To try LFMconnect on one computer without a server, follow `docs/test-setup.md` 
 | Restart | `sudo systemctl restart lfm-control` |
 | Check disk space | `df -h` |
 
-A restart cuts all audio for a moment and signs everyone out. Agree on a time with the dispatchers.
+A restart cuts all audio for a moment. People stay signed in, and their pages connect again by themselves. Agree on a time with the dispatchers.
 
 Debian installs its security updates by itself. If one needs a restart, the server restarts at 03:30 by its own clock.
 
@@ -124,9 +170,22 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 2. Tell the dispatchers.
 3. Set the wanted version in the `LFM_IMAGE` line of `/etc/lfmconnect/control.env`.
 4. Run `sudo lfm-update`.
-5. Sign in, or ask a dispatcher to, and check that the talkgroups and radio nodes are back.
+5. Open the web page, or ask a dispatcher to, and check that the talkgroups and radio nodes are back. The top of the page shows the control node's name and version.
 
-Everyone has to sign in again.
+An update cuts all audio for a moment, like a restart. People stay signed in. Open pages say that the control node has been updated and offer to reload.
+
+**The radio nodes follow.** From the release after 0.3.0, the control node also brings updates to the radio nodes that were installed from an image. It updates them one at a time, each when its radios have been quiet for 10 minutes. They do not go back if you go back to an older release.
+
+- Tell the radio node admins before you update.
+- The download is about 280 MB larger than before, because it contains these updates. Check the disk space first.
+- To stop these updates, add the line `LFM_NODE_UPDATES=` to `/etc/lfmconnect/control.env` and restart the control node. Remove the line to start them again. Radio nodes then also miss their security fixes, so do not leave it there.
+- Update at least once a month when there is a new release, because the security fixes of these radio nodes come only this way.
+
+**You cannot always go back to an older release.** The way back is then the backup from step 1.
+
+- **The release after 0.3.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.
+- **Release 0.3.0** brings real radio interface cards. Once somebody has added a radio node or changed a radio there, the control node cannot go back to 0.2.0 or older. Afterwards, each radio needs an interface card, so tell the radio node admin before you update.
+- **Release 0.1.2.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
 
 ## Back up
 
@@ -168,12 +227,18 @@ Starting the control node from a copied data folder has been tested. The full re
 
 | Problem | What to do |
 | --- | --- |
-| The web page does not open | Check the DNS records, TCP port 443 and the log |
-| The certificate is refused | The domain must point to this server, and TCP port 443 must be open to everyone |
+| The web page does not open, or shows a certificate or Cloudflare error | First check both names with `nslookup`, as in step 3. They must give the server's own address. Then check TCP port 443 and the log |
+| The certificate is refused | The domain must point straight to this server, not to a proxy, and TCP port 443 must be open to everyone |
 | Users sign in but hear nothing | Check that UDP port 8443 is open. If the server is behind address translation, set `LFM_PUBLIC_IP` |
-| All radio nodes are offline | Check TCP port 8444 and `LFM_NODE_HOST` |
-| The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open |
+| All radio nodes are offline | Check TCP port 8444, `LFM_NODE_HOST` and that the control node's name is not behind a proxy |
+| The log shows `blob data` instead of text | Add `-a` to the command: `sudo journalctl -a -u lfm-control`. This happens on servers set up with the settings file of version 0.1.0 |
+| The log repeats `unauthorized` | The server is not yet signed in to GitHub's registry. Do step 4 |
+| The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open. If the command prints no link, see step 5 |
 | The server may have been broken into | Stop it, keep the disk for study and tell the cluster manager |
+
+## Planned: sign a user out at once
+
+You will be able to end any user's sign-in and drop their connection at once, for example when a phone is lost. In the test version, only a cluster manager can do this, under **Active sign-ins** in **Management**. If a user tells you about a lost phone, contact a cluster manager at once.
 
 ## Planned: several control nodes
 

@@ -1,10 +1,14 @@
 # LFMconnect: talkgroup admin guide
 
-Version 0.1 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A talkgroup admin looks after one or more talkgroups: what they are called, which radios belong to them, and who may listen and talk.
 
 **About this version.** The talkgroup admin role is proposed in the design but does not exist in the test version. Until it does, a cluster manager makes these changes. Use this guide today to plan your talkgroups and to ask for the right changes.
+
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 cannot change the access of an existing user, and do not have the network type TEST or the parrot.
 
 ## What the role covers
 
@@ -13,7 +17,9 @@ A talkgroup admin looks after one or more talkgroups: what they are called, whic
 | Create a talkgroup | Cluster manager | Talkgroup admin |
 | Rename or remove a talkgroup | Not possible | Talkgroup admin |
 | Give a new user access | Cluster manager | Talkgroup admin |
-| Change or remove a user's access | Only by disabling the user | Talkgroup admin |
+| Change or remove a user's access | Cluster manager | Talkgroup admin |
+| Set the talk time limit | Cluster manager | Not decided |
+| Add a parrot to a test talkgroup | Cluster manager | Not decided |
 | Let several people talk at once | Not possible | Talkgroup admin |
 | Turn on recording | Not possible | Master sysop |
 | Emergency cross-connect | Not possible | Master sysop with the cross-connect right |
@@ -26,7 +32,7 @@ A talkgroup is a named group of people and radios that hear each other.
 
 - When one member talks, everyone else in the group hears it, and every radio in the group transmits it.
 - One member talks at a time. A user can interrupt a call from a radio, but not another user.
-- Every talkgroup has one network type, such as RHA68 or amateur radio (HAM). Only radios and users of that type can join. This can never be changed later.
+- Every talkgroup has one network type, such as RHA68, amateur radio (HAM) or test nets (TEST). Only radios and users of that type can join. This can never be changed later.
 
 So two radios in the same talkgroup are linked: a call heard by one is sent out by the other. Put radios in the same group only when you want that.
 
@@ -36,7 +42,7 @@ Before you ask for a talkgroup, decide:
 
 1. **Purpose.** What is it for? One purpose for each group keeps traffic easy to follow.
 2. **Name.** Choose a short name that people say on the air, for example `Rescue 1` or `Logistics`.
-3. **Network type.** RHA68 or HAM.
+3. **Network type.** RHA68, HAM, or TEST for tests and practice.
 4. **Radios.** Which radio nodes belong to it? In the test version, each radio belongs to one talkgroup and cannot be moved.
 5. **People.** Who only listens, who talks, and who may change channels?
 
@@ -68,7 +74,7 @@ A cluster manager does this under **Management**. If you have that role too:
 
 ![The form for adding a talkgroup](images/add-talkgroup.png)
 
-Existing users cannot get new rights in the test version. A user with access to *all* talkgroups of a network type gets a new talkgroup automatically.
+For an existing user, choose **Change access** in the **Users** table instead. In the test version a user has one role, either in all talkgroups of their network types or in one talkgroup. A user with access to *all* talkgroups of a network type gets a new talkgroup automatically.
 
 ## Check that it works
 
@@ -76,6 +82,14 @@ Existing users cannot get new rights in the test version. A user with access to 
 2. One of them talks. The other should hear it and see the talker's cluster handle.
 3. If the group has a radio, check that it shows **ready**, and then **transmitting** while someone talks.
 4. Ask someone who should *not* have access to check that they cannot see the group.
+
+### Choose the talk time limit
+
+Each call ends at the talkgroup's talk time limit, so that a stuck button cannot block the group. It is 1 minute at first. A cluster manager can choose 15 seconds to 3 minutes for you. Think of your longest ordinary message, and tell the members the limit. A radio can have a shorter limit of its own, and the smallest one counts for everyone.
+
+### Use a test talkgroup
+
+A talkgroup of the type TEST is a safe place to practise. It can have a parrot, which repeats each call so that people hear how they sound. Everyone in the talkgroup hears the parrot, and every radio in it transmits what the parrot says. Members need the network type TEST, but no RHA68 handle.
 
 ## Look after your talkgroups
 

@@ -1,6 +1,8 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.23 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.30 · Dec 22, 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
 ## Vision and goals
 
@@ -40,7 +42,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 
 5.  Hardware-agnostic: different node computers (Raspberry Pi, x86 thin clients, mini PCs) and different radio interface cards (USB cards, Raspberry Pi HATs) are all supported through profiles, not locked to one product.
 
-**Open source under the GPL.** LFMconnect is free software under the GNU General Public License (version still open). The source code, interface designs and documentation are public, and the project is not sold. The design prefers hardware anyone can buy off the shelf. See Licensing.
+**Open source under the GPL.** LFMconnect is free software under the GNU General Public License, version 2 or later (GPL-2.0-or-later). The source code, interface designs and documentation are public, and the project is not sold. The design prefers hardware anyone can buy off the shelf. See Licensing.
 
 ## Decisions so far
 
@@ -58,11 +60,11 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 20 Dec 2026 | Remote operation of RHA68 radios is possible under a fixed base-station licence from Traficom |
 | 20 Dec 2026 | Emergency cross-connect: authorised by any fire service or law enforcement official (organisation and person recorded), activated only by master sysops |
 | 20 Dec 2026 | Recording is requested by the talkgroup’s or radio node’s authorisation owner and activated only by master sysops |
-| 20 Dec 2026 | Kauto owns the copyright and project name for now; a later transfer to a radio club or similar body is possible. Licence still being studied |
+| 20 Dec 2026 | Kauto owns the copyright and project name for now; a later transfer to a radio club or similar body is possible. Licence decided on 22 Dec 2026: GPL-2.0-or-later |
 | 20 Dec 2026 | Future repeaters are assumed to have a controller or link port with COS and audio |
 | 20 Dec 2026 | Emergency cross-connect lasts at most 24 hours at a time; all users of affected radio nodes and talkgroups get a UI message |
 | 20 Dec 2026 | Public listening on authorised talkgroups has no delay |
-| 22 Dec 2026 | Licence: GNU GPL (version kept open for now; see Licensing). GPL allows commercial use, and the earlier non-commercial requirement is removed |
+| 22 Dec 2026 | Licence: GNU GPL (version decided later the same day: GPL-2.0-or-later; see Licensing). GPL allows commercial use, and the earlier non-commercial requirement is removed |
 | 22 Dec 2026 | Control nodes authorised to work together form an LFMconnect cluster. A new control node joins only when a power user with cluster management right authorises it securely |
 | 22 Dec 2026 | Power users hold management rights granted individually; first rights: cluster management and radio node management |
 | 22 Dec 2026 | Rights form a tree; one user can hold any mix. Master sysop is a right on a talkgroup or network type. Emergency cross-connect needs master sysop on both talkgroups plus a cross-connect right granted by a cluster manager to that master sysop |
@@ -72,11 +74,15 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | Proposal: quorum or two co-signing cluster managers for control changes; management events signed by the person’s own key; offline recovery key |
 | 22 Dec 2026 | Master recovery key created and verified before a cluster is activated. MFA for all users with admin rights; cluster managers must use a passkey or security key. Only the owner side can transmit through a radio node in the first version |
 | 22 Dec 2026 | User profile: name, email, phone, optional callsign, RHA68 handle, cluster handle. Sign in with email or cluster handle |
-| 22 Dec 2026 | Go for control node and radio node software. Development starts in a private GitHub repository; GPL version stays open until the first public release. Radio interface hardware stays open: one driver interface supports several card types, plus a simulated card (see radio interface considerations v0.5) |
+| 22 Dec 2026 | Go for control node and radio node software. Development starts in a private GitHub repository; Licence GPL-2.0-or-later (decided 22 Dec 2026). Radio interface hardware stays open: one driver interface supports several card types, plus a simulated card (see radio interface considerations v0.5) |
 | 22 Dec 2026 | Installation covers the base OS for both node types. Design documents and the repository contain no deployment details of actual clusters (domains, node names, providers) |
 | 22 Dec 2026 | A front proxy such as Cloudflare’s free plan to be considered for the user web address |
 | 22 Dec 2026 | Very first test: one control node and two dispatcher terminals. Android client starts now, also as a mobile dispatcher terminal. User guides for five roles: cluster manager, dispatcher, talkgroup admin, control node admin, radio node admin |
 | 22 Dec 2026 | Dispatcher UI: each talkgroup is a panel (a dedicated area of the screen) showing its radios and other dispatcher terminals. Dispatcher terminals show a manually entered location or role name to other dispatchers; no GPS position at this stage |
+| 22 Dec 2026 | Phone sign-ins last 30 days for ordinary dispatchers, 12 hours with admin rights. Control node admins can end a user’s sign-in and connection at once |
+| 22 Dec 2026 | Network type TEST for test nets. Parrot test terminal that plays heard audio back into a talkgroup |
+| 22 Dec 2026 | Dispatchers may talk to several talkgroups with one press, also across network types, with the talk right in each. Busy talkgroups are skipped and shown; received sound is silenced while talking to more than one |
+| 22 Dec 2026 | Licence GPL-2.0-or-later, copyright Kauto Huopio OH2LFM, for everything in the repository including the documents |
 
 ## System architecture
 
@@ -107,7 +113,7 @@ Every device connects through the same kinds of lines: receive audio, transmit a
 
 The CM360’s rear accessory connector has programmable pins. One or more are set up as a squelch-detect output, so the node knows exactly when the radio is receiving. Others are set up as channel-select inputs, so the node can switch channels by driving those lines through opto-isolators. How many channels can be reached this way, and whether the radio reports the active channel back, must be checked against the CM360 service documentation. The node tracks the commanded channel and shows it in the UI.
 
-**Radio interface cards.** Radio nodes always connect to the radio through a dedicated interface card, either a CM108/CM119-class USB card or a Raspberry Pi HAT; the node computer’s own GPIO is never wired to the radio. The evaluation of interface options and the CM360 wiring are in a separate document, [LFMconnect: radio interface considerations](https://claude.ai/artifact/W71iybZi9RqeF2FjrSsKkq).
+**Radio interface cards.** Radio nodes always connect to the radio through a dedicated interface card, either a CM108/CM119-class USB card or a Raspberry Pi HAT; the node computer’s own GPIO is never wired to the radio. The evaluation of interface options and the CM360 wiring are in a separate document, [LFMconnect: radio interface considerations](radio-interface-considerations.md).
 
 **Hardware (proposed)**
 
@@ -127,7 +133,7 @@ The CM360’s rear accessory connector has programmable pins. One or more are se
 
 - Updates are signed, staged by the cluster in rings (lab node, canary nodes, then everyone), and can be paused per node.
 
-- The node agent has a **radio driver** layer. Every equipment type implements the same interface: PTT, squelch/COS state, channel select, duplex mode, and status.
+- The node agent has a **radio driver** layer. Every equipment type implements the same interface: PTT, squelch/COS state, channel select, duplex mode, and status. One radio node can run several radios, each with its own interface card. The software has three layers: a common safety layer, a driver per family of cards, and a profile per card model, chosen and adjusted on the Management page. The first real driver, for the RIM-Lite USB card, is in development; with that card the CM360 stays on one channel, and channel switching needs a card with channel outputs (see radio interface considerations).
 
 - A node never accepts inbound connections from the internet. It dials out to the cluster over mutual-TLS or WireGuard and keeps links to several control nodes at once.
 
@@ -216,6 +222,8 @@ A right granted at network-type level covers every talkgroup and radio node of t
 
 A user signs in with either their email or their cluster handle, plus their password or passkey and MFA where their rights require it. Both sign-in names must therefore be **unique across the whole cluster**, compared without regard to letter case.
 
+**Sign-in duration (decided).** On phones, an ordinary dispatcher’s sign-in lasts 30 days, so a mobile terminal keeps listening through long duties. Anyone with admin rights signs in again after 12 hours. A control node admin can end any user’s sign-in and drop their connection at once, for example when a phone is lost.
+
 **Personal data.** Name, email and phone are personal data. Cluster dispatchers can look up a user’s details by their cluster handle (decided). As a proposal: dispatcher screens show only the cluster handle and, where relevant, the callsign or RHA68 handle by default, and full details appear only on an explicit lookup. Each lookup is logged. Users without dispatcher or management rights cannot see other users’ contact details. These rules are covered by the GDPR study together with recordings.
 
 **Master sysop is a scoped right.** Master sysop is not a global role. It is granted on a talkgroup or on a network type.
@@ -233,7 +241,7 @@ A user signs in with either their email or their cluster handle, plus their pass
 | Cluster manager (“cluster master”) | Cluster management, at cluster level | Approves control nodes, appoints cluster managers, master sysops and other admins, grants the cross-connect right, holds part of the recovery key |
 | Dispatcher | Listen, talk and change channel on their talkgroups and radio nodes; look up user details by cluster handle | Runs traffic from a web dispatcher workstation or the Android app as a mobile dispatcher terminal |
 | Talkgroup admin | Manage talkgroups, scoped to talkgroups or a network type | Creates and edits talkgroups, sets floor mode, adds members and grants listen and talk on them |
-| Control node admin (“core node admin”) | Control node operation (new individually grantable management right) | Has server access (operating system and container) to install, update and back up control nodes, and the in-system right to see their health and start updates. Cannot approve a node joining or grant rights; those stay with cluster managers |
+| Control node admin (“core node admin”) | Control node operation (new individually grantable management right) | Has server access (operating system and container) to install, update and back up control nodes, and the in-system right to see their health, start updates, and end any user’s sign-in and connection at once. Cannot approve a node joining or grant rights; those stay with cluster managers |
 | Radio node admin | Radio node management, scoped to radio nodes or a network type | Enrols and replaces radio nodes, assigns card and radio profiles, runs on-air tests with site volunteers |
 
 Master sysop stays a separate right that only cluster managers grant; a talkgroup admin does not get it automatically, but often holds it too. Master sysop is not a separate guide in this list. Its tasks (emergency cross-connect and recording activation) are covered in the talkgroup admin and cluster manager guides.
@@ -359,9 +367,9 @@ On the Wyse 3040, the radio node computer considerations document lists the BIOS
 
 **Cloud trust.** A cloud provider can technically access the server and its disk. This is acceptable for tests. Before production, at least one control node should run on hardware the organisation controls, and the provider’s backups should be switched on together with regular exports of the event log.
 
-**Deployment details stay out of the design (decided).** The design documents and the repository describe LFMconnect in general. Anything that belongs to an actual cluster, such as its domain names, node names, chosen providers or addresses, is kept in that cluster’s own deployment configuration. Examples here use example.org.
+**Deployment details stay out of the design (decided).** The design documents and the repository describe LFMconnect in general. Anything that belongs to an actual cluster, such as its domain names, node names, chosen providers or addresses, is kept in that cluster’s own deployment configuration. Examples here use the dummy domain `example.com`.
 
-**Names.** Each cluster chooses its own domain, for example lfmconnect.example.org for users, with numbered control node names under it such as cn1.lfmconnect.example.org. Passkeys are registered with the user domain as the relying party, so the same passkey works on the main address and on every control node’s own name.
+**Names.** Each cluster chooses its own domain, for example lfmconnect.example.com for users, with numbered control node names under it such as cn1.lfmconnect.example.com. Passkeys are registered with the user domain as the relying party, so the same passkey works on the main address and on every control node’s own name.
 
 **A front proxy such as Cloudflare’s free plan (option to consider, not decided).** A proxy in front of the user web address can absorb attacks, but the free plan has limits that shape how it can be used:
 
@@ -369,7 +377,7 @@ On the Wyse 3040, the radio node computer considerations document lists the BIOS
 |---|---|
 | Proxied records carry only HTTP and HTTPS | The web UI and its WebSocket signalling can be proxied. WebRTC audio (UDP), radio node links and links between control nodes cannot, and go direct |
 | UDP proxying needs Spectrum, which is not on the free plan | Audio always goes straight to the control nodes |
-| The free edge certificate covers only first-level subdomains | lfmconnect.example.org is covered when proxied. cn1.lfmconnect.example.org is not, so control node names stay DNS-only with their own certificates |
+| The free edge certificate covers only first-level subdomains | lfmconnect.example.com is covered when proxied. cn1.lfmconnect.example.com is not, so control node names stay DNS-only with their own certificates |
 | The proxy decrypts the traffic it carries | Sign-in and management traffic would be visible to the proxy operator. Management actions stay safe because they are signed by the person’s own key, but the privacy and GDPR review must cover it |
 | The server’s address is still visible through the direct links | The proxy does not hide the control nodes, so their own firewalls and rate limits stay essential |
 | The proxy itself can fail | The apps know every control node’s own name and fall back to them directly, so a proxy outage never stops radio traffic |
@@ -438,6 +446,7 @@ Talkgroup audio · two linked repeaters, a radio and a dispatcher
 | Full-duplex repeater | Full | Receive and transmit paths are open together. The repeater keeps transmitting group audio while its own users talk, so linked repeaters behave like one wide-area repeater |
 | App or browser user | Half by default | Press-to-talk into a selected talkgroup; can monitor several talkgroups at once |
 | SIP call (later) | Full | Joins like a repeater, with the same permissions |
+| Parrot (test terminal) | Half | Plays each call it hears back into the talkgroup, for testing coverage and audio. Holds one call of up to 30 seconds in memory and drops it after playback, so it is not a recording. Proposal: allowed only in TEST talkgroups, because it makes radios transmit by themselves |
 
 **How the audio core works (proposed)**
 
@@ -469,13 +478,15 @@ Talkgroup audio · two linked repeaters, a radio and a dispatcher
 
 ## Radio network types and separation
 
-Every radio node and every talkgroup belongs to exactly one **network type**, such as RHA68 or amateur radio (HAM). The system never mixes audio between network types, so an amateur radio can never be patched into an RHA68 radio by mistake.
+Every radio node and every talkgroup belongs to exactly one **network type**, such as RHA68, amateur radio (HAM) or TEST for test nets (decided). TEST has the same permission bits and separation as the others. The system never mixes audio between network types, so an amateur radio can never be patched into an RHA68 radio by mistake.
 
 - **Tagging:** an admin sets a radio node’s network type when it is enrolled. A talkgroup has one network type and accepts only members of that type.
 
-- **User permission bits:** each user account holds a bit per network type (RHA68, HAM, others later). A user sees and joins only talkgroups of the types they hold.
+- **User permission bits:** each user account holds a bit per network type (RHA68, HAM, TEST, others later). Cluster managers can change these and other rights of existing users at any time. A user sees and joins only talkgroups of the types they hold.
 
-- **Dispatcher consoles:** a dispatcher with several bits can watch several networks side by side, but each PTT goes into one talkgroup of one type.
+- **Talking to several talkgroups at once (decided):** a dispatcher may talk to several talkgroups with one press, also of different network types. It needs only the talk right in each talkgroup. This is not a cross-connect: only the dispatcher’s own voice goes to all of them, and audio from one talkgroup never reaches another. A busy talkgroup is left out and shown as such. While the dispatcher talks to more than one talkgroup, received sound on their terminal is silenced, so their microphone cannot carry one network into another.
+
+- **Dispatcher consoles:** a dispatcher with several bits can watch several networks side by side, and each PTT goes into the talkgroups the dispatcher has selected. That is usually one, or several as described above, but no audio ever passes from one talkgroup to another.
 
 - **Enforced in three places:** config validation refuses a mixed talkgroup or patch; the mixer checks the type of every member at runtime and drops anything that does not match; and every refusal is logged. A bug in one layer does not open a path.
 
@@ -630,9 +641,9 @@ The talkgroup mixer and network-type separation arrive in the pilot, because eve
 
 ## Licensing
 
-LFMconnect is licensed under the **GNU General Public License**. Which version is still open; the choice must be made before the first public release, because changing it later needs every contributor’s agreement unless a contributor licence agreement is in place. Under any version, anyone may use, study, change and share the software, and anyone who distributes a changed version must publish its source under the same licence.
+LFMconnect is licensed under the **GNU General Public License**. The version was decided on 22 Dec 2026: GPL-2.0-or-later, copyright Kauto Huopio OH2LFM, for everything in the repository, the documents included. Changing it later would need every contributor’s agreement unless a contributor licence agreement is in place. The comparison below is kept as the background to that choice. Under any version, anyone may use, study, change and share the software, and anyone who distributes a changed version must publish its source under the same licence.
 
-The GPL allows commercial use. It does not stop a company from running or selling LFMconnect, but it does stop anyone from making a closed version of it. Kauto owns the copyright and project name, so the project name and the official update service remain under his control.
+The GPL allows commercial use. It does not stop a company from running or selling LFMconnect, but it does stop anyone from making a closed version of it. Kauto owns the copyright and project name, so the project name and the official update service remain under Kauto’s control.
 
 **Which GPL version**
 
@@ -647,7 +658,7 @@ The GPL allows commercial use. It does not stop a company from running or sellin
 | Licence violations | Rights end at once | 30-day cure period for a first violation | Same as GPLv3 |
 | “Or later” clause | Lets users pick GPLv3 too | Lets users pick a future GPLv4 | Same for AGPL |
 
-**What this means for LFMconnect.** GPL-2.0-or-later keeps the AllStarLink route open but rules out Apache-2.0 libraries, which matters for a WebRTC-based audio core. GPL-3.0-or-later fits modern dependencies and protects users of radio-node appliances. AGPL-3.0-or-later also covers control nodes run as a cloud service, which is relevant because control nodes can be cloud-hosted.
+**What this means for LFMconnect.** GPL-2.0-or-later keeps the AllStarLink route open but rules out Apache-2.0 libraries, which matters for a WebRTC-based audio core. GPL-3.0-or-later fits modern dependencies and protects users of radio-node appliances. AGPL-3.0-or-later also covers control nodes run as a cloud service, which is relevant because control nodes can be cloud-hosted. GPL-2.0-or-later was chosen. Its “or later” clause lets anyone also use the code under GPLv3, so code in the repository must fit both GPLv2 and GPLv3.
 
 Licence headers checked 22 Dec 2026: SvxLink source files say “version 2 of the License, or (at your option) any later version”; [app_rpt](https://raw.githubusercontent.com/AllStarLink/app_rpt/master/apps/app_rpt.c) and [Asterisk](https://raw.githubusercontent.com/asterisk/asterisk/master/LICENSE) say GPL version 2.
 
@@ -670,13 +681,13 @@ Licence headers checked 22 Dec 2026: SvxLink source files say “version 2 of th
 
 - **Contributions.** Contributors either sign off each commit (Developer Certificate of Origin) or sign a contributor licence agreement. An agreement is only needed if Kauto, or a club he transfers the project to, may want to change the licence later.
 
-- **Dependencies.** GPL-compatible licences only: MIT, BSD, Apache-2.0 (with GPLv3), LGPL, and GPL of a compatible version.
+- **Dependencies.** only licences that fit both GPLv2 and GPLv3, such as MIT, BSD, LGPL and GPL-2.0-or-later. Apache-2.0 is not allowed, because it does not fit GPLv2. The rule is in CONTRIBUTING.md.
 
-- **Reuse of radio-edge code.** SvxLink code can be reused directly. AllStarLink code can be reused only under GPL-2.0-or-later.
+- **Reuse of radio-edge code.** SvxLink code can be reused directly. AllStarLink and Asterisk code is GPL-2.0 only: ask first, because a program that contains it can only be passed on under GPLv2.
 
 - **Name and update service.** Controlling the LFMconnect name and the official update server gives leverage over how the project is presented, whatever forks exist.
 
-- **Hardware and documentation:** CERN-OHL-S for interface-board designs (a GPL-like hardware licence) and CC BY-SA 4.0 for documentation.
+- **Hardware and documentation:** CERN-OHL-S for interface-board designs (a GPL-like hardware licence) (proposal). The documents are under GPL-2.0-or-later like the rest of the repository; CC BY-SA 4.0 remains a possible later choice for them.
 
 This is a technical summary, not legal advice. A short review by a lawyer familiar with open-source licensing is worth it before the first public release.
 
@@ -698,12 +709,12 @@ This is a technical summary, not legal advice. A short review by a lawyer famili
 
 **Open questions**
 
-- [ ] GPL version (kept open): GPL-2.0-or-later, GPL-3.0-or-later or AGPL-3.0-or-later; see the comparison under Licensing.
+- [ ] GPL version: decided 22 Dec 2026, GPL-2.0-or-later (see Licensing).
 
 - [ ] GDPR for recordings: legal basis, data controller, retention time and privacy notice. Needs careful study, possibly with a data protection expert.
 
 - [ ] Which talkgroups are authorised for public listening, and who approves that?
 
-- [ ] Should low-risk grants made during a split (for example listen rights) be confirmed automatically on rejoin? Which UDP transport should replace TCP for radio node audio (WebRTC or QUIC datagrams)?
+- [ ] Should parrot terminals be limited to TEST talkgroups (proposed)? Should low-risk grants made during a split (for example listen rights) be confirmed automatically on rejoin? Which UDP transport should replace TCP for radio node audio (WebRTC or QUIC datagrams)?
 
 - [ ] Which further management rights are needed, and should joining a control node require two power users?

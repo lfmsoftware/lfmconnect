@@ -10,7 +10,7 @@ addresses do not belong here.
 ## You need
 
 - An account with a cloud provider, and an SSH key pair.
-- A domain name whose DNS you can edit. Below it is `lfmconnect.example.org`.
+- A domain name whose DNS you can edit. Below it is `lfmconnect.example.com`.
 - An authenticator app on your phone, and a printer or paper for the recovery
   key.
 
@@ -32,19 +32,68 @@ addresses do not belong here.
 
 ## 2. Add the DNS records
 
-Point both names in `LFM_DOMAINS` to the server with A records, and with AAAA
-records if it has IPv6. If your DNS provider can also act as a proxy, turn that
-off for both names ("DNS only"). Audio and radio node links cannot pass through
-a web proxy.
+Add a record for each name in `LFM_DOMAINS`, pointing to the server's address:
+
+| Type | Name | Address |
+| --- | --- | --- |
+| A | `lfmconnect.example.com` | The server's IPv4 address |
+| A | `cn1.lfmconnect.example.com` | The same address |
+
+If the server has IPv6, add the same two names as AAAA records with its IPv6
+address.
+
+### Turn off the web proxy
+
+Some DNS providers can put their own servers between users and yours. This is
+called a proxy. **It must be off for both names**, or the control node will not
+work.
+
+With Cloudflare as the example, for each record:
+
+1. Open your domain in the Cloudflare dashboard and go to its DNS records.
+2. Choose **Add record**, or **Edit** on a record that exists already.
+3. Switch **Proxy status** off, so that it says **DNS only** with a grey cloud.
+   **Proxied** with an orange cloud is wrong. Look at this every time, because
+   the proxy can be on when you add a record.
+4. Choose **Save**.
+
+The proxy must be off, and stay off, because:
+
+- **Certificate:** Let's Encrypt checks the name by connecting to your server on
+  port 443. With the proxy on, it reaches Cloudflare instead, and the control
+  node gets no certificate. The check is repeated at every renewal.
+- **Radio nodes:** they connect to port 8444, which Cloudflare's proxy does not
+  pass on. They also accept only the control node's own certificate, never one
+  from a proxy.
+- **SSH:** it does not pass through the proxy, so you could not connect by name.
+
+Audio on UDP port 8443 always goes straight to the server's address, so a proxy
+would not protect or hide it either. The firewall in `cloud-init.yaml` closes
+every port that is not needed.
+
+Check both names from your own computer:
+
+```sh
+nslookup lfmconnect.example.com 1.1.1.1
+nslookup cn1.lfmconnect.example.com 1.1.1.1
+```
+
+Both must answer with your server's own address. If you see other addresses, the
+proxy is still on. After switching it off, wait five minutes and check again. If
+you had already opened the web page, the certificate can take up to an hour more,
+because Let's Encrypt limits how often it can be tried.
 
 ## 3. Start the control node
 
 Wait a few minutes for the first start, then connect:
 
 ```sh
-ssh lfmadmin@cn1.lfmconnect.example.org
+ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
+
+The control node starts only after the next step. Until then its log repeats
+`unauthorized`, which is expected.
 
 While the LFMconnect repository is private, the server must sign in once to
 fetch the program. Make a GitHub token (classic) with only the `read:packages`
@@ -61,7 +110,7 @@ The setup wizard can only be reached from the server itself, so open a tunnel
 from your own computer and leave it running:
 
 ```sh
-ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.org
+ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.com
 ```
 
 In that same session, find the one-time link and open it in your browser:
@@ -76,7 +125,8 @@ seconds longer, while the server gets its certificate.
 ## Updating
 
 Set the wanted version in `LFM_IMAGE` in `/etc/lfmconnect/control.env`, then run
-`sudo lfm-update`. Everyone has to sign in again after an update.
+`sudo lfm-update`. An update cuts all audio for a moment, but
+people stay signed in.
 
 ## Backup
 

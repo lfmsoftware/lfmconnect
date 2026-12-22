@@ -1,0 +1,50 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Shows on the screen how the node is doing. Nobody can type anything here.
+. /usr/lib/lfmconnect/image.env
+while :; do
+	address=$(ip -br -4 address show scope global up | awk '{ sub("/.*", "", $3); print $3; exit }')
+	[ -n "$address" ] || address=$(ip -br -6 address show scope global up | awk '{ sub("/.*", "", $3); print $3; exit }')
+	update=$(cat /run/lfmconnect/update 2>/dev/null)
+	if [ -e /data/node/update/linked ]; then
+		state='Connected to the control node. Everything is fine.'
+	elif [ -z "$address" ]; then
+		state='No network. Check the network cable.'
+	elif [ -e /data/node/enrol.txt ]; then
+		state='Joining with the enrolment code...'
+	elif [ ! -e /data/node/node.json ]; then
+		state='This node has no enrolment code yet.
+  Copy the file lfmconnect-enrol.txt to the USB stick or memory card,
+  put it in this computer and turn the power off and on.'
+	else
+		state='Trying to reach the control node...'
+	fi
+	case $update in
+	installing*) news='Installing a new version. Keep the power on.' ;;
+	ready*) news="Version ${update#* } starts when the radio is quiet." ;;
+	trial*) news='Trying the new version.' ;;
+	failed*) news="Version ${update#* } did not work. This is the previous one." ;;
+	*) news='' ;;
+	esac
+	text=$(
+		echo "LFMconnect radio node $LFM_IMAGE_VERSION"
+		echo "(c) 2026 Kauto Huopio OH2LFM. Free software, GNU GPL version 2 or later."
+		echo "No warranty, to the extent permitted by law."
+		echo
+		echo "  $state"
+		[ -z "$news" ] || echo "  $news"
+		echo
+		echo "  Address: ${address:-none}"
+		echo
+		echo "Latest messages:"
+		journalctl -t lfm-node -t setup -t updater -n 8 -o cat --no-pager 2>/dev/null |
+			sed 's/time=[^ ]* //' | tr -cd '[:print:]\n' | cut -c1-110
+	)
+	if [ "$text" != "$shown" ]; then
+		printf '\033[2J\033[H%s\n' "$text"
+		shown=$text
+	fi
+	sleep 3
+done

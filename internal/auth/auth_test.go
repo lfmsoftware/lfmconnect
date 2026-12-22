@@ -1,6 +1,10 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package auth
 
 import (
+	"maps"
 	"testing"
 	"time"
 )
@@ -67,14 +71,51 @@ func TestLimiterSlowsGuessing(t *testing.T) {
 	}
 }
 
-func TestSessions(t *testing.T) {
-	var s Sessions
-	token := s.Create("u")
-	if v, ok := s.Get(token); !ok || v.User != "u" {
-		t.Fatal("the session was not found")
+type memoryDisk map[string][]byte
+
+func (d memoryDisk) LoadSessions() (map[string][]byte, error)  { return maps.Clone(d), nil }
+func (d memoryDisk) SaveSession(key string, data []byte) error { d[key] = data; return nil }
+func (d memoryDisk) DeleteSessions(keys []string) error {
+	for _, k := range keys {
+		delete(d, k)
 	}
-	s.Delete(token)
-	if _, ok := s.Get(token); ok {
-		t.Error("the session still works after signing out")
+	return nil
+}
+
+func TestSessionsSurviveARestartUntilTheyEnd(t *testing.T) {
+	disk := memoryDisk{}
+	open := func() *Sessions {
+		s, err := NewSessions(disk)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	s := open()
+	token, made, err := s.Create("u", "Phone", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, _, err := s.Create("u", "Browser", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s = open()
+	if v, ok := s.Get(token); !ok || v != made {
+		t.Fatalf("after a restart: %+v, want %+v", v, made)
+	}
+	if found, err := s.End(made.ID); !found || err != nil {
+		t.Fatal(found, err)
+	}
+	for _, s := range []*Sessions{s, open()} {
+		if _, ok := s.Get(token); ok || s.Active(made.ID) {
+			t.Error("the ended session still works")
+		}
+		if _, ok := s.Get(other); !ok {
+			t.Error("the other session ended too")
+		}
+	}
+	if err := s.EndUser("u"); err != nil || len(open().List()) != 0 {
+		t.Error("the user is still signed in", err)
 	}
 }

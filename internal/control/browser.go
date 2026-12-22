@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package control
 
 import (
@@ -6,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -22,13 +26,14 @@ import (
 	"github.com/khuopio/lfmconnect/internal/core"
 	"github.com/khuopio/lfmconnect/internal/link"
 	"github.com/khuopio/lfmconnect/internal/store"
+	"github.com/khuopio/lfmconnect/internal/version"
 )
 
 const (
 	opusClock        = 48000
 	samplesPerPacket = opusClock / 50
 	maxBrowserMsg    = 128 << 10
-	maxPlace         = 40 // characters
+	maxText          = 40 // characters
 )
 
 // newMedia prepares browser audio. All browsers share one UDP port, so a
@@ -67,24 +72,30 @@ var opusCodec = webrtc.RTPCodecCapability{
 
 // browser is one open web dispatcher.
 type browser struct {
-	s      *Server
-	user   store.User
-	id     string
-	public string // the terminal's ID that other users see
-	conn   *websocket.Conn
-	cancel context.CancelCauseFunc
-	pc     *webrtc.PeerConnection
-	listen []string
-	tracks map[string]*outTrack
-	kick   chan struct{}
+	s       *Server
+	user    store.User
+	id      string
+	session string // the ID of the sign-in
+	public  string // the terminal's ID that other users see
+	conn    *websocket.Conn
+	cancel  context.CancelCauseFunc
+	pc      *webrtc.PeerConnection
+	listen  []string
+	talk    []string // the talkgroups the user may talk to
+	tracks  map[string]*outTrack
+	kick    chan struct{}
 
 	mu     sync.Mutex
 	place  string // typed by the user: a location or a role
 	floors map[string]core.Floor
+	muted  map[string]bool // radios that received for too long
+	ranOut map[string]bool // talkgroups where the time limit ended the user's latest turn
+	stale  bool            // connects again when nobody talks, to get new talkgroups
 	tick   uint64
 	sentAt map[uint64]time.Time
-	talkTo string
-	spurt  uint64
+	// talking has the user's turn in each talkgroup that gets the user's voice.
+	// The turns are separate: one can end while the others go on.
+	talking map[string]uint64
 }
 
 // Messages from the browser. Exactly one field is set.
@@ -96,10 +107,21 @@ type fromBrowser struct {
 	Place   *string         `json:"place"`
 }
 
+// pttRequest names one talkgroup or several.
 type pttRequest struct {
-	Talkgroup string `json:"talkgroup"`
-	On        bool   `json:"on"`
-	Tick      uint64 `json:"tick"`
+	Talkgroup  string   `json:"talkgroup"`
+	Talkgroups []string `json:"talkgroups"`
+	On         bool     `json:"on"`
+	Tick       uint64   `json:"tick"`
+}
+
+func (p pttRequest) all() []string {
+	list := slices.Clone(p.Talkgroups)
+	if p.Talkgroup != "" {
+		list = append(list, p.Talkgroup)
+	}
+	slices.Sort(list)
+	return slices.Compact(list)
 }
 
 type channelRequest struct {
@@ -122,20 +144,31 @@ type deniedInfo struct {
 
 type viewState struct {
 	Cluster    string          `json:"cluster"`
+	Node       string          `json:"node"`    // the control node's name
+	Version    string          `json:"version"` // the control node's software
 	Handle     string          `json:"handle"`
 	Manager    bool            `json:"manager"`
 	Talkgroups []viewTalkgroup `json:"talkgroups"`
 }
 
 type viewTalkgroup struct {
-	ID      string      `json:"id"`
-	Name    string      `json:"name"`
-	Network string      `json:"network"`
-	CanTalk bool        `json:"canTalk"`
-	Talker  string      `json:"talker,omitempty"`
-	Mine    bool        `json:"mine,omitempty"`
-	ByRadio bool        `json:"byRadio,omitempty"`
-	Radios  []viewRadio `json:"radios"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Network string `json:"network"`
+	CanTalk bool   `json:"canTalk"`
+	Talker  string `json:"talker,omitempty"`
+	Mine    bool   `json:"mine,omitempty"`
+	ByRadio bool   `json:"byRadio,omitempty"`
+	// TalkLimit is how long a call may last, in seconds. While Mine is set, it
+	// is the limit of the user's turn, which later changes do not touch.
+	TalkLimit int `json:"talkLimit"`
+	// TalkLeft is how much of the user's turn is left, in milliseconds. It is
+	// not a clock time, because the user's clock may be wrong.
+	TalkLeft int64 `json:"talkLeftMs,omitempty"`
+	// LimitReached is set when the talk time limit ended the user's latest
+	// turn, until the user presses PTT again.
+	LimitReached bool        `json:"limitReached,omitempty"`
+	Radios       []viewRadio `json:"radios"`
 	// Terminals are the dispatcher terminals connected now, this one included.
 	Terminals []viewTerminal `json:"terminals"`
 }
@@ -153,16 +186,19 @@ type viewRadio struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Online bool   `json:"online"`
+	// TimedOut is set while the radio is muted, because it received for longer
+	// than the talk time limit. It ends when the radio's channel clears.
+	TimedOut bool `json:"timedOut,omitempty"`
 	link.Status
 	Channels   int  `json:"channels"`
 	CanChannel bool `json:"canChannel"`
 }
 
-// listenable returns the talkgroups a user may hear, in a stable order.
-func listenable(st *store.State, user string) []string {
+// allowed returns the talkgroups where a user has a right, in a stable order.
+func allowed(st *store.State, user string, right store.Right) []string {
 	var ids []string
 	for id := range st.Talkgroups {
-		if st.Can(user, store.RightListen, id) {
+		if st.Can(user, right, id) {
 			ids = append(ids, id)
 		}
 	}
@@ -186,20 +222,24 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(maxBrowserMsg)
 
-	deadline, stop := context.WithDeadline(r.Context(), sess.Expires)
+	deadline, stop := context.WithDeadline(r.Context(), s.expires(user, sess))
 	defer stop()
 	ctx, cancel := context.WithCancelCause(deadline)
 	defer cancel(nil)
 	b := &browser{
 		s: s, user: user, conn: conn, cancel: cancel,
 		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
-		public: newID(),
-		listen: listenable(s.store.State(), user.ID),
-		tracks: map[string]*outTrack{},
-		floors: map[string]core.Floor{},
-		sentAt: map[uint64]time.Time{},
-		kick:   make(chan struct{}, 1),
+		public: newID(), session: sess.ID,
+		listen:  allowed(s.store.State(), user.ID, store.RightListen),
+		tracks:  map[string]*outTrack{},
+		floors:  map[string]core.Floor{},
+		muted:   map[string]bool{},
+		ranOut:  map[string]bool{},
+		sentAt:  map[uint64]time.Time{},
+		talking: map[string]uint64{},
+		kick:    make(chan struct{}, 1),
 	}
+	b.talk = allowed(s.store.State(), user.ID, store.RightTalk)
 	log := s.log.With("user", user.Handle)
 	offer, err := b.startMedia(ctx)
 	if err != nil {
@@ -232,6 +272,9 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	b.stateChanged(s.store.State()) // it may have changed since the start
+	if !s.sessions.Active(sess.ID) {
+		cancel(errSessionEnded)
+	}
 	s.nudgeBrowsers()
 
 	go func() { cancel(b.write(ctx, offer)) }()
@@ -314,13 +357,22 @@ func (b *browser) readMic(t *webrtc.TrackRemote) {
 		if err != nil {
 			return
 		}
-		b.mu.Lock()
-		tg := b.talkTo
-		b.mu.Unlock()
-		if tg != "" && len(p.Payload) > 0 {
+		if len(p.Payload) == 0 {
+			continue
+		}
+		// Only this microphone goes to several talkgroups. What the user hears
+		// from one of them never comes this way.
+		for tg := range b.turns() {
 			b.s.hub.Audio(tg, b.id, p.Payload)
 		}
 	}
+}
+
+// turns returns a copy of the user's turns.
+func (b *browser) turns() map[string]uint64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return maps.Clone(b.talking)
 }
 
 // outTrack sends one talkgroup's audio to a browser.
@@ -359,13 +411,24 @@ func (b *browser) Audio(talkgroup string, spurt uint64, opus []byte) {
 // FloorChanged implements core.Sink.
 func (b *browser) FloorChanged(talkgroup string, f core.Floor) {
 	b.mu.Lock()
+	before := b.floors[talkgroup]
 	b.floors[talkgroup] = f
-	if b.talkTo == talkgroup && f.Spurt != b.spurt && b.spurt != 0 {
+	if spurt, ok := b.talking[talkgroup]; ok && f.Spurt != spurt {
 		// Someone with priority took over, or the time ran out. The user must
 		// press again to talk.
+		b.ranOut[talkgroup] = before.Spurt == spurt && time.Since(before.Since) >= before.Limit
 		b.s.audit(b.user.ID, "stopped talking", b.s.talkgroupName(talkgroup))
-		b.talkTo, b.spurt = "", 0
+		delete(b.talking, talkgroup)
 	}
+	b.renewIfQuiet()
+	b.mu.Unlock()
+	b.nudge()
+}
+
+// RadioMuted implements core.Sink.
+func (b *browser) RadioMuted(_, member string, muted bool) {
+	b.mu.Lock()
+	b.muted[member] = muted
 	b.mu.Unlock()
 	b.nudge()
 }
@@ -384,11 +447,41 @@ func (b *browser) stateChanged(st *store.State) {
 		b.cancel(errors.New("the user is disabled"))
 	} else if len(u.InviteHash) > 0 {
 		b.cancel(errors.New("the user's password was reset"))
-	} else if !slices.Equal(b.listen, listenable(st, b.user.ID)) {
-		b.cancel(errors.New("the user's talkgroups changed"))
+	} else {
+		listen, talk := allowed(st, u.ID, store.RightListen), allowed(st, u.ID, store.RightTalk)
+		if lacks(listen, b.listen) || lacks(talk, b.talk) {
+			b.cancel(errTalkgroups) // lost access ends at once
+		}
+		if !slices.Equal(b.listen, listen) || !slices.Equal(b.talk, talk) ||
+			b.user.Callsign != u.Callsign || b.user.RHA68Handle != u.RHA68Handle {
+			b.mu.Lock()
+			b.stale = true
+			b.renewIfQuiet()
+			b.mu.Unlock()
+		}
 	}
 	b.nudge()
 }
+
+// lacks reports whether any talkgroup of before is missing now.
+func lacks(now, before []string) bool {
+	return slices.ContainsFunc(before, func(tg string) bool { return !slices.Contains(now, tg) })
+}
+
+// renewIfQuiet closes a stale connection, but never in the middle of a turn.
+// The caller holds b.mu.
+func (b *browser) renewIfQuiet() {
+	for _, f := range b.floors {
+		if f.Spurt != 0 {
+			return
+		}
+	}
+	if b.stale {
+		b.cancel(errTalkgroups)
+	}
+}
+
+var errTalkgroups = errors.New("the user's talkgroups changed")
 
 func (b *browser) send(ctx context.Context, m toBrowser) error {
 	data, err := json.Marshal(m)
@@ -458,7 +551,7 @@ func (b *browser) read(ctx context.Context) error {
 		if err := json.Unmarshal(data, &m); err != nil {
 			return fmt.Errorf("unreadable message: %w", err)
 		}
-		var denied *deniedInfo
+		var denied []deniedInfo
 		switch {
 		case m.Answer != "":
 			err := b.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: m.Answer})
@@ -466,89 +559,121 @@ func (b *browser) read(ctx context.Context) error {
 				return fmt.Errorf("browser audio: %w", err)
 			}
 		case m.Beat != 0:
-			b.mu.Lock()
-			tg, spurt := b.talkTo, b.spurt
-			b.mu.Unlock()
-			if spurt != 0 && b.isFresh(m.Beat) {
-				b.s.hub.Beat(tg, b.id, spurt)
+			if b.isFresh(m.Beat) {
+				for tg, spurt := range b.turns() {
+					b.s.hub.Beat(tg, b.id, spurt)
+				}
 			}
 		case m.PTT != nil && !m.PTT.On:
 			b.stopTalking("")
 		case m.PTT != nil:
-			if err := b.startTalking(*m.PTT); err != nil {
-				denied = &deniedInfo{Talkgroup: m.PTT.Talkgroup, Reason: err.Error()}
-			}
+			denied = b.startTalking(*m.PTT)
 		case m.Channel != nil:
 			if err := b.changeChannel(ctx, *m.Channel); err != nil {
-				denied = &deniedInfo{Reason: err.Error()}
+				denied = []deniedInfo{{Reason: err.Error()}}
 			}
 		case m.Place != nil:
 			b.mu.Lock()
-			b.place = cleanPlace(*m.Place)
+			b.place = cleanText(*m.Place)
 			b.mu.Unlock()
 			b.s.nudgeBrowsers()
 		}
-		if denied != nil {
-			if err := b.send(ctx, toBrowser{Denied: denied}); err != nil {
+		for _, d := range denied {
+			if err := b.send(ctx, toBrowser{Denied: &d}); err != nil {
 				return err
 			}
 		}
 	}
 }
 
-// cleanPlace makes typed text safe to show on one line.
-func cleanPlace(text string) string {
+// cleanText makes typed text safe to show on one line.
+func cleanText(text string) string {
 	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool {
 		return unicode.IsSpace(r) || !unicode.IsPrint(r)
 	}), " ")
-	if r := []rune(text); len(r) > maxPlace {
-		text = strings.TrimSpace(string(r[:maxPlace]))
+	if r := []rune(text); len(r) > maxText {
+		text = strings.TrimSpace(string(r[:maxText]))
 	}
 	return text
 }
 
-func (b *browser) startTalking(p pttRequest) error {
-	if !b.isFresh(p.Tick) {
-		return errors.New("the connection is too slow to talk")
+// startTalking starts a turn in every talkgroup that the user asks for and that
+// is free. It returns the ones that the user cannot talk in now.
+func (b *browser) startTalking(p pttRequest) (denied []deniedInfo) {
+	b.stopTalking("")
+	b.mu.Lock()
+	clear(b.ranOut)
+	b.mu.Unlock()
+	fresh := b.isFresh(p.Tick)
+	limit := b.s.talkLimit(b.s.store.State(), p.all()...)
+	for _, tg := range p.all() {
+		err := errSlow
+		if fresh {
+			err = b.startTurn(tg, limit)
+		}
+		if err != nil {
+			denied = append(denied, deniedInfo{Talkgroup: tg, Reason: err.Error()})
+		}
 	}
-	st := b.s.store.State()
-	if !st.Can(b.user.ID, store.RightTalk, p.Talkgroup) {
-		b.s.audit(b.user.ID, "refused to talk", p.Talkgroup)
+	return denied
+}
+
+var errSlow = errors.New("the connection is too slow to talk")
+
+// talkLimit returns how long a call to the talkgroups may last. The smallest
+// limit wins, also over talkgroups, so that the whole call ends at once.
+func (s *Server) talkLimit(st *store.State, talkgroups ...string) time.Duration {
+	limit := core.MaxTalk
+	for _, tg := range talkgroups {
+		limit = min(limit, time.Duration(st.TalkLimit(tg))*time.Second)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.radios {
+		// The node would cut the call anyway, so the user is told beforehand.
+		hello, _ := l.snapshot()
+		if hello.MaxTX > 0 && slices.Contains(talkgroups, l.radio.Talkgroup) {
+			limit = min(limit, time.Duration(hello.MaxTX)*time.Second)
+		}
+	}
+	return limit
+}
+
+func (b *browser) startTurn(tg string, limit time.Duration) error {
+	if !b.s.store.State().Can(b.user.ID, store.RightTalk, tg) {
+		b.s.audit(b.user.ID, "refused to talk", tg)
 		return core.ErrNotAllowed
 	}
-	b.stopTalking("")
-	spurt, err := b.s.hub.Talk(p.Talkgroup, b.id)
+	spurt, err := b.s.hub.Talk(tg, b.id, limit)
 	if err != nil {
 		return err
 	}
 	b.mu.Lock()
-	b.talkTo, b.spurt = p.Talkgroup, spurt
-	lost := b.floors[p.Talkgroup].Spurt != spurt
-	if lost {
-		b.talkTo, b.spurt = "", 0
+	lost := b.floors[tg].Spurt != spurt
+	if !lost {
+		b.talking[tg] = spurt
 	}
 	b.mu.Unlock()
 	if lost {
 		return core.ErrBusy
 	}
-	b.s.audit(b.user.ID, "started talking", b.s.talkgroupName(p.Talkgroup))
+	b.s.audit(b.user.ID, "started talking", b.s.talkgroupName(tg))
 	return nil
 }
 
 func (b *browser) stopTalking(why string) {
 	b.mu.Lock()
-	tg := b.talkTo
-	b.talkTo, b.spurt = "", 0
+	turns := b.talking
+	b.talking = map[string]uint64{}
 	b.mu.Unlock()
-	if tg == "" {
-		return
+	for tg := range turns {
+		b.s.hub.Release(tg, b.id)
+		detail := b.s.talkgroupName(tg)
+		if why != "" {
+			detail += ": " + why
+		}
+		b.s.audit(b.user.ID, "stopped talking", detail)
 	}
-	b.s.hub.Release(tg, b.id)
-	detail := b.s.talkgroupName(tg)
-	if why != "" {
-		detail += ": " + why
-	}
-	b.s.audit(b.user.ID, "stopped talking", detail)
 }
 
 func (b *browser) changeChannel(ctx context.Context, c channelRequest) error {
@@ -584,6 +709,12 @@ func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewT
 		})
 	}
 	s.mu.Unlock()
+	if tg.Parrot {
+		list = append(list, viewTerminal{
+			ID: parrotID, Name: parrotName, CanTalk: true,
+			Talking: f.Spurt != 0 && f.Member == parrotID,
+		})
+	}
 	slices.SortFunc(list, func(x, y viewTerminal) int {
 		return cmp.Or(strings.Compare(x.Name, y.Name), strings.Compare(x.ID, y.ID))
 	})
@@ -594,7 +725,7 @@ func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewT
 func (b *browser) view() *viewState {
 	st := b.s.store.State()
 	v := &viewState{
-		Cluster: st.Cluster.Name, Handle: b.user.Handle,
+		Cluster: st.Cluster.Name, Node: b.s.cfg.Name, Version: version.Version, Handle: b.user.Handle,
 		Manager: st.Manages(b.user.ID, store.RightClusterManager) ||
 			st.Manages(b.user.ID, store.RightRadioNodeManager),
 		Talkgroups: []viewTalkgroup{},
@@ -604,6 +735,7 @@ func (b *browser) view() *viewState {
 	for k, f := range b.floors {
 		floors[k] = f
 	}
+	muted, ranOut := maps.Clone(b.muted), maps.Clone(b.ranOut)
 	b.mu.Unlock()
 	for _, id := range b.listen {
 		tg, f := st.Talkgroups[id], floors[id]
@@ -614,11 +746,19 @@ func (b *browser) view() *viewState {
 			ByRadio: f.Spurt != 0 && f.Kind == core.KindRadio,
 			Radios:  []viewRadio{}, Terminals: b.s.terminals(b, tg, f),
 		}
+		limit := f.Limit
+		if vt.Mine {
+			vt.TalkLeft = max(1, (f.Limit - time.Since(f.Since)).Milliseconds())
+		} else {
+			limit = b.s.talkLimit(st, id)
+			vt.LimitReached = ranOut[id]
+		}
+		vt.TalkLimit = int(limit / time.Second)
 		for _, r := range st.Radios {
 			if r.Talkgroup != id {
 				continue
 			}
-			vr := viewRadio{ID: r.ID, Name: r.Name, CanChannel: st.CanRadio(b.user.ID, store.RightChannel, r.ID)}
+			vr := viewRadio{ID: r.ID, Name: r.Name, TimedOut: muted[radioMember(r.ID)], CanChannel: st.CanRadio(b.user.ID, store.RightChannel, r.ID)}
 			b.s.mu.Lock()
 			l := b.s.radios[r.ID]
 			b.s.mu.Unlock()

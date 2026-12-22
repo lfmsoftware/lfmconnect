@@ -1,0 +1,781 @@
+# LFMconnect: technical manual
+
+Version 0.11 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
+
+LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
+
+**What it describes.** The control node, radio node and Android app as they are after release 0.2.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+
+**Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
+
+## The system at a glance
+
+![The parts of LFMconnect and how they connect](images/overview.png)
+
+*The control node is in the middle. Browsers, phones and radio nodes all connect to it, and never to each other.*
+
+| Part | Runs on | Source code |
+| --- | --- | --- |
+| Control node, `lfm-control` | A server, as a container | `cmd/lfm-control`, `internal/control`, `internal/core`, `internal/store`, `internal/auth` |
+| Radio node, `lfm-node` | A small computer next to one or more radios, as a Debian service | `cmd/lfm-node`, `internal/node`, `internal/radio` |
+| Web dispatcher | The user's browser. The files are built into `lfm-control` | `internal/control/web` |
+| Android app | A phone with Android 8 or newer | `phone` (shared core in Go), `android` (screen and sound in Java) |
+| Messages between control node and radio node | Both programs | `internal/link` |
+
+Both programs are single files with no other libraries, built for x86-64 and arm64. There is no separate database, web server or message broker.
+
+### Network ports
+
+| Port | Default in the program | On a server installed with cloud-init | Used for |
+| --- | --- | --- | --- |
+| Web address | TCP 8443 | TCP 443 | Pages, sign-in, live connection, Let's Encrypt |
+| Radio nodes | TCP 8444 | TCP 8444 | Enrolment, control and audio of radio nodes |
+| Browser and phone audio | UDP 8443 | UDP 8443 | All WebRTC audio, for all users |
+| Setup wizard | TCP 8445, loopback only | The same | Founding the cluster, once |
+| SSH | Not part of LFMconnect | TCP 22 | Administration, and the tunnel to the wizard |
+
+A radio node needs no open ports. It only makes outgoing connections. Nothing listens on TCP port 80.
+
+### Words used in the code
+
+| Word | Meaning |
+| --- | --- |
+| Floor | The right to talk in a talkgroup. One member holds it at a time |
+| Spurt | One turn of talking. Each has a number, and 0 means nobody |
+| Tick | A number that the receiving end of a heartbeat makes up, to see how old an answer is |
+| Beat | The answer that repeats the newest tick |
+| Hub | The part of the control node that holds the floors and sends audio on |
+| Parrot | A member of a TEST talkgroup that repeats the latest call |
+| Keyer | The part of the radio node that turns PTT on and off |
+| COS | Carrier-operated squelch: the radio's signal that it is receiving |
+
+## Inside the control node
+
+### Starting
+
+1. The program reads its settings and refuses to start without a name.
+2. It checks that the setup address is a loopback address, such as `127.0.0.1`.
+3. It loads its key and certificate authority from the data folder, or makes them on the first start.
+4. It opens the database, checks the whole change log and rebuilds the configuration from it. If a check fails, the program stops.
+5. It loads the saved sign-ins and opens the UDP audio port on every network address that the computer has at that moment.
+6. If the cluster has not been founded, it runs only the setup wizard and waits. The web address and the radio node port open after that.
+
+Because of step 5, restart the control node if the computer gets a new IP address.
+
+### Running
+
+- **Configuration** is held in memory and never changed in place. Each change makes a new copy, so readers need no lock and always see a consistent state.
+- **The hub** has one lock for all talkgroups. Whatever it calls must return at once, so a slow client cannot hold up audio for the others.
+- **Housekeeping** checks every 50 ms for turns that should end.
+- **Each client** has its own reader and writer. When something changes, the client gets the complete new state. Several changes in a row are joined into one message.
+- **Stopping.** On SIGTERM the program closes all connections, writes the waiting audit entries and closes the database. Radio nodes release PTT when their connection closes.
+
+### What survives a restart
+
+| Survives | Is lost |
+| --- | --- |
+| Configuration, audit log, sign-ins, keys, web certificates | Who is talking, each terminal's location or role (clients send it again), counters of failed sign-ins, the list of one-time codes already used |
+
+## Keys and certificates
+
+| Key or certificate | Kept in | Lasts | Used for |
+| --- | --- | --- | --- |
+| Control node key (Ed25519) | `control.key` | No end | Signs the change log, and is the key of the certificate authority |
+| Cluster certificate authority (CA) | `ca.pem` | 20 years | Signs radio node certificates and the radio node port's certificate |
+| Radio node port certificate (Ed25519) | Memory only | 90 days. Replaced after 45 days and at each start | Shows radio nodes that this is their cluster |
+| Radio node key and certificate (Ed25519) | `node.json` on the node | 2 years, no renewal yet | Shows the control node which radio this is |
+| Web certificate | `certificates/` | Set by Let's Encrypt | HTTPS for browsers and phones |
+| Master recovery key (Ed25519) | On paper, in 3 parts | No end | Nothing yet. The control node has only the public half |
+
+- **Two separate worlds of trust.** The web address uses a public certificate. The radio node port uses only the cluster's own CA, and its certificate always has the name `control.lfmconnect.internal`. A radio node therefore does not care about the control node's DNS name or address, and no public certificate can stand in for the cluster.
+- **Web certificate.** With `LFM_DOMAINS` set, the program gets certificates from Let's Encrypt by itself. The proof runs inside TLS on port 443 (TLS-ALPN-01), so a proxy that ends TLS in front of the server breaks it. With `LFM_TLS_CERT`, your own files are used instead, and they are read only at the start. With neither, the program makes a certificate for `localhost` that browsers warn about.
+- **TLS versions.** The web address needs TLS 1.2 or newer, and the radio node port TLS 1.3.
+- **The key is not encrypted on disk.** The files can be read only by the account that runs the program. Anyone who copies `control.key` can pretend to be the cluster.
+
+## Founding the cluster
+
+Until a cluster exists, the control node writes a one-time link such as `http://localhost:8445/#TOKEN` to its log. The token is 24 random bytes and new at each start. The part after `#` is never sent when the page loads. The page puts it in the `X-Setup-Token` header of each request.
+
+The wizard uses plain HTTP. That is safe only because it can be reached from the server itself, so `LFM_SETUP_ADDR` must be a loopback address and the program refuses anything else. From another computer you reach it through an SSH tunnel, which does the encryption. After founding, the wizard closes for good and `LFM_SETUP_ADDR` has no effect.
+
+1. **First cluster manager.** The founder fills in the details. The control node hashes the password and makes the secret for the authenticator app. The manager gets five rights on the whole cluster: cluster manager, radio node manager, listen, talk and channel.
+2. **Recovery key.** The browser makes an Ed25519 key from 32 random bytes and sends only the public half. It splits the private half with Shamir's secret sharing, byte by byte, into 3 parts of which any 2 are enough. Each part is written in groups of four letters and digits, with a checksum that catches typing mistakes.
+3. **Test.** The founder types two parts. The browser joins them and signs a random challenge. The control node checks the signature and a one-time code.
+
+Nothing is saved before step 3 has succeeded. Then the cluster and its manager are written as the first entry of the change log.
+
+## Configuration and storage
+
+### Files in the data folder
+
+| File | Contents |
+| --- | --- |
+| `control.key` | The control node's private key |
+| `ca.pem` | The certificate of the cluster's CA |
+| `lfmconnect.db` | The database, one bbolt file |
+| `certificates/` | Let's Encrypt account and certificates, if `LFM_DOMAINS` is set |
+
+The folder has mode 0700 and the files 0600. On a server installed with cloud-init it is `/var/lib/lfmconnect`, which the container sees as `/data`. Only one process can have the database open.
+
+The database has three parts, called buckets: `events` (the change log), `audit` (the audit log) and `sessions` (sign-ins).
+
+### The change log
+
+The configuration is not stored as it is. The database keeps every change, and the program replays them all when it starts. Each entry has a number, the time, the control node's name, who made it, the change, and the SHA-256 of the entry before it. The control node signs each entry with its key.
+
+At each start the program checks every signature, number and hash. Changing, removing or reordering an entry in the middle is noticed, and the program refuses to start with *the change log cannot be trusted*. Entries cut off **from the end** are not noticed, because nothing after them refers to them. An old backup therefore looks valid.
+
+| Change | What it does |
+| --- | --- |
+| `founded` | Creates the cluster and its first manager |
+| `addUser` | Adds a user with rights and an invitation |
+| `acceptInvite` | Saves the password that the user chose |
+| `setDisabled` | Disables or enables a user |
+| `setAccess` | Replaces a user's network types, RHA68 handle, callsign, and rights to listen, talk and change channel. It keeps management rights as they are, and is refused if it tries to give one |
+| `reinvite` | Removes the password and makes a new invitation |
+| `addTalkgroup` | Adds a talkgroup |
+| `setParrot` | Adds a parrot to a talkgroup or removes it. Refused outside the network type TEST |
+| `setTalkgroupLimit` | Sets a talkgroup's talk time limit, 10 to 180 seconds |
+| `setRadioLimit` | Sets a radio's own talk time limit, or removes it |
+| `addNode` | Adds a radio node, which can run any number of radios |
+| `removeNode` | Removes a radio node that has no radios left |
+| `addRadio` | Adds a radio to a talkgroup, on a node, with its interface card and settings |
+| `setInterface` | Changes a radio's interface card and its settings. Refused if another radio uses the card |
+| `removeRadio` | Removes a radio, and every right that was given for it alone |
+| `offerEnrolment` | Makes an enrolment code, and ends the current computer's access |
+| `enrolRadio` | Ties a node to the key of its computer. The name dates from when each node had one radio |
+
+Users and talkgroups cannot be removed, and nothing can be renamed or moved to another talkgroup. The number (ID) of a removed node or radio is never used again.
+
+**Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
+
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, and releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`. **Back up the data folder before the update that brings them.**
+
+Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
+
+**The log holds secrets.** It contains password hashes, the manager's authenticator secret and all users' contact details. Old password hashes stay in it for good. Protect the database and its backups like the key.
+
+### The audit log
+
+The audit log answers who did what. It keeps the newest 100,000 entries, and **Management** shows the newest 100. Its entries are not signed. It records:
+
+- signing in, failed sign-ins and sign-ins ended by a manager
+- starting and stopping to talk, and refused tries to talk without the right
+- channel changes, transmissions cut by a radio node's time-out timer, and radios muted because they received for too long
+- management changes, and refused management requests
+
+It does not record sign-outs, accepted invitations, enrolments or calls received from radios. Accepted invitations and enrolments are in the change log. Radio calls are in the program's own log.
+
+## Signing in and rights
+
+### Passwords and one-time codes
+
+- **Passwords** have at least 12 characters and are stored as Argon2id hashes, with 64 MB of memory and 3 rounds each. At most four are checked at the same time. A sign-in with an unknown name takes as long as one with a wrong password, so timing does not reveal who has an account.
+- **One-time codes** are ordinary TOTP: 6 digits, 30 seconds. The code before and after the current one also work, to allow for clocks that differ. Each code works once.
+- Only the first cluster manager has a one-time code. Users who are invited sign in with a password only.
+- **Guessing** is slowed down per address and name together, and per address alone. The fifth failure in a row locks for 1 second, and each further one doubles the time, up to 15 minutes. A successful sign-in clears both counters. People behind the same address share the second one.
+
+### Sign-ins
+
+A sign-in gives the browser the cookie `__Host-lfmconnect` with 32 random bytes. Page scripts cannot read it, and it is sent only over HTTPS to exactly this host. The database keeps only its SHA-256, so a copy of the database does not contain usable cookies.
+
+| Who | Where | How long |
+| --- | --- | --- |
+| Anyone | Browser | 12 hours |
+| A user without management rights | Android app | 30 days |
+| A user with management rights | Android app | 12 hours |
+
+The time counts from signing in and is not extended by use. The live connection closes when the time is up.
+
+| Event | Effect on sign-ins |
+| --- | --- |
+| Sign out, or a manager ends the sign-in | Deleted. Its live connection closes at once, which ends a turn |
+| New invitation | All of the user's sign-ins are deleted and connections close |
+| User disabled | All of the user's sign-ins are deleted and connections close at once. Enabling the user again does not bring them back. In release 0.1.0, a sign-in that had not run out worked again |
+| Control node restarts | They stay |
+
+### Invitations
+
+An invitation link holds 32 random bytes after `#invite=`. The control node keeps only the hash. It works once, for 7 days.
+
+### Rights
+
+A right is always given at one place in a tree:
+
+| Place | Stored as | Covers |
+| --- | --- | --- |
+| The whole cluster | `cluster` | Everything |
+| One network type | `network:RHA68` | Its talkgroups and radios |
+| One talkgroup | `talkgroup:ID` | That talkgroup |
+| One radio | `radio:ID` | That radio |
+
+| Right | Allows | Checked against |
+| --- | --- | --- |
+| `listen` | Hearing a talkgroup and seeing its panel | The talkgroup |
+| `talk` | Talking in a talkgroup | The talkgroup |
+| `channel` | Changing a radio's channel | The radio, or the talkgroup it is in |
+| `cluster_manager` | Talkgroups, users, sign-ins and the audit log | The cluster only |
+| `radio_node_manager` | Radio nodes, enrolment codes, radios and their interface cards, and test transmissions | The cluster only |
+
+The network types are RHA68, HAM and TEST. TEST is for testing nets, and is kept apart in the same way as the others.
+
+Every check for listening, talking and changing channel also needs the talkgroup's or radio's network type to be ticked for the user. A user without HAM cannot hear a HAM talkgroup, even with a right on the whole cluster.
+
+The management page offers three ready-made sets, for the whole cluster or for one talkgroup:
+
+| Role | Rights |
+| --- | --- |
+| Listener | `listen` |
+| Operator | `listen`, `talk` |
+| Dispatcher | `listen`, `talk`, `channel` |
+
+A dispatcher who is limited to one talkgroup can change the channels of the radios in it. In release 0.1.0 this did not work: such a dispatcher could not change any channel.
+
+A cluster manager can change these rights later, their own included. Management rights cannot be changed, only given to the founder.
+
+All checks happen on the control node. The page hides what a user may not do, but that is only for convenience.
+
+### Protection of the web pages
+
+- Requests that change something are refused if they come from another web site, and so is the live connection.
+- A strict content security policy allows only the page's own scripts, and no other site can put the page in a frame.
+- Location and camera are switched off for the page. The microphone is allowed.
+- Browsers are told to use only HTTPS with this address for a year.
+- Request bodies are limited to 64 KB, and fields that the control node does not know are refused.
+- `X-Forwarded-For` is believed only from the networks in `LFM_TRUSTED_PROXIES`.
+
+## The live connection
+
+A browser or phone opens a WebSocket at `/ws` after signing in. It carries JSON messages. Audio goes beside it over WebRTC. The full message list is in [the client interface](../client-interface.md).
+
+1. The control node sends the user's complete state: the control node's name and version, talkgroups, radios, terminals and who is talking.
+2. It sends a WebRTC offer with one audio section for the microphone and one for each talkgroup that the user may hear.
+3. The client answers. The audio connection is then made directly to UDP port 8443, with no STUN or TURN server.
+4. From then on, the control node sends a tick every 200 ms, and a new state whenever something changes.
+
+Either side gives up after 5 seconds without a message. The client then connects again by itself.
+
+**Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear or talk in change, or the user's RHA68 handle or callsign, the control node closes the connection and the client comes back a second or two later. If the user has lost a talkgroup or the right to talk in one, this happens at once. Otherwise the control node waits until nobody is talking in any of the user's talkgroups. In release 0.1.0 it did not wait, so adding a talkgroup could cut a turn.
+
+**Terminals.** Each connection is one dispatcher terminal in the talkgroup panels. The location or role is text that the user types. It is cut to 40 characters, kept only in memory and never written to the logs. LFMconnect does not read a device's position.
+
+## Talking
+
+![What happens when a user talks through a radio](images/talking.png)
+
+*One turn, from pressing the button to releasing PTT.*
+
+### Who gets the floor
+
+Each talkgroup has one floor, and its holder is the only one heard. Users have priority over radios and the parrot.
+
+| Who has the floor | A user presses | A radio receives a call |
+| --- | --- | --- |
+| Nobody | Gets the floor | Gets the floor |
+| A user | Refused: someone else is talking | Not heard until the floor is free |
+| A radio | Takes over at once | Not heard until the floor is free |
+| The parrot | Takes over at once | Not heard until the floor is free |
+
+- A user takes the floor with a request. A radio takes it by sending audio, because it sends only while its squelch is open.
+- Audio goes to every other member, never back to the talker. Every other radio in the talkgroup transmits it.
+- When a user takes over from a radio, the radio starts to transmit although someone may still be calling on its channel.
+- The same user on two devices counts as two members.
+
+### Talking to several talkgroups
+
+A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right. It came with release 0.1.3. The Android app talks to one talkgroup at a time.
+
+- **It is not a cross-connect.** The control node copies the dispatcher's microphone to each chosen talkgroup. Audio that comes in from a talkgroup still goes only to the members of that talkgroup. The dispatcher hears them all, but they do not hear each other.
+- **Each talkgroup has a turn of its own**, with its own number, heartbeat check and time limits. If one is busy, the call goes to the others, and the page shows which one does not get it. A busy one does not join later, even if it becomes free. If one turn is cut, the others go on.
+- **The page plays nothing while the user talks to several talkgroups**, so that the microphone cannot carry sound from the speaker into another network. When the user talks to only one, the others can still be heard. The control node cannot check this silence, so every client must keep it.
+- **After a reload** only one talkgroup is connected, so that nobody talks to several by mistake.
+
+### The talk time limit
+
+A stuck button or a forgotten microphone must not block a channel, so every call has a time limit. The control node enforces it, whatever the page or the app does.
+
+- **Where it is set.** Each talkgroup has a limit, 1 minute unless a cluster manager changes it. A radio node manager can give a radio a limit of its own. The page offers 15 seconds to 3 minutes.
+- **The smallest one wins:** the talkgroup's, those of all its radios, and the time-out timers of the radio nodes connected now. A call to several talkgroups gets the smallest limit of them all, also when one of them is busy, so that the whole call ends at once.
+- **A user's turn** ends at the limit. A changed limit counts from the next turn. The page and the app show the time left and beep 10 seconds before the end, or at a third of a limit shorter than 30 seconds.
+- **A radio that receives** without a pause for longer than the limit is muted: neither the dispatchers nor the other radios get its audio, and the talkgroup is free for others. The panel shows "Radio (name) PTT timeout" until the radio's channel clears, which means 0.3 seconds without audio from it. The time counts from when the radio began to receive, also while someone else has the floor. The muting is done in the control node, so the radio node still sends the audio.
+- **The radio node gets the radio's own limit too**, and its time-out timer then stops the transmitter 2 seconds after it at the latest. The limit can make that timer shorter, never longer. Changing it starts the radio again, which ends a transmission.
+
+### The parrot
+
+A TEST talkgroup can have one parrot, which is part of the control node (`internal/control/parrot.go`). It keeps the packets of the latest call in memory, waits half a second after the call ends, and sends them to every member as a turn of its own. Then it forgets them. Nothing is written to the disk. It appears as `Parrot` among the dispatcher terminals.
+
+- It never interrupts anyone. Radios cannot interrupt it, because a radio may hear the parrot on the air. Users can.
+- If someone takes over or starts to talk before the answer, the old call is dropped.
+- Calls shorter than 0.3 seconds are ignored, and only the first 30 seconds of a long one are repeated.
+- It never answers itself. To keep two parrots from answering each other over the air, it ignores a radio that starts within 1 second after it talked. After 5 radio calls in a row it stops answering radios, until a user talks or 10 minutes have passed since the last answered one.
+- Every radio in the talkgroup transmits what the parrot says. That is why it is allowed only in TEST talkgroups.
+
+### Heartbeats
+
+Nothing transmits because of a single "on" message. Transmission continues only while fresh heartbeats arrive, on both halves of the way.
+
+- **Browser or phone to control node.** The control node sends a numbered tick every 200 ms, and the client sends it back at once. A request to talk must also carry a tick. Ticks older than 0.8 seconds do not count. If no fresh one comes back for 0.7 seconds, the turn ends.
+- **Control node to radio node.** Here the radio node makes the ticks. Every beat from the control node repeats the newest tick and names the spurt to transmit. The radio node keys only for a tick that it sent less than 0.8 seconds ago.
+
+The end that must be protected makes the ticks and measures their age with its own clock. The clocks need not agree, and delayed or recorded traffic cannot key a radio. A release always counts, however old it is.
+
+### What ends a transmission
+
+| What happens | What ends the turn | How soon |
+| --- | --- | --- |
+| The user releases the button | The client sends a release after a 120 ms tail | At once after the tail |
+| The browser or phone stops, or its connection is lost | The control node misses the heartbeats | About 0.7 s after the last one |
+| The screen of the phone app freezes | The app's core misses the button's confirmation | 1 s |
+| The page is hidden, or loses focus while the button is held | The page releases | After the tail |
+| The control node stops, or its link to the radio node is lost | The radio node misses fresh beats | At most about 0.8 s |
+| The radio node loses its connection and notices it | The radio node releases PTT | At once |
+| The interface card stops delivering audio | The radio node releases PTT, if the card still obeys | 0.8 s |
+| The interface card is unplugged | The card loses its power. An unpowered RIM-Lite still pulls a radio's PTT line down part of the way, so [its cable](../first-radio-test.md) needs a diode. The radio node keeps that turn off the air even if the card returns | At once |
+| A user talks for too long | The control node | [The talk time limit](#the-talk-time-limit), 1 minute unless changed |
+| A radio receives for too long | The control node mutes it until its channel clears | The same limit |
+| A radio transmits for too long | The radio node's time-out timer | 2 minutes, unless changed |
+| The radio's signal disappears | The control node hears no audio from it | 0.3 s |
+| The user is disabled, loses the right to talk, or the sign-in is ended | The control node closes the connection | At once |
+
+When the radio node's timer cuts a turn, the turn ends for the whole talkgroup.
+
+The time-out timer protects the transmitter from overheating, so it keeps running if one talker follows another without PTT being released between them. After a cut, the same spurt can never key the radio again.
+
+A radio whose own call was cut must be quiet for 0.3 seconds before it can take the floor again. Otherwise a stuck squelch would key the other radios again at once.
+
+**When the radio node's program itself fails.** A USB interface card keeps its PTT output as it was when the program stops, so something outside the program must release it:
+
+| What fails | What releases PTT | How soon, measured in a virtual machine |
+| --- | --- | --- |
+| The program crashes or is killed | systemd runs `lfm-node -release` (`ExecStopPost`) | About 0.1 s |
+| The whole program hangs | The program no longer reports to systemd, which kills it and then releases PTT (`WatchdogSec`) | About 5 s |
+| Only the card hangs, so that PTT cannot be released | The program notices it after 2 s and stops reporting on purpose. Then the same happens | 6 to 7 s. Calculated from the code, not measured |
+| The whole computer hangs | The hardware watchdog restarts the computer, if it has one | Up to about 30 s and the restart |
+| Any of these, with a card that has its own missing pulse detector | The card itself | About 1.1 s for the RIM-Lite V2, calculated from its drawing. Not measured yet |
+
+The last row is the one to rely on at a real site, because it needs no software. The RIM-Lite has such a detector, which watches the chip's USB traffic light. A solder bridge on the card, SJ1, turns it off when closed. We have not seen it work yet, so test it before you leave a radio unattended: see [First test with a real radio](../first-radio-test.md).
+
+### Network types stay apart
+
+A talkgroup has one network type for good. It is checked in four places: when a radio is added, when rights are checked, when a member joins the hub, and again for every audio packet to every member.
+
+## The audio path
+
+All audio is Opus at 48 kHz in packets of 20 ms. The control node never decodes it. It only passes packets on, so it uses little processor time and adds no loss of quality.
+
+| Step | From a browser to a radio | From a radio to a browser |
+| --- | --- | --- |
+| 1 | The browser's echo cancelling, noise reduction and automatic level | The radio driver gives 20 ms frames |
+| 2 | The user's microphone level | The radio node drops them while the squelch is closed |
+| 3 | The browser encodes Opus | The radio node encodes Opus, mono, 32 kbit/s, tuned for voice |
+| 4 | WebRTC to the control node | WebSocket to the control node |
+| 5 | The hub copies the packet to each member | The hub copies the packet to each member |
+| 6 | WebSocket to the radio node | WebRTC to the browser |
+| 7 | The radio node decodes it and hands it to the driver | The browser evens out the timing, decodes and plays |
+
+- **Encryption.** Browser and phone audio uses SRTP with keys agreed over DTLS. Radio node audio travels inside TLS. The control node itself handles the audio unencrypted, so it must be trusted.
+- **Bandwidth.** A radio or phone that talks produces 32 kbit/s, which is about 50 kbit/s with the packets' overhead. This is calculated, not measured. A listener gets one such stream for each talkgroup where someone is talking. Silence uses almost nothing.
+- **Pauses.** Packets are sent only while someone talks. The control node lets the packets' clock run on through silence, so that a browser does not take the pause for network delay.
+- **Limits on the radio side.** Audio to the radio node uses TCP, so a lost packet delays the ones after it. The radio node does not cover up missing packets, and evens out the timing only at the start of a transmission. The control node keeps at most 50 packets (1 second) waiting for a slow node and drops the rest.
+
+## Inside the radio node
+
+### Enrolment
+
+![How a new radio node joins](images/enrolment.png)
+
+*A radio node joins with a code that works once.*
+
+The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the control node's address (`a`), the SHA-256 of the cluster's CA certificate (`c`), the node's ID (`r`), a token of 32 random bytes (`t`) and the end time (`e`). It is secret until it has been used.
+
+- The node checks the CA hash **before** it sends the token, so the code cannot be given to an impostor.
+- The private key is made on the node and never leaves it.
+- The control node remembers the hash of the node's public key. That, not only the certificate, decides whether a node is accepted.
+- **Replace node** makes a new code and removes the old key hash. The old node is disconnected at once and its certificate is useless.
+- The address in the code comes from `LFM_NODE_HOST` and is saved on the node. If you change the setting later, existing nodes still use the old address and must be enrolled again.
+
+### Files
+
+| File | Contents |
+| --- | --- |
+| `/var/lib/lfmconnect/node.json` | Address, node ID, private key, certificate and the cluster's CA |
+| `/var/lib/lfmconnect/cards-in-use.json` | The interface cards that may be keyed. Read by `lfm-node -release` and at the start |
+| `/etc/lfmconnect/node.env` | Settings |
+| `/etc/lfmconnect/enrol.txt` | A new enrolment code. Moved and deleted when the service starts |
+| `/boot/firmware/lfmconnect-enrol.txt` | The same, for a Raspberry Pi memory card prepared on another computer |
+
+### The links to the control node
+
+The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.2.0 connect, and they still work.
+
+**The setup link** carries the list of radios from the control node, with each one's card and settings. The list always replaces the whole earlier list: a radio that is missing from it stops, and a radio whose settings changed starts again. PTT is released first. If the control node is lost, the radios keep their settings but cannot transmit. In the other direction go the node's version and model, its cards and the readings of each radio, every 2 seconds, or 5 times a second while a manager looks at them. The node also sends a report when a manager asks for one. The settings are not saved on the node.
+
+**The radio links** carry speech and transmission. If a connection fails, the node tries again after about 1 second, then doubles the wait up to 15 seconds. The wait is varied at random, so that many nodes do not return at the same moment.
+
+| From the radio node | Meaning |
+| --- | --- |
+| `hello` | Version and what the radio interface can do. Sent first |
+| `tick` | A numbered tick, every 200 ms |
+| `status` | Receiving, transmitting, interface present, channel. Sent on every change and every second |
+| `timeout` | The spurt that the time-out timer cut |
+
+| From the control node | Meaning |
+| --- | --- |
+| `beat` | The newest tick, and the spurt to transmit (0 to release) |
+| `setChannel` | The channel to change to |
+
+Audio travels as binary messages: 8 bytes of spurt number and then the Opus packet. The radio node plays audio only if it belongs to the spurt that it is transmitting.
+
+A channel change is refused while the radio transmits, both by the control node and by the radio node. The page shows the new channel only when the radio node reports it.
+
+### The keyer
+
+The keyer (`internal/node/keyer.go`) is the only code that keys the transmitter, and no message, setting or driver can override its three rules: transmit only while fresh beats arrive, only while the interface card delivers audio, and never longer than the time-out timer allows. Each radio has its own keyer. It checks the rules every 20 ms. When it should not be transmitting but the PTT line is on, it releases it again.
+
+A radio that cannot receive while it transmits also has its squelch ignored for 150 ms after PTT is released, because the squelch may open for a moment when the radio changes over.
+
+### Several radios on one node
+
+`internal/node/manager.go` runs the radios that the control node lists. Each radio has its own card, connection, keyer and time-out timer, so a card that fails or is missing does not disturb the others. The exception is a card that hangs while its radio may be on the air. Then the whole program is stopped, which releases PTT on every card, and it starts again after 5 seconds.
+
+Two radios can never share a card. The control node refuses it, and so does the node. If the node cannot write `cards-in-use.json`, it starts no new radio.
+
+### Interface cards
+
+The radio interface has three layers, so that a new card needs as little new code as possible:
+
+| Layer | Job | Where |
+| --- | --- | --- |
+| Common layer | Safety rules, squelch, sound, levels shown, reconnecting, report. The same for every card | `internal/node` |
+| Driver | One family of cards: finds them, carries sound, sets PTT, reads the squelch. Offers `Port` | `internal/radio/cmedia` for the C-Media chips, `internal/radio/sim.go` |
+| Profile | One model of card: which driver, and which line does what | `internal/radio/settings.go` |
+
+| Profile | Card | State |
+| --- | --- | --- |
+| `rim-lite` | Repeater Builder RIM-Lite, V2 | Tested only against a simulated USB card |
+| `cm119-allstar` | Other cards with a C-Media CM108 or CM119 chip and the usual AllStarLink wiring | Tested only against a simulated USB card |
+| `simulated` | A radio made of software, with 7 channels. It can make calls by itself and play back what was transmitted | For tests |
+
+**Finding a card.** The node looks for C-Media's USB vendor number, `0d8c`. A card with a serial number of its own is known by it, and can be moved to another USB port. Other cards, and cards that share a serial number, are known by their USB port. Move such a card to another port and the radio reports a missing card until a manager chooses it again. A missing or lost card is looked for every second, and the radio works again when it returns.
+
+**The C-Media driver** talks to Linux's own sound and HID drivers directly, without a sound library. It uses 48 kHz sound in frames of 20 ms.
+
+- **PTT** is the chip's output GPIO 3, on when high. It is released when a card is opened and when it is closed.
+- **Squelch (COS)** is the chip's volume-down input and tone (CTCSS) its volume-up input. The driver reads them every 40 ms. Usually a low line means that the radio receives. A setting turns that around for the squelch. The tone input is read but not used yet.
+- **Received sound** comes from the microphone input. **Transmitted sound** leaves on the left channel, and the right one stays silent. The card's own path from microphone to loudspeaker is muted.
+- **The loudspeaker stream runs all the time**, with silence between transmissions. If the program hangs, Linux stops the stream within 0.1 seconds. The USB traffic then ends, which is what the RIM-Lite's missing pulse detector waits for.
+- **At the start of a transmission** the driver collects 3 frames before it plays them, so that small network delays are not heard. The sound leaves the card 130 to 140 ms after PTT. At the end, sound that is still waiting is dropped, because PTT is already released.
+
+**Levels.** The receive and transmit level, 0 to 100 %, set the card's own volume controls. A new radio starts at 50 % and 10 %. The management page shows the received sound, whether the squelch is open or not. A **test transmission** is a 1 kHz tone at half of full scale for 5 seconds. It uses the same heartbeats and keyer as speech, is refused while the radio is in use, ends if somebody talks, and is written in the audit log.
+
+**Report.** **Save a report** on the management page gives a text file about the node, its cards and the latest events. It has no names, addresses, serial numbers or keys, so it can be sent to somebody who helps.
+
+## The web dispatcher
+
+The page is plain HTML, CSS and JavaScript without a framework or outside code.
+
+| File | Job |
+| --- | --- |
+| `app.js` | Sign-in, live connection, talk buttons, talkgroup panels |
+| `sound.js` | Microphone, speaker, levels, tones and tests |
+| `admin.js` | Management |
+| `setup.js`, `shamir.js` | The setup wizard and the recovery key |
+
+- **The microphone is open while the page listens**, but its track is switched off except while the user talks. Browsers show it as in use all the time.
+- **One track for the whole session.** The microphone passes through a level control into one lasting track, so a headset can be changed without a new connection.
+- **The page never shows a turn before the control node has confirmed it.** The permit tone sounds then.
+- **It releases by itself** when the window loses focus while a button is held, the page is hidden, the microphone disappears, or no tick has come for 1.5 seconds.
+- **After a cut**, the user must release and press again.
+- **The sticky talk button** is a choice kept in each browser, off at first. One press starts to talk and the next one stops. Every safety rule stays the same: the page still answers the ticks, and the talk time limit still ends the turn. A sticky call goes on while the user works in another window, but ends when the page is hidden. For 1 second after a cut the page ignores presses, so that somebody who meant to stop does not start again.
+- **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
+- **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
+- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself, and the location or role. Not the password.
+
+## The Android app
+
+The app has two halves. The core in Go (`phone/`) holds the connection, the talk rules and the audio decoding. The Java half has the screen, the loudspeaker, the microphone and the notifications. An iOS app could use the same core.
+
+- **Background.** While signed in, a foreground service with a lasting notification keeps the connection, and the processor is kept awake. Listening continues with the screen off. Talking does not.
+- **Talking.** While the button is held, the screen confirms it every 150 ms. If that stops for 1 second, the core ends the turn. The microphone is open only while the button is held, and for 120 ms after it.
+- **Loudspeaker.** The core keeps 3 packets (60 ms) waiting for each talkgroup to even out the network, and up to 12 (240 ms) on a bad network. It covers up to two missing packets in a row and mixes the talkgroups. The loudspeaker is silent while the user talks.
+- **Other apps.** The app asks Android for the sound when radio traffic starts, so music pauses. During a phone call, radio audio is dropped and talking is refused.
+- **Sign-in.** The secret is stored encrypted (AES-GCM) with a key in Android's key store, and is left out of backups. The app warns 1 day before a 30-day sign-in ends, or 1 hour before a 12-hour one.
+- **Signed out by a manager.** The app stops the sound and the service, forgets the sign-in and shows a notification.
+- **Certificates.** Only a debug build can accept a control node's own test certificate, and it shows the fingerprint first.
+- **Connecting again** starts after 1 to 2 seconds and backs off to 15 to 30 seconds.
+- **About**, on the sign-in screen and under the talkgroups, shows the version, the copyright, the licence notice, the address of the source code and the licences of everything in the app.
+- **Version.** Since release 0.2.0, the app has the same version number as the release.
+
+## Installation: what is set up
+
+### Control node server
+
+`deploy/control/cloud-init.yaml` turns a new Debian 13 server into a control node. It sets up:
+
+| Part | What it does |
+| --- | --- |
+| Account | `lfmadmin` with your SSH key and no password. Root and password sign-in are off |
+| SSH | Tunnels are allowed only to `localhost:8445`, for the wizard |
+| Firewall | nftables drops everything except the ports above, loopback, ICMP and replies. SSH is limited to the addresses in `admin-addresses.nft` and to 10 new connections a minute |
+| Kernel setting | Port 443 may be used without root |
+| Updates | Debian's security updates install themselves, with a restart at 03:30 server time when needed |
+| Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
+| Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
+
+The container holds only the program, the licences and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
+
+The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a port in `control.env`, change it there too.
+
+### Radio node computer
+
+The Debian package `lfm-node` installs the program, the service and its settings. It is in the ready-made images, and works on Debian 13 and 64-bit Raspberry Pi OS. A node where only the package is installed does not update itself.
+
+- The service runs as its own user, `lfm-node`, with only the `audio` group added. systemd shuts it out of almost everything else on the computer.
+- A udev rule, `70-lfm-node.rules`, gives this user the control lines of C-Media cards.
+- When the program has stopped for any reason, `ExecStopPost` runs it again with `-release`. **Never remove that line**, because it is what releases PTT after a crash. systemd also kills the program if it has not reported for 5 seconds.
+- It restarts 5 seconds after stopping, for as long as it takes.
+- If the computer has a hardware watchdog, systemd uses it to restart a computer that hangs for 30 seconds.
+
+**The ready-made images** are the usual way to install a node. One is for a USB stick that installs small x86-64 computers with UEFI, and one is a memory card for the Raspberry Pi 4 and 5. One image fits every node, and it holds no code, password or name of any network.
+
+- The system is Debian 13 with the `lfm-node` package, in a read-only file system. The Raspberry Pi image uses Raspberry Pi's own kernel and firmware.
+- There are two system partitions, A and B, so that a new version never overwrites the one that runs. What must stay is in the partition `/data`: the node's key in `/data/node`, and the state of updates in `/data/system`. The log is in memory only.
+- The enrolment code is taken from the drive LFMCONNECT, or from any USB stick, at the start, and deleted from there.
+- The firewall lets nothing in, there is no SSH, and nobody can sign in at the keyboard. A file `admin-password.txt` on a USB stick at the start sets a password for the local account `lfmadmin`, on the second console (Alt+F2). A password shorter than 12 characters is ignored.
+- The USB stick's installer shows the internal disks and writes nothing before somebody types `ERASE`.
+- On a Dell Wyse 3040, the image turns off a driver that can hang the restart. Other models are not affected.
+
+### Updates of radio nodes
+
+This concerns nodes installed from an image. The control node's container has the update files of its own release in `/node-updates`.
+
+1. A node tells its version and platform (`pc` or `rpi`) on the setup link. If the control node has a newer version for that platform, it offers it in the node's settings. One node at a time gets a turn, and the turn ends when the node runs the new version, when the update failed, or after 10 minutes without connection. **A node that does not come back after its restart keeps the turn**, so that a bad version cannot take down one node after another. The others wait until it is back or the control node is restarted. They also wait while a node with a very busy radio finds no quiet time.
+2. The node fetches the file with `GET /v1/update`, at 500 kB/s at most, and goes on from where it was if the connection breaks. The program has no rights to change the system: it leaves the file in `/data/node/update`.
+3. `/usr/lib/lfmconnect/updater`, which runs as root, moves the file out of the program's reach and gives it to RAUC. RAUC checks the signature against the certificate in the image, and that the file is for this platform. The updater refuses everything but newer versions. RAUC then writes the partition that is not in use.
+4. When every radio has been quiet for 10 minutes, the updater stops the program, which releases PTT, and restarts the computer into the new version.
+5. The new version is on trial. It must reach the control node within 15 minutes and stay connected for half a minute. Only then is it kept. Otherwise the computer restarts into the previous version. It also does so if the new version does not start at all, or the power is cut during the trial.
+6. After a failure, no node is offered that version for 24 hours. The control node remembers this also when the failed node is not connected, but not after its own restart. A newer version is offered at once.
+
+On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once (*tryboot*, which a Raspberry Pi 4 has only with a bootloader from 25 November 2022 or later), and the updater changes the lasting choice only when the version is kept.
+
+**The control node cannot make its own updates for nodes**, because it does not have the key that signs them. The key belongs to the project and is used only when a release is built. [The images' own page](../../deploy/node/image/README.md) tells how the images are built, and how the key is made and kept.
+
+## Settings reference
+
+### Control node
+
+Every setting works as an environment variable or as a flag. A flag wins over the variable. On a server, set the variables in `/etc/lfmconnect/control.env` and run `sudo systemctl restart lfm-control`. A variable that is present but empty counts as empty, not as the default, so remove the line to get the default back.
+
+| Variable | Flag | Default | What it does |
+| --- | --- | --- | --- |
+| `LFM_NAME` | `-name` | Required | The control node's name. It becomes part of new user IDs and of each change log entry. Never change it. The program does not notice if you do |
+| `LFM_DATA` | `-data` | `data` | Folder for the database and keys. `/data` in the container |
+| `LFM_DOMAINS` | `-domains` | Empty | Names of the web address, separated by commas. Turns on Let's Encrypt, which needs port 443. The first name is the one shown to users |
+| `LFM_WEB_ADDR` | `-web` | `:8443` | Address and port of the web pages |
+| `LFM_NODE_ADDR` | `-nodes` | `:8444` | Address and port that the control node opens for radio nodes |
+| `LFM_NODE_HOST` | `-node-host` | See right | Host and port written into enrolment codes. If it is not set, it is the first name in `LFM_DOMAINS`, or `localhost`, with the port of `LFM_NODE_ADDR`. Existing nodes keep the old value |
+| `LFM_MEDIA_PORT` | `-media-port` | `8443` | UDP port for browser and phone audio |
+| `LFM_PUBLIC_IP` | `-public-ip` | Empty | The public address, if the server is behind address translation. Without it, clients are told an address that they usually cannot reach, and there is no sound |
+| `LFM_SETUP_ADDR` | `-setup` | `127.0.0.1:8445` | Where the setup wizard listens until the cluster is founded. It must be a loopback IP address. `localhost`, `0.0.0.0` and public addresses stop the program. Change only the port, and only if it is taken |
+| `LFM_TLS_CERT` | `-tls-cert` | Empty | Certificate file for the web address, instead of Let's Encrypt. Restart after replacing the file |
+| `LFM_TLS_KEY` | `-tls-key` | Empty | Key file for `LFM_TLS_CERT` |
+| `LFM_TRUSTED_PROXIES` | `-trusted-proxies` | Empty | Networks, such as `192.0.2.0/24`, whose `X-Forwarded-For` header is believed. Leave it empty without a proxy of your own |
+| `LFM_NODE_UPDATES` | `-node-updates` | Empty | Folder with the update files for radio nodes, `/node-updates` in the container. Without it, the nodes are not updated |
+| None | `-debug` | Off | Logs more |
+| None | `-version` | | Prints the version, copyright and licence, and stops |
+
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/khuopio/lfm-control:v0.1.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+
+### Radio node
+
+On an installed node, set these in `/etc/lfmconnect/node.env` and run `sudo systemctl restart lfm-node`.
+
+| Variable | Flag | Default | What it does |
+| --- | --- | --- | --- |
+| `LFM_DATA` | `-data` | `data-node` | Folder for `node.json`. The service uses `/var/lib/lfmconnect` |
+| `LFM_ENROL_FILE` | `-enrol` | Empty | File with an enrolment code. Deleted after use. If the code does not work, a node that is already enrolled stays as it was |
+| `LFM_PLATFORM` | `-platform` | Empty | The kind of image that the node runs from, `pc` or `rpi`. The node then updates itself. Only the images set it |
+| None | `-max-tx` | `2m` | Time-out timer of every radio. It can be set only here, not from the control node |
+| None | `-cards` | | Lists the interface cards of this computer and stops. It cannot transmit |
+| None | `-release` | | Releases PTT on the cards that were in use and stops. For systemd |
+| None | `-sim` | Off | One simulated radio instead of the real cards |
+| None | `-sim-calls` | Off | The same, and it makes a call this often, for example `20s` |
+| None | `-sim-parrot` | Off | The same, and it plays each transmission back |
+| None | `-version` | | Prints the version, copyright and licence, and stops |
+
+`LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package leaves it empty. Up to release 0.2.0 the package set it to `-sim-parrot`, and `LFM_DRIVER` chose the driver. That variable no longer does anything. Radios and cards are set up on the management page. A node never uses simulated and real cards at the same time.
+
+## Web requests
+
+Clients use the first group. The management page uses the second. Bodies are JSON.
+
+| Request | Who | Does |
+| --- | --- | --- |
+| `GET /` | Anyone | The pages |
+| `GET /healthz` | Anyone | Answers `ok` while the web address works. It says nothing about radios or audio |
+| `GET /api/session` | Anyone | Whether the client is signed in, and until when |
+| `POST /api/login` | Anyone | Signs in |
+| `POST /api/logout` | Signed in | Signs out |
+| `POST /api/invite` | Holder of an invitation | Sets the password |
+| `GET /ws` | Signed in | The live connection |
+| `GET /api/admin` | Either manager | Everything that the management page shows. Users, sign-ins and the audit log only for a cluster manager |
+| `POST /api/admin/talkgroups` | Cluster manager | Adds a talkgroup |
+| `POST /api/admin/talkgroups/parrot` | Cluster manager | Adds or removes a talkgroup's parrot |
+| `POST /api/admin/talkgroups/limit` | Cluster manager | Sets a talkgroup's talk time limit |
+| `POST /api/admin/radios/limit` | Radio node manager | Sets a radio's own talk time limit |
+| `POST /api/admin/users` | Cluster manager | Adds a user |
+| `POST /api/admin/users/access` | Cluster manager | Changes what a user may use |
+| `POST /api/admin/users/disable` | Cluster manager | Disables or enables a user |
+| `POST /api/admin/users/invite` | Cluster manager | Makes a new invitation |
+| `POST /api/admin/sessions/end` | Cluster manager | Ends a sign-in |
+| `POST /api/admin/nodes` | Radio node manager | Adds a radio node and makes its enrolment code |
+| `POST /api/admin/nodes/enrol` | Radio node manager | Makes a new enrolment code |
+| `POST /api/admin/nodes/remove` | Radio node manager | Removes a node without radios |
+| `GET /api/admin/nodes/live` | Radio node manager | A node's cards and readings now |
+| `GET /api/admin/nodes/report` | Radio node manager | A report for finding faults |
+| `POST /api/admin/radios` | Radio node manager | Adds a radio to a node |
+| `POST /api/admin/radios/interface` | Radio node manager | Changes a radio's card and settings |
+| `POST /api/admin/radios/remove` | Radio node manager | Removes a radio |
+| `POST /api/admin/radios/test` | Radio node manager | Transmits a tone for 5 seconds |
+
+The setup wizard has its own address and three requests: `POST /api/setup/manager`, `POST /api/setup/recovery` and `POST /api/setup/finish`. The radio node port has four: `POST /v1/enrol`, `GET /v1/setup`, `GET /v1/node` and `GET /v1/update`, which sends an update file.
+
+## Times and limits
+
+These values are part of the code and cannot be set. The last column is the exact code, so that you can find it. A test compares it with the source.
+
+| What | Value | File | Code |
+| --- | --- | --- | --- |
+| Time between ticks | 200 ms | `internal/link/link.go` | `BeatInterval = 200 * time.Millisecond` |
+| Oldest tick that counts | 0.8 s | `internal/link/link.go` | `MaxAge = 800 * time.Millisecond` |
+| Silence that closes a connection | 5 s | `internal/link/link.go` | `DeadAfter = 5 * time.Second` |
+| Missing heartbeats that end a user's turn | 0.7 s | `internal/core/hub.go` | `userSilence = 700 * time.Millisecond` |
+| Missing audio that ends a radio's turn | 0.3 s | `internal/core/hub.go` | `radioHang = 300 * time.Millisecond` |
+| Longest talk time limit | 3 min | `internal/core/hub.go` | `MaxTalk = 3 * time.Minute` |
+| Talk time limit, if not set | 60 s | `internal/store/state.go` | `DefaultTalkLimit = 60` |
+| Shortest talk time limit | 10 s | `internal/store/state.go` | `MinTalkLimit     = 10` |
+| Margin of the radio node's timer over a radio's limit | 2 s | `internal/node/manager.go` | `limitMargin = 2 * time.Second` |
+| Parrot: pause before the answer | 0.5 s | `internal/control/parrot.go` | `parrotWait = 500 * time.Millisecond` |
+| Parrot: longest answer | 30 s | `internal/control/parrot.go` | `parrotMax = 30 * time.Second` |
+| Parrot: shortest call it answers | 0.3 s | `internal/control/parrot.go` | `parrotMin = 300 * time.Millisecond` |
+| Parrot: ignores radios after its own turn | 1 s | `internal/control/parrot.go` | `parrotDeaf = time.Second` |
+| Parrot: radio calls answered in a row | 5 | `internal/control/parrot.go` | `parrotRadioCalls = 5` |
+| Parrot: rest after them | 10 min | `internal/control/parrot.go` | `parrotRest = 10 * time.Minute` |
+| Time-out timer, if not set | 2 min | `cmd/lfm-node/main.go` | `defaultMaxTX = 2 * time.Minute` |
+| Missing sound from a card that releases PTT | 0.8 s | `internal/node/keyer.go` | `maxSilence = 800 * time.Millisecond` |
+| Squelch ignored after a transmission | 150 ms | `internal/node/agent.go` | `afterTX = 150 * time.Millisecond` |
+| A radio on the air that counts as hanging | 2 s | `internal/node/agent.go` | `stuckAfter = 2 * time.Second` |
+| Time between looks for a missing card | 1 s | `internal/radio/cmedia/port.go` | `retryEvery = time.Second` |
+| Time between looks at the squelch | 40 ms | `internal/radio/cmedia/port.go` | `pollEvery = 40 * time.Millisecond` |
+| Test transmission | 5 s | `internal/control/interfaces.go` | `testLength = 5 * time.Second` |
+| Voice bit rate, radio node | 32 kbit/s | `internal/node/agent.go` | `voiceBitrate = 32000` |
+| Quiet time before a radio node restarts into an update | 10 min | `internal/node/update.go` | `updateQuiet = 10 * time.Minute` |
+| Connection lost during a download, until the turn ends | 10 min | `internal/control/updates.go` | `updateGiveUp = 10 * time.Minute` |
+| Time before a failed update is tried again | 24 h | `internal/link/update.go` | `RetryUpdateAfter = 24 * time.Hour` |
+| Longest wait before a radio node tries again | 15 s | `internal/node/agent.go` | `maxBackoff = 15 * time.Second` |
+| Sign-in | 12 h | `internal/auth/session.go` | `SessionLife = 12 * time.Hour` |
+| Sign-in on a phone | 30 days | `internal/auth/session.go` | `PhoneSessionLife = 30 * 24 * time.Hour` |
+| Tries before a lock starts | 5 | `internal/auth/session.go` | `freeTries = 5` |
+| Longest lock | 15 min | `internal/auth/session.go` | `maxLockout = 15 * time.Minute` |
+| Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
+| Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
+| Life of an enrolment code | 7 days | `internal/control/admin.go` | `enrolLife = 7 * 24 * time.Hour` |
+| Life of the cluster's CA | 20 years | `internal/control/pki.go` | `caLife = 20 * 365 * 24 * time.Hour` |
+| Life of a radio node's certificate | 2 years | `internal/control/pki.go` | `nodeLife = 2 * 365 * 24 * time.Hour` |
+| Life of the radio node port's certificate | 90 days | `internal/control/pki.go` | `serverLife = 90 * 24 * time.Hour` |
+| Audit entries kept | 100,000 | `internal/store/store.go` | `auditKeep = 100_000` |
+| Longest location or role | 40 characters | `internal/control/browser.go` | `maxText = 40` |
+| Phone: tail after release | 120 ms | `phone/session.go` | `tail = 120 * time.Millisecond` |
+| Phone: button not confirmed | 1 s | `phone/session.go` | `holdLost = time.Second` |
+| Phone and page: no tick, connection problem | 1.5 s | `phone/session.go` | `tickLost = 1500 * time.Millisecond` |
+
+## Reading the logs
+
+Both programs write one line for each event to the system's log: `sudo journalctl -fu lfm-control` and `sudo journalctl -fu lfm-node`.
+
+The container keeps no log of its own, so `docker logs` shows nothing. On a server installed with release 0.1.0, add `-a` to the first command. Without it, the text shows only as `blob data`.
+
+| Message | Program | Meaning |
+| --- | --- | --- |
+| `this control node is not set up yet` | Control | The setup link follows. Use the newest one |
+| `control node running` | Control | All ports are open |
+| `the change log cannot be trusted` | Control | The database does not match the key, or it was changed. Restore a backup of the whole folder |
+| `the database is in use by another control node process` | Control | Two copies are running |
+| `no domain is set` | Control | `LFM_DOMAINS` is empty, so browsers will warn |
+| `talk started`, `talk ended` | Control | Every turn, with the talkgroup's ID and the talker |
+| `browser disconnected` | Control | `why` gives the reason. Phones are called browsers here too |
+| `not repeating more radio calls for now` | Control | The parrot answered 5 radio calls in a row. A radio may be hearing a parrot |
+| `radio node connected`, `radio node disconnected` | Control | With the address, or the reason |
+| `found an update for radio nodes` | Control | The container has an update file for this platform |
+| `offering an update`, `update of the radio node` | Control | A node's update, with its state: downloading, installing, ready, restarting, trial or failed |
+| `refused an enrolment` | Control | The code was used, replaced or too old |
+| `refused to connect network types` | Control | A member of the wrong network type was kept out |
+| `not connected to the control node` | Radio | With the error, and when it tries again |
+| `the control node does not accept this node` | Radio | It was replaced. It needs a new code |
+| `radio started`, `this radio cannot run` | Radio | With the card, or the reason |
+| `the radio interface card cannot be used`, `the radio interface card failed` | Radio | With the reason. The node keeps looking for the card |
+| `a radio may be stuck on the air; waiting to be stopped` | Radio | A card hangs. systemd is about to kill the program, which releases PTT |
+| `transmitting`, `stopped transmitting` | Radio | PTT on and off. `why` tells whether it was released, timed out, or lost its heartbeats or its card |
+
+## Build and release
+
+`make build` builds both programs, and `make check` runs the linters and all tests. Every pull request runs six jobs on GitHub:
+
+| Job | Checks |
+| --- | --- |
+| `test` | Tests with the race detector, and builds for both processor types |
+| `android` | Builds the app, runs Android's checks and signs a release build with a throwaway key |
+| `lint` | golangci-lint |
+| `vulnerabilities` | Known security problems in our code and dependencies |
+| `usb-cards` | The driver for interface cards, with Debian's real kernel in a virtual machine and a simulated USB card |
+| `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
+
+When the images' files change, two more jobs (`node-images.yml`) build both images and sign an update with a throwaway key.
+
+New versions are made on GitHub: **Actions**, **Create new LFMconnect version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
+
+A release that is published by hand on GitHub still works, but nothing checks it first.
+
+Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. The same happens with a key whose fingerprint is not the one in `android/signing-certificate.sha256`, because phones accept an update only if it is signed with the same key. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The radio node images are built for both platforms in the same way, and their updates are signed with the secrets `NODE_UPDATE_KEY` and `NODE_UPDATE_KEY_PASSWORD`. Without them, the release has no images, and the container has no updates. A key whose fingerprint is not the one in `deploy/node/image/update-key.sha256` stops the run. The version number is written into the programs when they are built, and `-version` shows it with the commit.
+
+Most tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types. `deploy/node/test-usb.sh` tests the C-Media driver: it starts a virtual machine with a CM119 made of software, and checks sound in both directions, PTT, squelch, unplugging, and that PTT is released after a crash. It also runs for arm64, slowly. **No test replaces a real card and a real radio.**
+
+## Licence
+
+All of LFMconnect, this manual included, is under the GNU General Public License, version 2 or any later version, unless a file says otherwise. The Gradle start scripts in `android/` are the work of others, under Apache-2.0. Release 0.2.0 is the first one with this licence.
+
+- `LICENSE` in the repository holds the full text. The files name the copyright holder and the licence in two lines at their start, and a test (`internal/version/notice_test.go`) fails if they are missing. It does not check documents and pictures.
+- Every web page has a line at the bottom with the copyright and the licence. It opens to show the full notice and the address of the source code. `-version` prints the same facts.
+- The container has the text in `/LICENSE`. The `lfm-node` package has a notice in `/usr/share/doc/lfm-node/copyright`.
+- `docs/dependencies.md` lists the libraries of others that the programs use. `deploy/licences.sh` collects their licence texts during the build, and a missing text stops it. They are in `/licences` in the container and in `/usr/share/doc/lfm-node/libraries.txt` in the package. The app shows them under About, Licences.
+
+## Limits and plans
+
+These things do not exist in this version. The concept plan describes the intended design, and parts of it are still proposals.
+
+| Not there yet | What it means today |
+| --- | --- |
+| A test with real radio hardware | The RIM-Lite driver has been tested only against a simulated card. Do [the first test](../first-radio-test.md) with a dummy load |
+| Changing channel on a real radio | The RIM-Lite has no lines for it. The radio stays on the channel it is set to |
+| Tone squelch (CTCSS) | The tone input is read, but not used |
+| Several control nodes | If the control node stops, everything stops. Radio nodes release PTT |
+| Passkeys | The manager uses a password and a one-time code, and the control node signs the changes |
+| Use of the recovery key | It is made and tested, but nothing accepts it |
+| More than one manager | If the only manager loses the phone and the saved authenticator key, nobody can manage the cluster |
+| Changing management rights, renaming, and removing users or talkgroups | A user can be disabled, and their other rights changed. Radio nodes and radios can be removed |
+| Renewing a radio node's certificate | After 2 years the node must be enrolled again |
+| Updating radio nodes that were not installed from an image | Install the new package by hand |
+| A test of the images on real computers | They have been tried only in virtual machines |
+| Recording, patches, emergency cross-connect, mixing several talkers | Not available |
+| Repeaters and full duplex | The driver interface allows for them. The talk rules do not |
+| Audio to radio nodes over UDP | It uses TCP, which can delay audio on a bad network |
+
+## Keeping this manual correct
+
+- **A change to the code and the matching change to this manual belong in the same pull request.** Edit the Markdown file, and leave the version number alone.
+- **A test compares the manual with the code** (`docs/manual/manual_test.go`). It fails if a setting, a web request or a kind of change is missing here, or if a value in [Times and limits](#times-and-limits) no longer matches. It cannot check explanations, so read the section that you touch.
+- **A new version of the manual** gets a new number and date, a new A4 PDF and an updated online copy.
+- The diagrams are SVG files in `docs/manual/images`, with PNG copies that the documents use.
+- Nothing about a real installation belongs here. Use `example.com` names.

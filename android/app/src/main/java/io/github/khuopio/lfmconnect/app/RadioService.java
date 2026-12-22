@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package io.github.khuopio.lfmconnect.app;
 
 import android.Manifest;
@@ -19,6 +22,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.text.format.DateUtils;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -53,7 +57,9 @@ public final class RadioService extends Service {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable holdButton = this::hold;
+    private final Runnable warnAboutEnd = this::warnAboutEnd;
     private SharedPreferences settings;
+    private Vault vault;
     private NotificationManager notifications;
     private PowerManager.WakeLock awake;
     private Screen screen;
@@ -71,6 +77,7 @@ public final class RadioService extends Service {
     @Override
     public void onCreate() {
         settings = getSharedPreferences("settings", MODE_PRIVATE);
+        vault = new Vault(settings);
         notifications = getSystemService(NotificationManager.class);
         notifications.createNotificationChannel(new NotificationChannel(
                 "listening", getString(R.string.channel_listening), NotificationManager.IMPORTANCE_LOW));
@@ -113,15 +120,16 @@ public final class RadioService extends Service {
 
     /** Continues the sign-in from last time, if there is one. The app must be visible. */
     void resume() {
-        String token = settings.getString("session", "");
-        if (listening() || token.isEmpty()) return;
+        if (listening()) return;
+        String token = vault.load();
+        if (token.isEmpty()) return;
         try {
             Client c = prepare(settings.getString("address", ""));
             c.setSession(token);
             c.trustCertificate(settings.getString("certificate", ""));
             listen(c);
         } catch (Exception e) {
-            settings.edit().remove("session").apply();
+            vault.clear();
         }
     }
 
@@ -132,12 +140,32 @@ public final class RadioService extends Service {
         return events.source;
     }
 
+    /** Keeps a new sign-in and starts listening. The app must be visible. */
+    void signedIn(Client c) {
+        long now = System.currentTimeMillis();
+        long expires = c.sessionExpires() * 1000;
+        // A manager's sign-in lasts only 12 hours, so a day would be too early.
+        long lead = expires - now > 2 * DateUtils.DAY_IN_MILLIS ? DateUtils.DAY_IN_MILLIS : DateUtils.HOUR_IN_MILLIS;
+        vault.save(c.session());
+        settings.edit().putString("address", c.address())
+                .putLong("expires", expires).putLong("warnAt", expires - lead).apply();
+        notifications.cancel(ALERT);
+        listen(c);
+    }
+
+    private void warnAboutEnd() {
+        if (!listening()) return;
+        message = getString(R.string.sign_in_ends, DateUtils.formatDateTime(this, settings.getLong("expires", 0),
+                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_WEEKDAY));
+        alert(message);
+        changed();
+    }
+
     /** Starts listening with a client that has signed in. The app must be visible. */
     @SuppressLint("WakelockTimeout") // it is held until the user signs out
-    void listen(Client c) {
+    private void listen(Client c) {
         client = c;
         message = "";
-        settings.edit().putString("address", c.address()).putString("session", c.session()).apply();
         applyVolumes(c);
         c.setPlace(place());
         sound = new Sound(c, getSystemService(AudioManager.class), main, this::interrupted, this::micFailed);
@@ -145,12 +173,14 @@ public final class RadioService extends Service {
         awake.acquire();
         startForegroundService(new Intent(this, RadioService.class));
         c.start();
+        long warnAt = settings.getLong("warnAt", 0);
+        if (warnAt > 0) main.postDelayed(warnAboutEnd, Math.max(0, warnAt - System.currentTimeMillis()));
         changed();
     }
 
     void signOut() {
         Client c = client;
-        settings.edit().remove("session").apply();
+        vault.clear();
         stopNow();
         changed();
         if (c == null) return;
@@ -165,6 +195,7 @@ public final class RadioService extends Service {
 
     private void stopNow() {
         Client c = client;
+        main.removeCallbacks(warnAboutEnd);
         if (c != null) {
             release();
             client = null;
@@ -334,7 +365,7 @@ public final class RadioService extends Service {
         @Override
         public void signedOut() {
             post(() -> {
-                settings.edit().remove("session").apply();
+                vault.clear();
                 stopNow();
                 message = getString(R.string.signed_out);
                 // The user may believe that the phone is still listening.
@@ -371,6 +402,7 @@ public final class RadioService extends Service {
                 .setSmallIcon(R.drawable.ic_radio)
                 .setContentTitle(getString(R.string.app_name))
                 .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setContentIntent(open);
     }

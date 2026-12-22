@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Command lfm-control runs an LFMconnect control node.
 package main
 
@@ -34,7 +37,7 @@ func main() {
 }
 
 func run() error {
-	showVersion := flag.Bool("version", false, "print the version and exit")
+	showVersion := flag.Bool("version", false, "print the version, copyright and licence, and exit")
 	var (
 		dir       = setting("data", "LFM_DATA", "data", "folder for the database and keys")
 		name      = setting("name", "LFM_NAME", "", "this control node's name; it must never change")
@@ -48,11 +51,13 @@ func run() error {
 		tlsCert   = setting("tls-cert", "LFM_TLS_CERT", "", "certificate file for the web address, instead of Let's Encrypt")
 		tlsKey    = setting("tls-key", "LFM_TLS_KEY", "", "key file for -tls-cert")
 		proxies   = setting("trusted-proxies", "LFM_TRUSTED_PROXIES", "", "networks of reverse proxies in front of the web address, separated by commas")
+		updates   = setting("node-updates", "LFM_NODE_UPDATES", "", "folder with updates for radio nodes; without it, they are not updated")
 		showDebug = flag.Bool("debug", false, "log more")
 	)
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("lfm-control", version.String())
+		fmt.Println(version.Notice)
 		return nil
 	}
 	level := slog.LevelInfo
@@ -65,6 +70,7 @@ func run() error {
 	cfg := control.Config{
 		Dir: *dir, Name: *name, WebAddr: *web, NodeAddr: *nodes, NodeHost: *nodeHost, SetupAddr: *setup,
 		PublicIP: *publicIP, Domains: list(*domains), TLSCert: *tlsCert, TLSKey: *tlsKey,
+		NodeUpdates: *updates,
 	}
 	if cfg.Name == "" {
 		return fmt.Errorf("give this control node a name with -name or LFM_NAME")

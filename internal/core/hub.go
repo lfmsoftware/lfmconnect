@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Package core routes audio between the members of each talkgroup and decides
 // who may talk.
 //
@@ -20,6 +23,9 @@ type Kind int
 // Member kinds in order of priority.
 const (
 	KindRadio Kind = iota
+	// KindParrot is not interrupted by radios, because a radio may hear the
+	// parrot on the air. It never interrupts anyone itself.
+	KindParrot
 	KindUser
 )
 
@@ -28,7 +34,8 @@ const (
 	userSilence = 700 * time.Millisecond
 	// radioHang bridges short squelch drops in a weak signal.
 	radioHang = 300 * time.Millisecond
-	// MaxTalk ends a user's turn. Radio nodes also have their own timer.
+	// MaxTalk is the longest turn that a user can ever have. Talk usually gets
+	// a shorter limit. Radio nodes also have their own timer.
 	MaxTalk = 3 * time.Minute
 )
 
@@ -47,6 +54,8 @@ type Floor struct {
 	Name   string
 	Kind   Kind
 	Since  time.Time
+	// Limit is how long the turn may last. 0 means that it has no limit here.
+	Limit time.Duration
 }
 
 // Sink receives what happens in a talkgroup. The hub calls it while holding its
@@ -54,6 +63,9 @@ type Floor struct {
 type Sink interface {
 	FloorChanged(talkgroup string, f Floor)
 	Audio(talkgroup string, spurt uint64, opus []byte)
+	// RadioMuted tells that a radio received for too long and is not heard, or
+	// that its channel has cleared and it is heard again.
+	RadioMuted(talkgroup, member string, muted bool)
 }
 
 // Member is one participant in a talkgroup.
@@ -71,10 +83,17 @@ type group struct {
 	members map[string]Member
 	floor   Floor
 	heard   time.Time
-	// cut holds radios whose call was cancelled, with the time of their
-	// latest audio. They must pause before they can start a new call, or a
-	// stuck squelch would key the transmitter again at once.
-	cut map[string]time.Time
+	limit   time.Duration // how long a radio may receive without a pause
+	// receiving holds the radios whose squelch is open.
+	receiving map[string]*reception
+}
+
+// reception is the traffic that a radio receives without a pause, whether or
+// not it has the floor. A muted radio must pause before it is heard again, or a
+// stuck squelch would block the talkgroup and key other transmitters.
+type reception struct {
+	since, last time.Time
+	muted       bool
 }
 
 // Hub holds every talkgroup of a control node.
@@ -98,18 +117,23 @@ func NewHub(log *slog.Logger) *Hub {
 	}
 }
 
-// SetTalkgroup creates a talkgroup. The network type of an existing talkgroup
-// cannot change.
-func (h *Hub) SetTalkgroup(id, network string) error {
+// SetTalkgroup creates or changes a talkgroup. Its network type cannot change.
+// A radio that receives for longer than limit is muted until its channel
+// clears; 0 means MaxTalk.
+func (h *Hub) SetTalkgroup(id, network string, limit time.Duration) error {
+	if limit <= 0 || limit > MaxTalk {
+		limit = MaxTalk
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if g, ok := h.groups[id]; ok {
 		if g.network != network {
 			return ErrNetwork
 		}
+		g.limit = limit
 		return nil
 	}
-	h.groups[id] = &group{network: network, members: map[string]Member{}, cut: map[string]time.Time{}}
+	h.groups[id] = &group{network: network, limit: limit, members: map[string]Member{}, receiving: map[string]*reception{}}
 	return nil
 }
 
@@ -128,6 +152,11 @@ func (h *Hub) Join(talkgroup string, m Member) error {
 	}
 	g.members[m.ID] = m
 	m.Sink.FloorChanged(talkgroup, g.floor)
+	for radio, r := range g.receiving {
+		if r.muted {
+			m.Sink.RadioMuted(talkgroup, radio, true)
+		}
+	}
 	return nil
 }
 
@@ -144,14 +173,15 @@ func (h *Hub) Leave(talkgroup, member string) {
 }
 
 // Talk gives the member the floor, or keeps it. Users call it when they press
-// PTT.
-func (h *Hub) Talk(talkgroup, member string) (spurt uint64, err error) {
+// PTT. The turn ends after limit, whatever the member does. A user's turn never
+// lasts longer than MaxTalk, which is also what a limit of 0 gives.
+func (h *Hub) Talk(talkgroup, member string, limit time.Duration) (spurt uint64, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.talk(talkgroup, member)
+	return h.talk(talkgroup, member, limit)
 }
 
-func (h *Hub) talk(talkgroup, member string) (uint64, error) {
+func (h *Hub) talk(talkgroup, member string, limit time.Duration) (uint64, error) {
 	g, ok := h.groups[talkgroup]
 	if !ok {
 		return 0, ErrUnknown
@@ -166,13 +196,16 @@ func (h *Hub) talk(talkgroup, member string) (uint64, error) {
 			g.heard = now
 			return g.floor.Spurt, nil
 		}
-		if m.Kind <= g.floor.Kind {
+		if m.Kind <= g.floor.Kind || m.Kind == KindParrot {
 			return 0, ErrBusy
 		}
 	}
+	if m.Kind == KindUser && (limit <= 0 || limit > MaxTalk) {
+		limit = MaxTalk
+	}
 	h.spurt++
 	g.heard = now
-	h.setFloor(talkgroup, g, Floor{Spurt: h.spurt, Member: member, Name: m.Name, Kind: m.Kind, Since: now})
+	h.setFloor(talkgroup, g, Floor{Spurt: h.spurt, Member: member, Name: m.Name, Kind: m.Kind, Since: now, Limit: limit})
 	return h.spurt, nil
 }
 
@@ -199,10 +232,53 @@ func (h *Hub) Cancel(talkgroup string, spurt uint64) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if g, ok := h.groups[talkgroup]; ok && spurt != 0 && g.floor.Spurt == spurt {
-		if g.floor.Kind == KindRadio {
-			g.cut[g.floor.Member] = h.now()
+		if r := g.receiving[g.floor.Member]; r != nil {
+			h.mute(talkgroup, g, g.floor.Member, r)
+		} else {
+			h.setFloor(talkgroup, g, Floor{})
 		}
+	}
+}
+
+// mute keeps a radio off the talkgroup until its channel clears.
+func (h *Hub) mute(talkgroup string, g *group, member string, r *reception) {
+	r.muted = true
+	if g.floor.Spurt != 0 && g.floor.Member == member {
 		h.setFloor(talkgroup, g, Floor{})
+	}
+	h.log.Warn("radio muted, because it received for too long", "talkgroup", talkgroup, "radio", member)
+	for _, m := range g.members {
+		m.Sink.RadioMuted(talkgroup, member, true)
+	}
+}
+
+// receive notes that a radio receives, and reports whether it may be heard.
+func (h *Hub) receive(talkgroup string, g *group, member string) bool {
+	now := h.now()
+	r := g.receiving[member]
+	if r != nil && now.Sub(r.last) > radioHang {
+		h.cleared(talkgroup, g, member, r)
+		r = nil
+	}
+	if r == nil {
+		r = &reception{since: now}
+		g.receiving[member] = r
+	}
+	r.last = now
+	if !r.muted && now.Sub(r.since) > g.limit {
+		h.mute(talkgroup, g, member, r)
+	}
+	return !r.muted
+}
+
+// cleared forgets a radio whose channel has cleared.
+func (h *Hub) cleared(talkgroup string, g *group, member string, r *reception) {
+	delete(g.receiving, member)
+	if !r.muted {
+		return
+	}
+	for _, m := range g.members {
+		m.Sink.RadioMuted(talkgroup, member, false)
 	}
 }
 
@@ -220,15 +296,10 @@ func (h *Hub) Audio(talkgroup, member string, opus []byte) {
 		return
 	}
 	if m.Kind == KindRadio {
-		if last, ok := g.cut[member]; ok {
-			now := h.now()
-			if now.Sub(last) <= radioHang {
-				g.cut[member] = now
-				return
-			}
-			delete(g.cut, member)
+		if !h.receive(talkgroup, g, member) {
+			return
 		}
-		if _, err := h.talk(talkgroup, member); err != nil {
+		if _, err := h.talk(talkgroup, member, 0); err != nil {
 			return
 		}
 	}
@@ -249,12 +320,18 @@ func (h *Hub) Audio(talkgroup, member string, opus []byte) {
 	}
 }
 
-// Expire ends turns whose heartbeats or audio stopped, or that lasted too long.
+// Expire ends turns whose heartbeats or audio stopped, or that lasted too long,
+// and lets a muted radio back when its channel has cleared.
 func (h *Hub) Expire() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	now := h.now()
 	for id, g := range h.groups {
+		for member, r := range g.receiving {
+			if now.Sub(r.last) > radioHang {
+				h.cleared(id, g, member, r)
+			}
+		}
 		if g.floor.Spurt == 0 {
 			continue
 		}
@@ -262,7 +339,7 @@ func (h *Hub) Expire() {
 		if g.floor.Kind == KindRadio {
 			limit = radioHang
 		}
-		tooLong := g.floor.Kind == KindUser && now.Sub(g.floor.Since) > MaxTalk
+		tooLong := g.floor.Limit > 0 && now.Sub(g.floor.Since) > g.floor.Limit
 		if now.Sub(g.heard) > limit || tooLong {
 			h.setFloor(id, g, Floor{})
 		}

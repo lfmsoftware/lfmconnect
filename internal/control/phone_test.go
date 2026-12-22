@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package control
 
 import (
@@ -51,14 +54,17 @@ func newPhone(t *testing.T, s *Server, handle string) *testPhone {
 		t.Fatal(err)
 	}
 	eventually(t, "the certificate is refused", func() bool {
-		if p.Login(handle, testPassword, "") == nil {
+		if p.Login(handle, testPassword, "", "Test phone") == nil {
 			t.Fatal("signed in although the certificate is not trusted")
 		}
 		return p.UntrustedCertificate() != ""
 	})
 	p.TrustCertificate(p.UntrustedCertificate())
-	if err := p.Login(handle, testPassword, ""); err != nil {
+	if err := p.Login(handle, testPassword, "", "Test phone"); err != nil {
 		t.Fatal(err)
+	}
+	if days := time.Until(time.Unix(p.SessionExpires(), 0)).Hours() / 24; days < 29 || days > 31 {
+		t.Errorf("the sign-in lasts %.1f days, want 30", days)
 	}
 	p.Start()
 	done := make(chan struct{})
@@ -272,8 +278,13 @@ func TestPhoneReconnectsAndSignsOut(t *testing.T) {
 	drop()
 	eventually(t, "it is offline", anna.is(func() bool { return anna.link != phone.LinkConnected }))
 	eventually(t, "it is back", anna.is(func() bool { return anna.link == phone.LinkConnected }))
-	s.sessions.Delete(anna.Session())
-	drop()
+	sess, ok := s.sessions.Get(anna.Session())
+	if !ok {
+		t.Fatal("the session is missing")
+	}
+	if _, err := s.endSession(sess.ID); err != nil {
+		t.Fatal(err)
+	}
 	eventually(t, "it is signed out", anna.is(func() bool { return anna.signedOut }))
 	if anna.Session() != "" {
 		t.Error("the old session was kept")

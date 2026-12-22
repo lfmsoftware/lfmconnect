@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Package control is the control node: it signs users in, connects radio nodes
 // and browsers, and serves the web dispatcher.
 package control
@@ -53,6 +56,8 @@ type Config struct {
 	// TrustedProxies are the networks of reverse proxies whose
 	// X-Forwarded-For header is believed.
 	TrustedProxies []netip.Prefix
+	// NodeUpdates is a folder with updates for radio nodes. Empty means none.
+	NodeUpdates string
 }
 
 // Server is a running control node.
@@ -63,7 +68,7 @@ type Server struct {
 	store    *store.Store
 	hub      *core.Hub
 	media    *webrtc.API
-	sessions auth.Sessions
+	sessions *auth.Sessions
 	limiter  auth.Limiter
 	totp     auth.TOTP
 	audits   chan [3]string
@@ -71,7 +76,12 @@ type Server struct {
 
 	mu       sync.Mutex
 	radios   map[string]*radioLink
+	nodes    map[string]*nodeLink
+	updates  map[string]nodeUpdate // by platform; never changes
 	browsers map[*browser]struct{}
+
+	// parrots is used only by syncHub, which never runs twice at once.
+	parrots map[string]*parrot
 
 	founded chan struct{}
 }
@@ -96,12 +106,20 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	sessions, err := auth.NewSessions(st)
+	if err != nil {
+		_ = st.Close()
+		return nil, err
+	}
 	s := &Server{
-		cfg: cfg, log: log, id: id, store: st, hub: core.NewHub(log),
+		cfg: cfg, log: log, id: id, store: st, sessions: sessions, hub: core.NewHub(log),
 		audits:   make(chan [3]string, 256),
 		refresh:  make(chan struct{}, 1),
 		radios:   map[string]*radioLink{},
+		nodes:    map[string]*nodeLink{},
+		updates:  findUpdates(cfg.NodeUpdates, log),
 		browsers: map[*browser]struct{}{},
+		parrots:  map[string]*parrot{},
 		founded:  make(chan struct{}),
 	}
 	if s.media, err = newMedia(cfg.MediaPort, cfg.PublicIP); err != nil {
@@ -131,6 +149,7 @@ func (s *Server) Run(ctx context.Context) error {
 	defer wg.Wait()
 	wg.Go(func() { s.writeAudits(ctx) })
 	wg.Go(func() { s.housekeeping(ctx) })
+	wg.Go(func() { s.runUpdates(ctx) })
 	serve := func(name string, srv *http.Server, l net.Listener) {
 		srv.ReadHeaderTimeout = 10 * time.Second
 		srv.IdleTimeout = 2 * time.Minute
@@ -226,11 +245,26 @@ func (s *Server) housekeeping(ctx context.Context) {
 	}
 }
 
-// syncHub creates talkgroups that are new in the configuration.
+// syncHub makes the hub's talkgroups and parrots follow the configuration.
 func (s *Server) syncHub() {
-	for _, tg := range s.store.State().Talkgroups {
-		if err := s.hub.SetTalkgroup(tg.ID, tg.Network); err != nil {
+	st := s.store.State()
+	for _, tg := range st.Talkgroups {
+		if err := s.hub.SetTalkgroup(tg.ID, tg.Network, time.Duration(st.TalkLimit(tg.ID))*time.Second); err != nil {
 			s.log.Error("could not set up a talkgroup", "talkgroup", tg.Name, "error", err)
+			continue
+		}
+		p := s.parrots[tg.ID]
+		switch {
+		case tg.Parrot && p == nil:
+			p = newParrot(s.hub, s.log, tg)
+			if err := p.join(); err != nil {
+				s.log.Error("could not add a parrot", "talkgroup", tg.Name, "error", err)
+				continue
+			}
+			s.parrots[tg.ID] = p
+		case !tg.Parrot && p != nil:
+			p.leave()
+			delete(s.parrots, tg.ID)
 		}
 	}
 }
@@ -240,10 +274,17 @@ func (s *Server) applyState() {
 	st := s.store.State()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for id, l := range s.radios {
-		if !acceptsKey(st, id, l.keyHash) {
-			l.close("this radio node has been replaced")
+	for _, l := range s.radios {
+		if err := l.accepts(st); err != nil {
+			l.cancel(err)
 		}
+	}
+	for id, l := range s.nodes {
+		if !acceptsKey(st, id, l.keyHash) {
+			l.cancel(errors.New("this radio node has been replaced"))
+			continue
+		}
+		l.nudge()
 	}
 	for b := range s.browsers {
 		b.stateChanged(st)

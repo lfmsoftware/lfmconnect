@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 package control
 
 import (
@@ -31,7 +34,7 @@ func addDispatcher(t *testing.T, s *Server, handle string) {
 		t.Fatal(err)
 	}
 	u := store.User{
-		ID: handle, Name: handle, Email: handle + "@example.org", Phone: "1", Handle: handle,
+		ID: handle, Name: handle, Email: handle + "@example.com", Phone: "1", Handle: handle,
 		RHA68Handle: "R-" + handle, PasswordHash: hash, Networks: []string{store.NetworkRHA68},
 		Grants: []store.Grant{
 			{Scope: store.ScopeCluster, Right: store.RightListen},
@@ -41,6 +44,15 @@ func addDispatcher(t *testing.T, s *Server, handle string) {
 	if err := s.store.Commit("test", store.Change{AddUser: &u}, nil); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func testSession(t *testing.T, s *Server, user string) string {
+	t.Helper()
+	token, _, err := s.sessions.Create(user, "test", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
 }
 
 // testClient is a complete client that follows docs/client-interface.md.
@@ -292,7 +304,7 @@ func TestDispatchersSeeEachOther(t *testing.T) {
 	addDispatcher(t, s, "bo")
 	anna, bo := dialDispatcher(t, s, "anna"), dialDispatcher(t, s, "bo")
 	anna.send(map[string]any{"place": "  Station 2,\n desk 1 " + strings.Repeat("x", 100)})
-	want := "Station 2, desk 1 " + strings.Repeat("x", maxPlace-18)
+	want := "Station 2, desk 1 " + strings.Repeat("x", maxText-18)
 
 	eventually(t, "bo sees both terminals", func() bool {
 		l := bo.talkgroup().Terminals
@@ -314,12 +326,12 @@ func TestNewInvitationEndsTheOldPassword(t *testing.T) {
 	addDispatcher(t, s, "bo")
 	dialDispatcher(t, s, "anna")
 	bo := dialDispatcher(t, s, "bo")
-	token := s.sessions.Create("anna")
+	token := testSession(t, s, "anna")
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"user":"anna"}`))
 	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
-		ID: "chief", Name: "Chief", Email: "chief@example.org", Phone: "1", Handle: "chief", TOTPSecret: []byte("x"),
+		ID: "chief", Name: "Chief", Email: "chief@example.com", Phone: "1", Handle: "chief", TOTPSecret: []byte("x"),
 		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightClusterManager}},
 	}}, nil); err != nil {
 		t.Fatal(err)
@@ -342,5 +354,128 @@ func TestNewInvitationEndsTheOldPassword(t *testing.T) {
 	s.acceptInvite(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", bytes.NewReader(body)))
 	if w.Code != http.StatusOK || !auth.CheckPassword("another horse 2", s.store.State().Users["anna"].PasswordHash) {
 		t.Errorf("the new invitation does not work: %d %s", w.Code, w.Body)
+	}
+}
+
+// A lost phone must not be able to listen or talk any more.
+func TestEndingASignInDropsTheConnection(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	addDispatcher(t, s, "bo")
+	anna, bo := dialDispatcher(t, s, "anna"), dialDispatcher(t, s, "bo")
+	anna.ptt(true)
+	eventually(t, "bo sees anna talking", func() bool { return bo.talkgroup().Talker != "" })
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+	id := ""
+	for _, x := range s.signIns(r) {
+		if x.Handle == "anna" && x.Online {
+			id = x.ID
+		}
+	}
+	w := httptest.NewRecorder()
+	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"id":"`+id+`"}`))
+	start := time.Now()
+	s.endSignIn(w, r, s.store.State().Users["boss"])
+	if w.Code != http.StatusOK {
+		t.Fatalf("ending the sign-in: %d %s", w.Code, w.Body)
+	}
+	eventually(t, "anna is gone and no longer talks", func() bool {
+		tg := bo.talkgroup()
+		return tg.Talker == "" && len(tg.Terminals) == 1
+	})
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Errorf("it took %v", d)
+	}
+	if s.sessions.Active(id) || len(s.signIns(r)) != 1 {
+		t.Error("the sign-in still exists")
+	}
+}
+
+func TestPhonesStaySignedInForLonger(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	hash, err := auth.HashPassword(testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := auth.RandomToken(20)
+	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
+		ID: "chief", Name: "Chief", Email: "chief@example.com", Phone: "1", Handle: "chief", TOTPSecret: secret, PasswordHash: hash,
+		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightRadioNodeManager}},
+	}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, code string
+		phone      bool
+		want       time.Duration
+	}{
+		{"anna", "", false, auth.SessionLife},
+		{"anna", "", true, auth.PhoneSessionLife},
+		{"chief", auth.TOTPCode(secret, time.Now()), true, auth.SessionLife},
+	} {
+		body, _ := json.Marshal(map[string]any{
+			"name": c.name, "password": testPassword, "code": c.code, "device": "Phone", "phone": c.phone,
+		})
+		w := httptest.NewRecorder()
+		s.login(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", bytes.NewReader(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", c.name, w.Code, w.Body)
+		}
+		var res struct{ Expires time.Time }
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+			t.Fatal(err)
+		}
+		if d := time.Until(res.Expires); d > c.want || d < c.want-time.Minute {
+			t.Errorf("%s, phone %v: signed in for %v, want %v", c.name, c.phone, d, c.want)
+		}
+	}
+}
+
+func TestNewTalkgroupDoesNotCutATurn(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	addDispatcher(t, s, "bo")
+	anna, bo := dialDispatcher(t, s, "anna"), dialDispatcher(t, s, "bo")
+	anna.ptt(true)
+	eventually(t, "anna may talk", func() bool { return anna.talkgroup().Mine })
+	err := s.store.Commit("test", store.Change{AddTalkgroup: &store.Talkgroup{ID: "new", Name: "New", Network: store.NetworkRHA68}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connected := func() int {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return len(s.browsers)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if !anna.talkgroup().Mine || bo.talkgroup().Talker == "" || connected() != 2 {
+		t.Error("the turn was cut")
+	}
+	anna.ptt(false)
+	eventually(t, "both get to connect again", func() bool { return connected() == 0 })
+}
+
+func TestDisablingAUserEndsTheirSignIns(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
+		ID: "chief", Name: "Chief", Email: "chief@example.com", Phone: "1", Handle: "chief", TOTPSecret: []byte("x"),
+		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightClusterManager}},
+	}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	token := testSession(t, s, "anna")
+	for _, disabled := range []string{"true", "false"} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"user":"anna","disabled":`+disabled+`}`))
+		s.disableUser(w, r, s.store.State().Users["chief"])
+		if w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	if _, ok := s.sessions.Get(token); ok {
+		t.Error("the old sign-in works again after the user was enabled")
 	}
 }

@@ -1,6 +1,9 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 import { $, el, api, say, onSubmit } from './lib.js';
 import { showAdmin } from './admin.js';
-import { addPlayer, micReady, micTrack, removePlayer, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
+import { addPlayer, micReady, micTrack, removePlayer, setQuiet, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
 
 const views = ['login', 'invite', 'start', 'talk', 'admin'];
 function show(view) {
@@ -14,9 +17,12 @@ let state = null; // the newest state from the control node
 let ws = null;
 let pc = null;
 let running = false;
+let pageVersion = null; // the control node's version when the page connected first
 let lastTick = 0;
 let tickAt = 0;
-let selected = localStorage.getItem('selected');
+// The connected talkgroups, which get the user's voice. After a reload it is
+// never more than one, so that nobody talks to several without choosing them.
+const selected = new Set([localStorage.getItem('selected')].filter(Boolean));
 const tiles = new Map();
 
 // ---- Connection ----
@@ -89,19 +95,33 @@ const send = (m) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.string
 async function receive(m) {
   if (m.tick) {
     lastTick = m.tick;
-    if (!tickAt) setLink('Connected');
+    const first = !tickAt;
     tickAt = performance.now();
+    if (first) { setLink('Connected'); render(); }
     send({ beat: m.tick });
   } else if (m.state) {
     const before = new Map((state?.talkgroups || []).map((t) => [t.id, t]));
     state = m.state;
-    for (const tg of state.talkgroups) {
-      if (tg.mine && !before.get(tg.id)?.mine) tone('permit');
-      if (!tg.mine && before.get(tg.id)?.mine && pressed === tg.id) {
-        // Cut off: a time limit, or someone with priority.
-        endPress();
+    // A page from before an update may not fit the new software. The user
+    // chooses when to reload, because the sound stops until they start again.
+    pageVersion ??= state.version;
+    $('updated').hidden = state.version === pageVersion;
+    if (pressed) {
+      if (!pressed.granted && state.talkgroups.some((t) => t.mine)) {
+        const mine = state.talkgroups.filter((t) => t.mine);
+        pressed.granted = true;
+        pressed.limit = Math.min(...mine.map((t) => t.talkLimit)) * 1000;
+        pressed.ends = performance.now() + Math.min(...mine.map((t) => t.talkLeftMs));
+        tone('permit');
+      }
+      // Cut off: a time limit, or someone with priority.
+      const cut = state.talkgroups.filter((t) => !t.mine && before.get(t.id)?.mine && pressed.ids.includes(t.id));
+      if (cut.length) {
         tone('denied');
-        say('Your transmission was cut off. Release the button and press again to talk.');
+        const again = pressed.sticky ? 'Press again to talk.' : 'Release the button and press again to talk.';
+        const why = cut.some((t) => t.limitReached) ? 'Your talk time ended.' : 'Your transmission was cut off.';
+        if (!notReached(cut.map((t) => t.id))) say(`${why} ${again}`);
+        else say(`Your transmission was cut off in ${names(cut.map((t) => t.id))}. The others still hear you.`);
       }
     }
     render();
@@ -109,7 +129,13 @@ async function receive(m) {
     sendPlace(); // the control node forgets it when the connection ends
     await answer(m.offer);
   } else if (m.denied) {
-    if (m.denied.talkgroup) { endPress(); tone('denied'); }
+    const id = m.denied.talkgroup;
+    if (id && pressed?.ids.includes(id) && notReached([id])) {
+      say(`Your call does not reach ${names([...pressed.missed])}.`);
+      render();
+      return;
+    }
+    if (id) { tone('denied'); render(); }
     say(`Not possible: ${m.denied.reason}.`);
   }
 }
@@ -154,50 +180,115 @@ setInterval(() => {
     setLink('Connection problem…');
     tickAt = 0;
   }
+  showTimeLeft();
 }, 250);
 
 // ---- Talking ----
 
-let pressed = null; // the talkgroup whose talk button is held
+// While the user talks: the talkgroups to talk to, whether any of them was
+// granted, those that do not get the call, and when the talk time ends.
+let pressed = null;
 let releasing = null;
+let endedAt = -Infinity; // when the control node ended or refused the latest call
 
+// With a sticky talk button, one press starts to talk and the next one stops.
+$('sticky').checked = localStorage.getItem('sticky') === '1';
+$('sticky').addEventListener('change', () => {
+  localStorage.setItem('sticky', $('sticky').checked ? '1' : '');
+  release();
+  render();
+});
+
+const names = (ids) => state.talkgroups.filter((t) => ids.includes(t.id)).map((t) => t.name).join(', ');
+
+// press talks to every connected talkgroup. The talk button of a panel that is
+// not connected talks to that talkgroup only.
 function press(id) {
-  const tg = state?.talkgroups.find((t) => t.id === id);
-  if (pressed || !tg?.canTalk || !micReady() || !tickAt) return;
+  if (pressed?.sticky) { release(); return; }
+  // Somebody who meant to stop just as the time ran out must not start again.
+  if ($('sticky').checked && performance.now() - endedAt < 1000) return;
+  if (pressed || !state || !micReady() || !tickAt) return;
+  if (id && !selected.has(id)) selectOnly(id);
+  const ids = state.talkgroups.filter((t) => t.canTalk && selected.has(t.id)).map((t) => t.id);
+  if (!ids.length) return;
   finishRelease();
   say('');
-  select(id);
-  pressed = id;
+  pressed = { ids, sticky: $('sticky').checked, granted: false, missed: new Set() };
+  setQuiet(ids.length > 1);
   setTalking(true);
-  send({ ptt: { talkgroup: id, on: true, tick: lastTick } });
+  send({ ptt: { talkgroups: ids, on: true, tick: lastTick } });
   render();
+}
+
+// notReached notes talkgroups that do not get the call. It ends the press and
+// returns false when none is left.
+function notReached(ids) {
+  for (const id of ids) pressed.missed.add(id);
+  if (pressed.missed.size < pressed.ids.length) return true;
+  endPress();
+  return false;
+}
+
+// letGo ends the call when a button or key goes up, unless it is sticky.
+function letGo() {
+  if (!pressed?.sticky) release();
+}
+
+// showTimeLeft counts down, and beeps once when the end is near.
+function showTimeLeft() {
+  const left = pressed?.granted ? Math.max(0, pressed.ends - performance.now()) : 0;
+  const near = left <= Math.min(10000, pressed?.limit / 3);
+  if (pressed?.granted && near && !pressed.warned) {
+    pressed.warned = true;
+    tone('warning');
+  }
+  for (const tg of state?.talkgroups ?? []) {
+    const t = tiles.get(tg.id);
+    if (!t) continue;
+    t.left.hidden = !(tg.mine && pressed?.granted);
+    t.left.classList.toggle('near', near);
+    const s = Math.ceil(left / 1000);
+    t.left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`;
+  }
 }
 
 function release() {
   if (!pressed) return;
-  const id = pressed;
   pressed = null;
   // Keep going for a moment, so that the last syllable is not cut.
-  releasing = { id, timer: setTimeout(finishRelease, 120) };
+  releasing = setTimeout(finishRelease, 120);
   render();
 }
 
 function finishRelease() {
   if (!releasing) return;
-  clearTimeout(releasing.timer);
-  send({ ptt: { talkgroup: releasing.id, on: false, tick: 0 } });
+  clearTimeout(releasing);
   releasing = null;
-  if (!pressed) setTalking(false);
+  send({ ptt: { on: false, tick: 0 } });
+  setTalking(false);
+  setQuiet(false);
 }
 
 function endPress() {
   pressed = null;
+  endedAt = performance.now();
   setTalking(false);
+  setQuiet(false);
 }
 
-function select(id) {
-  selected = id;
+function selectOnly(id) {
+  if (pressed || !state?.talkgroups.find((t) => t.id === id)?.canTalk) return;
+  selected.clear();
+  selected.add(id);
   localStorage.setItem('selected', id);
+  render();
+}
+
+// toggle connects one more talkgroup or takes it away. One always stays.
+function toggle(id) {
+  if (pressed || !state?.talkgroups.find((t) => t.id === id)?.canTalk) return;
+  if (!selected.has(id)) selected.add(id);
+  else if (selected.size > 1) selected.delete(id);
   render();
 }
 
@@ -205,15 +296,16 @@ const typing = (e) => e.closest?.('input, select, textarea');
 addEventListener('keydown', (ev) => {
   if (ev.code !== 'Space' || $('talk').hidden || typing(ev.target)) return;
   ev.preventDefault();
-  if (!ev.repeat && selected) press(selected);
+  if (!ev.repeat) press();
 });
 addEventListener('keyup', (ev) => {
   if (ev.code !== 'Space' || $('talk').hidden || typing(ev.target)) return;
   ev.preventDefault();
-  release();
+  letGo();
 });
-// A key or button release is not reported to a page in the background.
-addEventListener('blur', release);
+// A key or button release is not reported to a page in the background. A sticky
+// call goes on while the user works in another window, but not out of sight.
+addEventListener('blur', letGo);
 document.addEventListener('visibilitychange', () => document.hidden && release());
 addEventListener('pagehide', () => { release(); finishRelease(); });
 
@@ -226,14 +318,16 @@ function makeTile(tg) {
   t.name = el('h2', { id: `tg-${tg.id}` });
   t.network = el('span', { className: 'dim' });
   t.status = el('div', { className: 'status', role: 'status' });
+  t.left = el('div', { className: 'left', hidden: true });
   t.ptt = el('button', { className: 'ptt', type: 'button' });
   t.ptt.addEventListener('pointerdown', (ev) => {
-    if (ev.button !== 0) return;
+    if (ev.button !== 0 || ev.ctrlKey || ev.metaKey) return; // Ctrl+click connects
     t.ptt.setPointerCapture(ev.pointerId);
     press(tg.id);
   });
-  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) t.ptt.addEventListener(e, release);
+  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) t.ptt.addEventListener(e, letGo);
   t.ptt.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  t.pick = el('button', { type: 'button', className: 'pick', title: 'Ctrl+click on the panel does the same' });
   const volume = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: player.volume });
   const mute = el('button', { type: 'button', className: 'mute' });
   const showMute = () => {
@@ -252,13 +346,16 @@ function makeTile(tg) {
   t.noRadios = el('p', { className: 'dim' }, 'No radios');
   t.people = el('ul');
   t.root = el('article', { className: 'tile' },
-    el('div', { className: 'top' }, t.name, t.network),
-    t.status, t.ptt,
+    el('div', { className: 'top' }, t.name, t.pick, t.network),
+    el('div', { className: 'now' }, t.status, t.left), t.ptt,
     el('div', { className: 'volume' }, el('label', {}, 'Volume ', volume), mute),
     el('h3', {}, 'Radios'), t.noRadios, t.list,
     el('h3', {}, 'Dispatcher terminals'), t.people, t.audio);
   t.root.setAttribute('aria-labelledby', t.name.id);
-  t.root.addEventListener('click', () => select(tg.id));
+  t.root.addEventListener('click', (ev) => {
+    if (ev.target === t.pick || ((ev.ctrlKey || ev.metaKey) && !typing(ev.target))) toggle(tg.id);
+    else if (!ev.target.closest('button, input, select, label')) selectOnly(tg.id);
+  });
   return t;
 }
 
@@ -276,6 +373,7 @@ function makeRadio(r) {
 function radioText(r) {
   if (!r.online) return 'offline';
   if (!r.deviceOk) return 'radio interface missing';
+  if (r.timedOut) return 'PTT timeout, muted until the channel clears';
   if (r.transmitting) return 'transmitting';
   if (r.receiving) return 'receiving';
   return 'ready';
@@ -296,13 +394,21 @@ function terminalRow(x) {
 function render() {
   if (!state) return;
   $('cluster').textContent = state.cluster;
+  $('node').textContent = `${state.node} ${state.version}`;
   $('me').textContent = state.handle;
   $('to-admin').hidden = $('talk').hidden || !state.manager;
   $('empty').hidden = state.talkgroups.length > 0;
+  $('hint').textContent = `${$('sticky').checked ? 'Press a talk button to talk, and again to stop.' : 'Hold a talk button to talk.'} The space bar talks to every talkgroup marked CONNECTED. Ctrl+click on a panel, or its Connect button, connects more than one.`;
   $('hint').hidden = !state.talkgroups.some((t) => t.canTalk);
   const ids = new Set(state.talkgroups.map((t) => t.id));
   for (const [id, t] of tiles) if (!ids.has(id)) { t.root.remove(); tiles.delete(id); removePlayer(id); }
-  if (!ids.has(selected)) selected = state.talkgroups[0]?.id ?? null;
+  const open = state.talkgroups.filter((t) => t.canTalk);
+  for (const id of selected) if (!open.some((t) => t.id === id)) selected.delete(id);
+  if (!selected.size && open.length) selected.add(open[0].id);
+  const connected = open.filter((t) => selected.has(t.id));
+  $('connected').hidden = connected.length < 2;
+  $('connected').textContent = `Connected to ${connected.length} talkgroups: ${connected.map((t) => `${t.name} (${t.network})`).join(', ')}. `
+    + 'All of them hear you, but they do not hear each other. You hear nothing while you talk.';
 
   for (const tg of state.talkgroups) {
     let t = tiles.get(tg.id);
@@ -318,13 +424,25 @@ function render() {
     if (!tickAt && !lastTick) text = 'Connecting…';
     else if (ws?.readyState !== WebSocket.OPEN) text = 'Offline';
     else if (tg.mine) { kind = 'transmitting'; text = 'You are talking'; }
-    else if (tg.talker && pressed === tg.id) { kind = 'busy'; text = `Busy: ${tg.talker}${talkerPlace(tg)}`; }
+    else if (pressed?.missed.has(tg.id) && !tg.talker) { kind = 'busy'; text = 'Your call does not get here'; }
+    else if (tg.talker && pressed?.ids.includes(tg.id)) { kind = 'busy'; text = `Busy: ${tg.talker}${talkerPlace(tg)}`; }
     else if (tg.talker) { kind = 'receiving'; text = `Receiving: ${tg.talker}${talkerPlace(tg)}`; }
-    t.root.className = `tile ${kind}${tg.id === selected ? ' selected' : ''}`;
+    else if (tg.radios.some((r) => r.timedOut)) {
+      kind = 'busy';
+      text = tg.radios.filter((r) => r.timedOut).map((r) => `Radio ${r.name} PTT timeout`).join(', ');
+    }
+    t.root.className = `tile ${kind}${selected.has(tg.id) ? ' selected' : ''}`;
     t.status.textContent = text;
     t.ptt.hidden = !tg.canTalk;
     t.ptt.disabled = !micReady();
-    t.ptt.textContent = tg.mine ? 'Release to listen' : 'Hold to talk';
+    const several = connected.length > 1 && selected.has(tg.id);
+    const sticky = $('sticky').checked;
+    const to = several ? ` to ${connected.length} talkgroups` : '';
+    t.ptt.textContent = pressed?.sticky ? 'Press to stop talking' : tg.mine ? 'Release to listen' : `${sticky ? 'Press' : 'Hold'} to talk${to}`;
+    t.pick.hidden = !tg.canTalk;
+    t.pick.textContent = selected.has(tg.id) ? 'CONNECTED' : 'Connect';
+    t.pick.setAttribute('aria-label', `${tg.name}: ${t.pick.textContent}`);
+    t.pick.setAttribute('aria-pressed', selected.has(tg.id));
 
     const seen = new Set();
     for (const r of tg.radios) {
@@ -348,6 +466,7 @@ function render() {
     t.noRadios.hidden = tg.radios.length > 0;
     t.people.replaceChildren(...tg.terminals.map(terminalRow));
   }
+  showTimeLeft();
 }
 
 // ---- Signing in ----
@@ -376,6 +495,21 @@ $('place').addEventListener('change', () => {
 $('place').addEventListener('keydown', (ev) => ev.key === 'Enter' && ev.target.blur());
 $('start-button').addEventListener('click', start);
 $('to-admin').addEventListener('click', () => { release(); show('admin'); showAdmin(); });
+$('reload').addEventListener('click', () => location.reload());
+// Chrome and Edge report when the page can be installed. Other browsers have
+// their own menu for it, if any.
+let installer = null;
+addEventListener('beforeinstallprompt', (ev) => {
+  ev.preventDefault();
+  installer = ev;
+  $('install').hidden = false;
+});
+$('install').addEventListener('click', () => {
+  $('install').hidden = true; // the browser allows one question for each event
+  installer?.prompt();
+  installer = null;
+});
+addEventListener('appinstalled', () => { $('install').hidden = true; });
 $('to-talk').addEventListener('click', () => { say(''); show('talk'); render(); });
 $('logout').addEventListener('click', async () => {
   stop();

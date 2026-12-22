@@ -1,10 +1,14 @@
 # LFMconnect: dispatcher guide
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.13 · 22 December 2026 · Kauto Huopio OH2LFM
 
-As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a web browser and a headset. This guide also covers using a phone as a mobile dispatcher terminal.
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
-**About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. The test version has only simulated radios, so do not rely on it for real operations.
+As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
+
+**About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
+
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio time-out, and one turn can last 3 minutes, or 2 with a radio. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -13,8 +17,36 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 | Talkgroup | A named group of people and radios that hear each other |
 | Talkgroup panel | The area of the screen that belongs to one talkgroup |
 | Cluster handle | Your short name in LFMconnect. Other dispatchers see it when you talk |
+| Parrot | A helper in a test talkgroup that repeats what you said, so that you hear how you sound |
 | Radio node | The small computer next to a radio that connects it to LFMconnect |
-| Network type | The kind of radio network, such as RHA68 or amateur radio (HAM). Different types are never connected in normal use |
+| Network type | The kind of radio network, such as RHA68, amateur radio (HAM) or test nets (TEST). Different types are never connected in normal use |
+
+## Prepare your computer
+
+**Use an up-to-date Chrome or Edge.** LFMconnect has been tested in Chromium, the browser that both are built on.
+
+| Browser | Choosing the speaker on the page | Tested with LFMconnect |
+| --- | --- | --- |
+| Chrome or Edge | Yes | In Chromium |
+| Firefox | Yes, from version 116 | Not yet |
+| Safari on a Mac | Yes, from version 18.4 | Not yet |
+
+On a computer that you use for dispatching:
+
+- **Allow the microphone for good.** When the browser asks, choose to allow it on every visit, not only this time.
+- **Give LFMconnect its own window.** Then other tabs do not hide it. The easiest way is to install it as an app, as described below.
+- **Keep the page awake.** In the settings of Chrome or Edge, search for **Always keep these sites active** and add your cluster's web address.
+- **Turn off sleep mode** in the computer's power settings. A sleeping computer cannot receive calls.
+
+### Install the page as an app
+
+In Chrome and Edge you can install the page as an app. It then has its own window and icon.
+
+1. Open the web address of your cluster.
+2. Choose **Install as an app** at the top of the page. If you do not see the button, look for the installation in the browser's own menu or address bar.
+3. Confirm in the browser's question.
+
+The app is the same page and needs a network connection in the same way. The browser accepts the page as installable, but the installation itself has not been tried yet.
 
 ## First time: choose your password
 
@@ -28,42 +60,117 @@ Do not write the password where others could find it. A password manager is the 
 
 ## Start listening
 
-1. Open the web address of your cluster, for example `https://lfmconnect.example.org`.
+1. Open the web address of your cluster, for example `https://lfmconnect.example.com`.
 2. Sign in with your email or cluster handle and your password. Leave the one-time code empty, unless you use an authenticator app.
 3. Choose **Start listening**.
-4. When the browser asks to use the microphone, allow it. The microphone is sent only while you hold a talk button.
-
+4. When the browser asks to use the microphone, allow it. The microphone is sent only while you talk.
 5. In **Location or role**, type where you are or what you do, for example `Station 2, desk 1` or `Shift leader`. Other dispatchers in your talkgroups see it.
 
 The browser remembers your location or role on this computer. Change it when you move or hand over, and leave it empty if you do not want to show anything. LFMconnect never reads your position from the device.
 
-You now hear all your talkgroups at the same time. Set how loud each one is with its **Volume** slider. Use a headset, because sound from a loudspeaker can get back into your microphone.
+You now hear all your talkgroups at the same time. Set how loud each one is with its **Volume** slider, or silence one with **Mute**. The button turns yellow and says **Muted** until you press it again. Use a headset, because sound from a loudspeaker can get back into your microphone.
 
 ![The dispatcher screen while the radio Hilltop is receiving](images/dispatcher-receiving.png)
 
 *Each talkgroup has its own panel on the screen, with its radios and dispatcher terminals. Here the radio Hilltop is receiving a call in Rescue 1.*
+
+## Set up your sound
+
+Do this before your first turn, and whenever you change headsets. Choose **Sound settings** above the talkgroup panels to open them.
+
+![The sound settings](images/sound-settings.png)
+
+1. Under **Microphone** and **Speaker**, choose your headset.
+2. Choose **Test speaker**. You should hear two low tones. Set **Volume of everything** to suit you.
+3. Speak normally and look at **Your voice**. Move **Microphone level** until the bar stays green while you speak.
+4. Choose **Test microphone** and speak for 3 seconds. You then hear your own voice. Nobody else hears the test.
+
+The browser remembers these choices on this computer.
+
+- **Firefox** may show only the default speaker at first. Choose **Other speakers…** to pick another.
+- **Some browsers cannot choose the speaker,** for example on Android phones. The page then says so. Choose the speaker in the computer's own sound settings.
+- **If your headset is unplugged while you talk,** your turn ends, so that you do not talk without being heard. LFMconnect changes to the default microphone and tells you. When you plug the headset in again, it is used again.
 
 ## Talk
 
 1. Check that nobody is talking in the talkgroup.
 2. Hold down **Hold to talk**.
 3. Wait for the short high tone and the text **You are talking**. Then speak.
-4. Release the button when you have finished.
+4. Release the button when you have finished, or before the time runs out.
 
 ![The dispatcher screen while you are talking](images/dispatcher-talking.png)
 
-*The talkgroup panel is red while others hear you.*
+*The talkgroup panel is red while others hear you. The time left is on its right side.*
 
-You can also hold the **space bar**. It talks to the selected talkgroup, whose panel has a blue outline. Click a talkgroup panel to select it.
+You can also hold the **space bar**. It talks to the talkgroup marked **CONNECTED**, whose panel has a blue frame. Click a talkgroup panel to connect to it. You hear all your talkgroups, whichever one is connected.
 
 Two low tones mean that you are not being heard. Release the button, read the message on the screen and try again.
+
+### Know your time limit
+
+Each call has a time limit, so that a stuck button cannot block a channel. It is 1 minute, unless a manager has chosen another limit for the talkgroup or for one of its radios. In a call to several talkgroups, the smallest limit counts.
+
+- The panel shows the **time left** while you talk. Two short tones and a yellow background warn you 10 seconds before the end.
+- At the end the page says **Your talk time ended**. Release the button and press again if you have more to say.
+
+### Talk without holding the button
+
+Tick **Sticky talk button** above the panels. Now one press starts to talk, and the next one stops. It works with the space bar too, and the browser remembers your choice.
+
+![A sticky call with 4 seconds left](images/dispatcher-sticky.png)
+
+*The sticky talk button is on, and the time is about to end.*
+
+- **Look at the panel after you press.** You stay on the air until you press again or the time ends.
+- **You can work in another window** beside the page, and the call goes on. It ends if the page is hidden, for example when you change the browser tab or minimise the window.
+- **After a call has ended by itself,** the page ignores presses for 1 second, so that you do not start again by mistake.
+
+### Talk to several talkgroups at once
+
+You can send one call to several talkgroups, also of different network types. You need the right to talk in each of them.
+
+1. Hold **Ctrl** and click the panel of each talkgroup you want to add. On a Mac, use **Cmd**. You can also choose **Connect** in the panel, for example on a touch screen.
+2. Check that every talkgroup you want is marked **CONNECTED**, and no others. The page lists them above the panels.
+3. Hold the space bar, or the talk button of any connected talkgroup, and talk. The button says how many talkgroups you talk to.
+
+![Two connected talkgroups](images/dispatcher-connected.png)
+
+*Rescue 1 and Test net are connected. One call reaches both.*
+
+To remove one, Ctrl+click it again or choose **CONNECTED**. To go back to a single talkgroup, click its panel without Ctrl. The talk button of a talkgroup that is not connected also goes back to that one only.
+
+- **Only your voice goes to all of them.** The talkgroups do not hear each other, so someone may answer in one without the others knowing. Say who you are calling.
+- **You hear nothing while you talk to several.** This keeps sound from one network out of the others. You hear everyone again when you release.
+- **A busy talkgroup is left out.** Its panel says **Busy**, and the page says **Your call does not reach** and its name. It does not join later in the same call. Call it again when it is free.
+- **After you reload the page,** only one talkgroup is connected.
+
+![A call that does not reach a busy talkgroup](images/dispatcher-connected-busy.png)
+
+*Test net is busy, so only Rescue 1 hears this call.*
+
+The Android app talks to one talkgroup at a time. This function has not been tried with a real radio, on a Mac or on a touch screen.
 
 ### Good to know
 
 - **One at a time.** Only one person talks in a talkgroup at a time. You cannot interrupt another user.
 - **You can interrupt a radio.** Your talk button takes priority over a call from a radio. Avoid it: someone who is transmitting on an ordinary radio cannot hear you.
-- **There is a time limit.** One turn can last 3 minutes, or 2 minutes when the talkgroup has a radio. After that you must release and press again.
-- **Stay on the page.** If you switch to another window while talking, your turn ends.
+- **Stay on the page.** If you switch to another window while you hold the button, your turn ends.
+
+### Test your sound with the parrot
+
+A test talkgroup, marked **TEST**, can have a parrot. If you do not see one, ask a cluster manager.
+
+1. Hold **Hold to talk** in the test talkgroup, say a few words and release.
+2. Half a second later the parrot repeats what you said, up to 30 seconds. The panel shows **Receiving: Parrot**.
+3. If you sound weak or distorted, change the microphone level under **Sound settings** and try again.
+
+![A test talkgroup while the parrot is talking](images/dispatcher-parrot.png)
+
+*The parrot in the talkgroup Test net is repeating a call.*
+
+You can talk over the parrot at any time. Everyone in the talkgroup hears it, and **every radio in the talkgroup transmits it on the air**. The parrot keeps your call only until it has repeated it.
+
+If only radios talk, the parrot stops after five calls. It starts again when a dispatcher talks, or after 10 minutes.
 
 ## What the screen tells you
 
@@ -73,6 +180,7 @@ Two low tones mean that you are not being heard. Release the button, read the me
 | Receiving, and a name | Green | You hear this person or radio |
 | You are talking | Red | Others hear you |
 | Busy, and a name | Yellow | You pressed the button, but this person is already talking |
+| Radio, its name and PTT timeout | Yellow | This radio has received for longer than the time limit, so it is muted. See below |
 | Offline | None | You have no connection. It comes back by itself |
 
 A talker's name is their cluster handle. Their RHA68 handle or callsign follows in brackets, and then their location or role.
@@ -84,8 +192,15 @@ Under **Radios**, each talkgroup panel shows the state of its radios:
 | ready | The radio is working and quiet |
 | receiving | The radio hears a call |
 | transmitting | The radio is sending |
+| PTT timeout, muted until the channel clears | The radio has received for too long without a pause |
 | offline | The radio node has no connection. Tell the radio node admin |
 | radio interface missing | The radio node works but cannot find its radio card. Tell the radio node admin |
+
+**If a radio is muted,** somebody's talk button may be stuck, or something disturbs the channel. You do not hear that radio, and its call does not go to the other radios. The talkgroup is free for others. The radio comes back by itself when its channel is quiet.
+
+![A radio that is muted](images/radio-timeout.png)
+
+*The radio Hilltop has received for longer than the limit.*
 
 Under **Dispatcher terminals** you see who is connected to the talkgroup right now, with their location or role. Your own row says *this terminal*. A user who can only listen is marked *listens only*. Someone signed in on two devices appears twice.
 
@@ -96,13 +211,15 @@ Under **Dispatcher terminals** you see who is connected to the talkgroup right n
 
 The list shows the new channel once the radio has changed. You cannot change the channel while the radio is transmitting. If you see the channel number but no list, you do not have the right to change it.
 
+Some radios stay on the channel that was set on them by hand. Their list has only **Channel 1**, whatever that channel is.
+
 The change affects everyone who uses that radio, so tell the others first.
 
 ## Use a phone or tablet
 
-### Today: the phone's browser
+### In the phone's browser
 
-The same web address works in a phone's browser, with the same buttons. Keep the page open and the screen on. If you lock the phone or switch to another app, talking ends and the sound may stop.
+The same web address works in the browser of any phone or tablet, with the same buttons. Keep the page open and the screen on. If you lock the phone or switch to another app, talking ends and the sound may stop.
 
 ![The dispatcher screen in a phone-sized window](images/dispatcher-phone.png)
 
@@ -110,29 +227,81 @@ The same web address works in a phone's browser, with the same buttons. Keep the
 
 This has been checked in a phone-sized browser window, but not yet on real phones.
 
-### Planned: the Android app
+### The Android app
 
-An Android app is being built. It will be a mobile dispatcher terminal: sign in, listen, talk and change channels. The aim is that it also keeps the sound on with the screen off, and works with a Bluetooth headset's talk button. This guide will get step-by-step instructions when the app is ready to install.
+The app is a mobile dispatcher terminal for phones with Android 8 or newer. It keeps playing your talkgroups when the screen is off.
+
+**The app is in early testing.** It has been tried on a simulated Android phone, but not yet on a real one. Changing channels, volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
+
+**Install the app**
+
+1. If you have an earlier test build of the app, uninstall it first.
+2. On the phone, open the project's [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it. If you do not have access, ask the person who runs your cluster for the file.
+3. Under the newest release, download `lfmconnect-android_` with the version number and `.apk` at the end. Do not install the app from anywhere else.
+4. Open the file. Android asks if it may install apps from this source. Allow it, and choose to install.
+
+To update, install the newer file in the same way. It replaces the old version, and you stay signed in. **About** in the app shows the version.
+
+**Sign in**
+
+1. If you have a new invitation, first open its link in a web browser and choose your password. The app cannot do this.
+2. Open the app. Type the web address of your cluster, for example `lfmconnect.example.com`, your email or cluster handle, and your password. Fill in the one-time code only if you use an authenticator app.
+3. Choose **Sign in**. Allow the microphone, so that you can talk, and notifications, so that you see if listening stops.
+
+If the app shows **Unknown certificate**, choose **Cancel** and ask the control node admin. Continue only if they confirm the code on the screen.
+
+**Listen and talk**
+
+![The Android app](images/android-app.png)
+
+*Left: receiving another user. Right: you are talking.*
+
+1. Tap a talkgroup panel to choose it. Its name appears above the large button.
+2. Hold **Hold to talk**. Wait until the button says **Talk now**, then speak.
+3. Release the button when you have finished.
+
+Tap **Set your location or role** to tell others where you are or what you do. Tap a radio's channel to change it.
+
+- **Keep the app on the screen while you talk.** Your turn ends if the screen turns off, another app opens or a phone call starts.
+- **The time limit is the same as in the browser.** The app does not show the time left yet, and it does not have the sticky talk button.
+- **If your turn is cut off,** the button says **Release the button**. Release it and press again.
+- **You stay signed in for 30 days,** or for 12 hours if you have management rights. A notification warns you one day before the 30 days end, or one hour before the 12 hours end. Sign out and in again before that, or the phone stops listening.
+- **If a cluster manager ends your sign-in,** the phone stops listening at once and shows a notification. It does not connect again until you sign in.
+- **After the phone restarts,** open the app again. It does not start by itself.
+
+The app cannot yet use a headset's talk button, talk with the screen off, or manage users and radios.
 
 ## Finish
 
-Choose **Sign out**, especially on a shared computer. You are signed out automatically 12 hours after signing in. You may also have to sign in again after the system has been updated.
+Choose **Sign out**, especially on a shared computer. In a browser you are signed out automatically 12 hours after signing in. The Android app keeps you signed in longer, as described above. A cluster manager can also sign you out. If the system is restarted or updated, the sound breaks for a moment, but you stay signed in.
+
+After an update, an open page says **The control node has been updated**. Choose **Reload** when nobody needs you, and then **Start listening**. You hear nothing between the two.
+
+![The message after an update](images/page-updated.png)
 
 ## If something goes wrong
 
 | Problem | What to do |
 | --- | --- |
-| No sound | Check the talkgroup's volume, the computer's volume and that the right headset is chosen. Then click anywhere on the page |
-| The talk button is grey | The browser cannot use the microphone. Allow it in the browser's settings for this page, then reload |
+| No sound | Check that the talkgroup is not muted. Then open **Sound settings**, check the speaker and the volume, and choose **Test speaker**. Check the computer's own volume too |
+| The talk button is grey | The browser cannot use a microphone. Connect one, or allow it in the browser's settings for this page. Then choose it under **Sound settings** |
+| Others hear you badly | Open **Sound settings**. Check that the right microphone is chosen, set its level and use **Test microphone** |
+| "The microphone you chose is not available" | Your headset is disconnected, so the default microphone is used. Connect the headset again or choose another |
 | "Someone else is talking" | Wait until they have finished |
-| "Your transmission was cut off" | You reached the time limit or the connection broke. Release and press again |
+| "Your call does not reach …" | That talkgroup is busy. The others hear you. Call it again when it is free |
+| "Your talk time ended" | You reached the time limit. Press again to go on |
+| "Your transmission was cut off" | The connection broke, or a radio ended the call. Release and press again |
+| Your call stays on after you release the button | **Sticky talk button** is ticked. Press again to stop |
 | "Offline, reconnecting…" | Check your internet connection. LFMconnect keeps trying by itself |
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
 | "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |
 | "You have no talkgroups yet" | Ask a cluster manager for access |
+| You lost your phone or computer | Tell a cluster manager at once. They can sign it out at once. If someone may know your password, ask for a new invitation too |
 | Forgotten password | Contact a cluster manager. They send you a new invitation link, and you choose a new password |
 
 If LFMconnect does not work, use your organisation's normal backup, such as a radio at hand or the phone.
+
+When you report a fault, tell the name and version of the control node. They are at the top of the page, after the cluster's name.
 
 ## Planned features
 

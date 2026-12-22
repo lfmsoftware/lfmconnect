@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // The microphone, the speaker and the volume levels of this computer.
 //
 // The microphone goes through a level control into one track that lasts as long
@@ -19,6 +22,7 @@ let lost = () => {};
 let opening = 0;
 let speaker = ''; // the speaker in use; empty means the computer's default
 let testing = false;
+let quiet = false;
 
 export const micReady = () => raw !== null;
 export const micTrack = () => toNetwork?.stream.getAudioTracks()[0] ?? null;
@@ -27,6 +31,15 @@ export const micTrack = () => toNetwork?.stream.getAudioTracks()[0] ?? null;
 export function setTalking(on) {
   const t = micTrack();
   if (t) t.enabled = on;
+}
+
+// setQuiet silences every talkgroup while the user talks to several of them.
+// Otherwise the microphone could pick up one talkgroup from the speaker and
+// carry it into another one, even of another network type.
+export function setQuiet(on) {
+  if (quiet === on) return;
+  quiet = on;
+  applyVolumes();
 }
 
 // startSound must be called from a click. onLost is called when the microphone
@@ -58,6 +71,7 @@ export function stopSound() {
   ctx?.close();
   ctx = level = toNetwork = notices = null;
   players.clear();
+  quiet = false;
 }
 
 let source = null;
@@ -173,14 +187,14 @@ function applyVolumes() {
   const all = Number($('volume').value);
   for (const p of players.values()) {
     p.audio.volume = all * p.volume;
-    p.audio.muted = p.muted;
+    p.audio.muted = p.muted || quiet;
   }
   if (noticePlayer) noticePlayer.volume = all;
 }
 
 export function tone(kind) {
   if (!ctx) return;
-  const notes = kind === 'permit' ? [[880, 0, 0.08]] : [[330, 0, 0.12], [330, 0.18, 0.12]];
+  const notes = { permit: [[880, 0, 0.08]], warning: [[660, 0, 0.08], [660, 0.16, 0.08]], denied: [[330, 0, 0.12], [330, 0.18, 0.12]] }[kind];
   for (const [frequency, at, length] of notes) {
     const osc = new OscillatorNode(ctx, { frequency });
     osc.connect(new GainNode(ctx, { gain: 0.12 })).connect(notices);

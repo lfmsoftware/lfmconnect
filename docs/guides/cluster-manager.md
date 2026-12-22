@@ -1,10 +1,14 @@
 # LFMconnect: cluster manager guide
 
-Version 0.2 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.10 · 22 December 2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
+
+**Which release.** The guide describes the release that comes after 0.3.0. Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -36,7 +40,7 @@ Do all the steps in one sitting. Nothing is saved until the last one succeeds.
 1. Open the setup link.
 2. Type a name for the cluster, for example the name of your organisation.
 3. Fill in your own details. Other dispatchers will see your **cluster handle** when you talk.
-4. Tick every network type you will need, because this cannot be changed later in the test version.
+4. Tick the network types you will use yourself. You can change this later with **Change access**.
 5. Choose a password of at least 12 characters, then **Continue**.
 
 ### 2. Master recovery key
@@ -45,7 +49,7 @@ The recovery key is meant to save the cluster if every cluster manager loses acc
 
 ![The recovery key page with three example parts](images/setup-recovery-key.png)
 
-*Example parts. Never photograph or email the real ones.*
+*These parts are only an example. They come from a test cluster that no longer exists. Never photograph or email the real ones.*
 
 1. Choose **Print the parts**, or copy them carefully by hand.
 2. Choose **I have saved the parts**. They disappear from the screen.
@@ -61,7 +65,7 @@ Then put the three recovery key parts in three different places. Tell someone yo
 
 ## Sign in
 
-1. Open your cluster's web address, for example `https://lfmconnect.example.org`.
+1. Open your cluster's web address, for example `https://lfmconnect.example.com`.
 2. Type your email or cluster handle, your password and the one-time code from your app.
 3. Choose **Start listening**, then **Management**.
 
@@ -75,7 +79,43 @@ Add talkgroups first, because users and radio nodes are connected to them.
 2. Type a name that people recognise, for example `Rescue 1`.
 3. Choose the network type, and then **Add talkgroup**.
 
+| Network type | For |
+| --- | --- |
+| RHA68 | Radios on the RHA68 channels |
+| HAM | Amateur radio |
+| TEST | Test nets and practice |
+
+The types are never mixed. A user hears a talkgroup only if they have its network type.
+
 The test version cannot rename or remove a talkgroup, so check the name before you add it.
+
+### Set the talk time limit
+
+Each talkgroup has a talk time limit, so that a stuck button cannot block it. It is 1 minute at first.
+
+1. Under **Management**, find the **Talkgroups** table.
+2. Choose 15 seconds to 3 minutes under **Talk time limit**. It is saved at once and counts from the next call.
+
+![The Talkgroups table](images/parrot-setting.png)
+
+- **A dispatcher's call ends** at the limit. The page warns them 10 seconds before.
+- **A radio that receives for longer is muted,** for dispatchers and for the other radios, until its channel is quiet. A stuck button on one radio then does not block the talkgroup.
+- **A radio can have a shorter limit of its own,** which a radio node admin sets. The smallest limit in the talkgroup counts for everyone.
+
+Choose a time that is long enough for your longest ordinary message, and tell the dispatchers when you change it.
+
+After somebody has set a limit, the control node cannot go back to release 0.3.0 or older.
+
+### Add a parrot for sound tests
+
+A parrot is a helper that repeats what was said, so that people hear how they sound. Only a TEST talkgroup can have one.
+
+1. In the same **Talkgroups** table, choose **Add** in the **Parrot** column.
+2. **Remove** takes the parrot away again.
+
+Half a second after a call ends, the parrot repeats up to 30 seconds of it to everyone in the talkgroup. It keeps the call in memory only until then, so nothing is recorded.
+
+**If the talkgroup has a radio, the radio transmits what the parrot says.** Add a radio to a test talkgroup only when it may transmit without a person at the button. A parrot that hears only radios stops after five calls, until a dispatcher talks or 10 minutes pass.
 
 ## Add a user
 
@@ -93,7 +133,21 @@ The test version cannot rename or remove a talkgroup, so check the name before y
 
 ![An example of an invitation link](images/invitation.png)
 
-**Check everything before you add the user.** The test version cannot change a user's details or rights. If they are wrong, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved.
+*This link is only an example and does not work. Never show a real one to anyone but the user.*
+
+**Check the name, email, phone number and cluster handle before you add the user.** The test version cannot change them. If they are wrong, disable the user and add them again. The new account needs a different email and cluster handle, because the old ones stay reserved. Everything else in the form can be changed later.
+
+## Change a user's access
+
+1. Under **Management**, find the person in the **Users** table and choose **Change access**.
+2. Change the network types, the role, the talkgroups, the RHA68 handle or the callsign.
+3. Choose **Save access**.
+
+![The form for changing a user's access](images/change-access.png)
+
+If you take something away, it takes effect at once, even in the middle of a call. If you only add something, the user gets it when nobody is talking in their talkgroups. Their page connects again by itself.
+
+You can change your own access in the same way, for example to join test talkgroups. Management rights stay as they are and cannot be changed here.
 
 ## Help someone who cannot sign in
 
@@ -108,12 +162,23 @@ Use this when a user has forgotten their password, or when an invitation was los
 
 You cannot do this for yourself. If you are the only cluster manager, keep your own password and authenticator key safe.
 
+## Sign someone out at once
+
+Use this when someone has lost a phone or left a shared computer signed in. Under **Management**, **Active sign-ins** shows every sign-in: who, on what device, and when it ends.
+
+![The active sign-ins table](images/active-sign-ins.png)
+
+1. Find the right row and choose **End now**. The connection breaks at once, and so does any transmission.
+2. If someone else may know the password, also choose **New invitation** for that user. With only **End now**, anyone who knows the password can sign in again.
+
+Sign-ins in a browser end by themselves after 12 hours. In the Android app, ordinary dispatchers stay signed in for 30 days, and users with management rights for 12 hours. A lost phone can therefore stay signed in for weeks, so end its sign-in as soon as you hear about it.
+
 ## Remove someone's access
 
 1. Under **Management**, find the person in the **Users** table.
 2. Choose **Disable**.
 
-The person is signed out at once. Do this as soon as someone leaves, or loses a device that is signed in. **Enable** gives the access back. You cannot disable yourself.
+The person is signed out at once. Do this as soon as someone leaves. **Enable** gives the access back, and the person must sign in again. You cannot disable yourself.
 
 ## See what has happened
 

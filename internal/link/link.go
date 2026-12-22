@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Package link holds the messages that a radio node and a control node send
 // each other, and the code that enrols a radio node.
 //
@@ -43,6 +46,9 @@ type FromNode struct {
 type Hello struct {
 	Version      string             `json:"version"`
 	Capabilities radio.Capabilities `json:"capabilities"`
+	// MaxTX is the radio's time-out timer in seconds. Older nodes do
+	// not tell it.
+	MaxTX int `json:"maxTx,omitempty"`
 }
 
 // Status is the radio's actual state, sent on every change.
@@ -65,6 +71,64 @@ type Beat struct {
 	// Spurt is the talk spurt to transmit, or 0 to release PTT.
 	Spurt uint64 `json:"spurt"`
 }
+
+// NodeSetup tells a node which radios to run, and asks for facts about them.
+type NodeSetup struct {
+	// Radios replaces the whole list. A radio that is missing from it stops.
+	// null leaves the list as it is.
+	Radios []RadioSetup `json:"radios"`
+	// Watch asks for fresh readings for WatchFor, while somebody looks at them.
+	Watch bool `json:"watch,omitempty"`
+	// Report asks for a NodeState with a report.
+	Report bool `json:"report,omitempty"`
+	// Update offers a newer version of the whole node.
+	Update *UpdateOffer `json:"update,omitempty"`
+}
+
+// RadioSetup is one radio that a node must run.
+type RadioSetup struct {
+	ID       string         `json:"id"`
+	Settings radio.Settings `json:"settings"`
+	// TalkLimit is the radio's own talk time limit in seconds, or 0. It can
+	// only make the time-out timer shorter.
+	TalkLimit int `json:"talkLimit,omitempty"`
+}
+
+// NodeState describes a node: what it is, its cards and its radios.
+type NodeState struct {
+	Version  string       `json:"version"`
+	Computer string       `json:"computer"`
+	Cards    []radio.Card `json:"cards"`
+	Radios   []RadioState `json:"radios"`
+	Report   string       `json:"report,omitempty"`
+	// Platform is the kind of image the node was installed from, and Update is
+	// how its updating goes. Only such nodes update themselves.
+	Platform string        `json:"platform,omitempty"`
+	Update   *UpdateStatus `json:"update,omitempty"`
+}
+
+// RadioState holds the readings of one radio on its node.
+type RadioState struct {
+	ID       string `json:"id"`
+	DeviceOK bool   `json:"deviceOk"`
+	Squelch  bool   `json:"squelch"`
+	// Level and Peak are the received sound in dB below the loudest possible,
+	// measured whether or not the squelch is open.
+	Level        float64 `json:"level"`
+	Peak         float64 `json:"peak"`
+	Transmitting bool    `json:"transmitting"`
+	Problem      string  `json:"problem,omitempty"`
+}
+
+// How often a node sends its NodeState, and for how long after a Watch it sends
+// them faster.
+const (
+	StateInterval = 2 * time.Second
+	WatchInterval = 200 * time.Millisecond
+	WatchFor      = 5 * time.Second
+	// MaxSetup limits the size of one NodeState or NodeSetup.
+	MaxSetup = 256 << 10
+)
 
 // EncodeAudio packs an Opus packet with the talk spurt it belongs to. Audio
 // from a radio node uses spurt 0.

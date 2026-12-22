@@ -1,4 +1,7 @@
 #cloud-config
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
 # LFMconnect control node on a new Debian 13 cloud server.
 #
 # Change the five values marked CHANGE, then paste the whole file as the
@@ -13,7 +16,7 @@ users:
     sudo: "ALL=(ALL) NOPASSWD:ALL"
     lock_passwd: true
     ssh_authorized_keys:
-      - "ssh-ed25519 AAAA-CHANGE-to-your-public-key admin@example.org" # CHANGE
+      - "ssh-ed25519 AAAA-CHANGE-to-your-public-key admin@example.com" # CHANGE
 
 write_files:
   - path: /etc/lfmconnect/control.env
@@ -21,13 +24,13 @@ write_files:
     content: |
       # This control node's name. It becomes part of user IDs, so never change it later.
       # CHANGE
-      LFM_NAME=cn1.lfmconnect.example.org
+      LFM_NAME=cn1.lfmconnect.example.com
       # Web addresses, separated by commas. The first is the one users open.
       # CHANGE
-      LFM_DOMAINS=lfmconnect.example.org,cn1.lfmconnect.example.org
+      LFM_DOMAINS=lfmconnect.example.com,cn1.lfmconnect.example.com
       # The address and port that radio nodes connect to.
       # CHANGE
-      LFM_NODE_HOST=cn1.lfmconnect.example.org:8444
+      LFM_NODE_HOST=cn1.lfmconnect.example.com:8444
       # The LFMconnect version to run.
       LFM_IMAGE=ghcr.io/khuopio/lfm-control:latest
       LFM_WEB_ADDR=:443
@@ -105,6 +108,9 @@ write_files:
 
   - path: /etc/lfmconnect/compose.yaml
     content: |
+      # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+      # SPDX-License-Identifier: GPL-2.0-or-later
+      #
       # Runs one control node. Works with Docker Compose and Podman Compose.
       # Settings are read from control.env in the same folder.
       name: lfmconnect
@@ -138,8 +144,11 @@ write_files:
 
       [Service]
       WorkingDirectory=/etc/lfmconnect
-      ExecStart=/usr/bin/docker compose --env-file control.env up --no-log-prefix --abort-on-container-exit
-      ExecStop=/usr/bin/docker compose --env-file control.env down
+      # "compose up" puts terminal codes in front of every line on Debian 13, and
+      # the system log then hides the text. "compose run" does not.
+      ExecStartPre=-/usr/bin/docker rm --force lfm-control
+      ExecStart=/usr/bin/docker compose --env-file control.env run --rm --no-TTY --name lfm-control control
+      ExecStop=/usr/bin/docker stop lfm-control
       Restart=always
       RestartSec=5
 
@@ -156,7 +165,7 @@ write_files:
       docker compose --env-file control.env pull
       systemctl restart lfm-control
       docker image prune -f >/dev/null
-      echo "Running. Follow the log with: journalctl -fu lfm-control"
+      echo "Running. Follow the log with: sudo journalctl -fu lfm-control"
 
 package_update: true
 package_upgrade: true
