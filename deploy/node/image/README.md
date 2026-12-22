@@ -139,7 +139,8 @@ Only real hardware can show these:
 
 - starting from the USB stick, and restarting, on a real Dell Wyse 3040, Wyse 5070 or
   Futro S740
-- everything about how the Raspberry Pi starts: the first start, the start of the new
-  version, and going back
+- what the Raspberry Pi's own firmware does: the first start, the start of a new
+  version, and going back. Linux from the card has been started only in an emulated
+  Raspberry Pi 3, which skips the firmware
 - the hardware watchdog of each computer, and coming back after a power cut
 - sound from a USB card under Linux on these computers

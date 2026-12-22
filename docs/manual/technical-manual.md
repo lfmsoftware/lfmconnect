@@ -529,7 +529,7 @@ The Debian package `lfm-node` installs the program, the service and its settings
 - The system is Debian 13 with the `lfm-node` package, in a read-only file system. The Raspberry Pi image uses Raspberry Pi's own kernel and firmware.
 - There are two system partitions, A and B, so that a new version never overwrites the one that runs. What must stay is in the partition `/data`: the node's key in `/data/node`, and the state of updates in `/data/system`. The log is in memory only.
 - The enrolment code is taken from the drive LFMCONNECT, or from any USB stick, at the start, and deleted from there.
-- The firewall lets nothing in, there is no SSH, and nobody can sign in at the keyboard. A file `admin-password.txt` on a USB stick at the start sets a password for the local account `lfmadmin`, on the second console (Alt+F2).
+- The firewall lets nothing in, there is no SSH, and nobody can sign in at the keyboard. A file `admin-password.txt` on a USB stick at the start sets a password for the local account `lfmadmin`, on the second console (Alt+F2). A password shorter than 12 characters is ignored.
 - The USB stick's installer shows the internal disks and writes nothing before somebody types `ERASE`.
 - On a Dell Wyse 3040, the image turns off a driver that can hang the restart. Other models are not affected.
 
@@ -537,12 +537,12 @@ The Debian package `lfm-node` installs the program, the service and its settings
 
 This concerns nodes installed from an image. The control node's container has the update files of its own release in `/node-updates`.
 
-1. A node tells its version and platform (`pc` or `rpi`) on the setup link. If the control node has a newer version for that platform, it offers it in the node's settings. One node at a time gets a turn, and the turn ends when the node runs the new version, or after 10 minutes without progress or connection.
+1. A node tells its version and platform (`pc` or `rpi`) on the setup link. If the control node has a newer version for that platform, it offers it in the node's settings. One node at a time gets a turn, and the turn ends when the node runs the new version, when the update failed, or after 10 minutes without connection. **A node that does not come back after its restart keeps the turn**, so that a bad version cannot take down one node after another. The others wait until it is back or the control node is restarted. They also wait while a node with a very busy radio finds no quiet time.
 2. The node fetches the file with `GET /v1/update`, at 500 kB/s at most, and goes on from where it was if the connection breaks. The program has no rights to change the system: it leaves the file in `/data/node/update`.
 3. `/usr/lib/lfmconnect/updater`, which runs as root, moves the file out of the program's reach and gives it to RAUC. RAUC checks the signature against the certificate in the image, and that the file is for this platform. The updater refuses everything but newer versions. RAUC then writes the partition that is not in use.
 4. When every radio has been quiet for 10 minutes, the updater stops the program, which releases PTT, and restarts the computer into the new version.
 5. The new version is on trial. It must reach the control node within 15 minutes and stay connected for half a minute. Only then is it kept. Otherwise the computer restarts into the previous version. It also does so if the new version does not start at all, or the power is cut during the trial.
-6. After a failure, no node is offered that version for 24 hours. A newer version is offered at once.
+6. After a failure, no node is offered that version for 24 hours. The control node remembers this also when the failed node is not connected, but not after its own restart. A newer version is offered at once.
 
 On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once (*tryboot*, which a Raspberry Pi 4 has only with a bootloader from 25 November 2022 or later), and the updater changes the lasting choice only when the version is kept.
 
@@ -653,7 +653,7 @@ These values are part of the code and cannot be set. The last column is the exac
 | Test transmission | 5 s | `internal/control/interfaces.go` | `testLength = 5 * time.Second` |
 | Voice bit rate, radio node | 32 kbit/s | `internal/node/agent.go` | `voiceBitrate = 32000` |
 | Quiet time before a radio node restarts into an update | 10 min | `internal/node/update.go` | `updateQuiet = 10 * time.Minute` |
-| Update without progress that loses its turn | 10 min | `internal/control/updates.go` | `updateGiveUp = 10 * time.Minute` |
+| Connection lost during a download, until the turn ends | 10 min | `internal/control/updates.go` | `updateGiveUp = 10 * time.Minute` |
 | Time before a failed update is tried again | 24 h | `internal/link/update.go` | `RetryUpdateAfter = 24 * time.Hour` |
 | Longest wait before a radio node tries again | 15 s | `internal/node/agent.go` | `maxBackoff = 15 * time.Second` |
 | Sign-in | 12 h | `internal/auth/session.go` | `SessionLife = 12 * time.Hour` |

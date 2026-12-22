@@ -72,7 +72,10 @@ boot)
 		echo "version $pending did not work, so this is $LFM_IMAGE_VERSION again"
 		failed "$pending"
 	elif [ -s "$state/failed" ]; then
-		say failed "$(cut -d' ' -f1 "$state/failed")"
+		read -r version when <"$state/failed"
+		say failed "$version"
+		# The radio node counts from here until it may try again.
+		touch -d "@$when" /run/lfmconnect/update || true
 	else
 		say idle
 	fi

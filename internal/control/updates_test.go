@@ -69,6 +69,13 @@ func TestNodesTakeTurns(t *testing.T) {
 	step("a", failed, node("b", old, idle))
 	step("", node("a", "v0.2.0", idle))
 
+	// It also counts when the node that it failed on is gone.
+	step("", node("a", old, link.UpdateFailed), node("b", old, idle))
+	step("", node("b", old, idle))
+	now = now.Add(link.RetryUpdateAfter)
+	step("b", node("b", old, idle))
+	step("", node("b", "v0.2.0", idle))
+
 	// A node that disappears while downloading does not keep the others waiting.
 	step("a", node("a", old, idle), node("b", old, idle))
 	step("", node("b", old, idle))

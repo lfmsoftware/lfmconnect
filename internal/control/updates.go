@@ -85,9 +85,20 @@ func (s *Server) serveUpdate(w http.ResponseWriter, r *http.Request) {
 // stops at the first one, and most radios are always on the air.
 type turn struct {
 	id         string
-	state      link.UpdateState
 	lastSeen   time.Time
 	restarting bool
+	failed     map[string]failure // by node
+}
+
+// failure is a version that did not work on a node. It is remembered here too,
+// because that node may be the one that is no longer connected.
+type failure struct {
+	platform, version string
+	seen              time.Time
+}
+
+func (t *turn) end() {
+	t.id, t.restarting = "", false
 }
 
 // updatable is what the choice of the next node depends on.
@@ -101,25 +112,32 @@ type updatable struct {
 func nextUpdate(t *turn, nodes []updatable, updates map[string]nodeUpdate, now time.Time) (id string, u nodeUpdate) {
 	slices.SortFunc(nodes, func(a, b updatable) int { return cmp.Compare(a.id, b.id) })
 	for _, n := range nodes {
+		delete(t.failed, n.id)
+		if n.status.State == link.UpdateFailed {
+			if t.failed == nil {
+				t.failed = map[string]failure{}
+			}
+			t.failed[n.id] = failure{platform: n.platform, version: n.status.Version, seen: now}
+		}
 		if n.id != t.id {
 			continue
 		}
-		t.state, t.lastSeen = n.status.State, now
+		t.lastSeen = now
 		done := n.version == updates[n.platform].version && n.status.State == link.UpdateIdle
 		if done || n.status.State == link.UpdateFailed {
-			*t = turn{}
+			t.end()
 		} else if n.status.State == link.UpdateReady || n.status.State == link.UpdateRestarting {
 			// It may be gone at any time now, and must come back.
 			t.restarting = true
 		}
 	}
 	if t.id != "" && !t.restarting && now.Sub(t.lastSeen) > updateGiveUp {
-		*t = turn{}
+		t.end()
 	}
 	// One failure stops the version for everyone, until that node has tried it
 	// again and it worked.
-	for _, n := range nodes {
-		if n.status.State == link.UpdateFailed && n.status.Version == updates[n.platform].version {
+	for _, f := range t.failed {
+		if f.version == updates[f.platform].version && now.Sub(f.seen) < link.RetryUpdateAfter {
 			return "", nodeUpdate{}
 		}
 	}
@@ -128,7 +146,7 @@ func nextUpdate(t *turn, nodes []updatable, updates map[string]nodeUpdate, now t
 		// A node where another version failed may take this one.
 		free := n.status.State == link.UpdateIdle || n.status.State == link.UpdateFailed
 		if (t.id == "" || t.id == n.id) && free && version.Newer(u.version, n.version) {
-			*t = turn{id: n.id, state: link.UpdateIdle, lastSeen: now}
+			t.id, t.lastSeen, t.restarting = n.id, now, false
 			return n.id, u
 		}
 	}

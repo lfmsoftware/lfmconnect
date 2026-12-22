@@ -8,8 +8,8 @@ needs, and nodes installed from them keep themselves up to date:
 | `lfmconnect-node-pc_VERSION.img.xz` | A USB stick that installs small x86-64 computers with UEFI, such as the Dell Wyse 3040, Dell Wyse 5070 and Fujitsu Futro S740. The disk needs at least 8 GB |
 | `lfmconnect-node-rpi_VERSION.img.xz` | A memory card for the Raspberry Pi 4 or 5. It needs at least 8 GB |
 
-**They have been tried only in virtual machines**, and the start of the Raspberry
-Pi not even there. [How the images work](image/README.md) lists what still needs
+**They have been tried only in virtual machines**, and what the Raspberry Pi does
+before Linux starts not even there. [How the images work](image/README.md) lists what still needs
 real hardware.
 
 The first supported radio interface card is the Repeater Builder RIM-Lite. It has
