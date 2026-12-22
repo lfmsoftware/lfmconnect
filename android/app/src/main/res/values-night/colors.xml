@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background">#0C111D</color>
+    <color name="card">#1A2130</color>
+    <color name="border">#364152</color>
+    <color name="text">#F2F4F7</color>
+    <color name="dim">#A3ACBA</color>
+    <color name="accent">#84ADFF</color>
+    <color name="on_accent">#0C111D</color>
+    <color name="receiving">#47CD89</color>
+    <color name="talking">#FDA29B</color>
+    <color name="busy">#FDB022</color>
+    <color name="disabled">#98A2B3</color>
+</resources>

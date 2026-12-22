@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LFMconnect</string>
+
+    <string name="address">Web address, for example radio.example.org</string>
+    <string name="name">Email or cluster handle</string>
+    <string name="password">Password</string>
+    <string name="code">One-time code, if you use an authenticator app</string>
+    <string name="sign_in">Sign in</string>
+    <string name="signing_in">Signing in…</string>
+    <string name="sign_out">Sign out</string>
+    <string name="signed_out">You have been signed out. Sign in again to listen.</string>
+    <string name="fill_in">Fill in the address, your name and your password.</string>
+
+    <string name="certificate_title">Unknown certificate</string>
+    <string name="certificate_text">This is a test version of the app, so you can continue if this is your own test control node.\n\nSHA-256:\n%s</string>
+    <string name="certificate_accept">Continue</string>
+    <string name="cancel">Cancel</string>
+
+    <string name="link_offline">Offline, reconnecting…</string>
+    <string name="link_connecting">Connecting…</string>
+    <string name="link_connected">Connected</string>
+    <string name="link_problem">Connection problem…</string>
+
+    <string name="idle">Idle</string>
+    <string name="offline">Offline</string>
+    <string name="receiving">Receiving: %s</string>
+    <string name="busy">Busy: %s</string>
+    <string name="you_talk">You are talking</string>
+    <string name="place">Location or role</string>
+    <string name="place_set">Location or role: %s</string>
+    <string name="place_unset">Set your location or role</string>
+    <string name="place_help">Other dispatchers see this next to your name. For example Station 2 or Shift leader.</string>
+    <string name="save">Save</string>
+    <string name="terminal_place">%1$s, %2$s</string>
+    <string name="terminal_self">%s (this phone)</string>
+    <string name="empty">You have no talkgroups yet. Ask your cluster manager.</string>
+
+    <string name="radio_line">%1$s: %2$s</string>
+    <string name="radio_offline">offline</string>
+    <string name="radio_no_interface">radio interface missing</string>
+    <string name="radio_transmitting">transmitting</string>
+    <string name="radio_receiving">receiving</string>
+    <string name="radio_ready">ready</string>
+    <string name="channel">Channel %d</string>
+    <string name="channel_of">Channel of %s</string>
+    <string name="volume_of">Volume of %s</string>
+
+    <string name="ptt_hold">Hold to talk</string>
+    <string name="ptt_wait">Wait…</string>
+    <string name="ptt_talk">Talk now</string>
+    <string name="ptt_release">Release the button</string>
+    <string name="ptt_listen_only">Listening only</string>
+    <string name="ptt_no_link">Not connected</string>
+
+    <string name="cut">Your transmission was cut off. Release the button and press again to talk.</string>
+    <string name="not_possible">Not possible: %s.</string>
+    <string name="mic_needed">To talk, allow the microphone for LFMconnect in the phone\'s settings.</string>
+    <string name="mic_failed">The microphone is not available.</string>
+    <string name="in_call">You cannot talk during a phone call.</string>
+
+    <string name="channel_listening">Listening</string>
+    <string name="channel_alerts">Alerts</string>
+    <string name="notification_talker">%1$s: %2$s</string>
+</resources>

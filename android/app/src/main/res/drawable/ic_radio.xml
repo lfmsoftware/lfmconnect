@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A mast with radio waves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12,7a2,2 0 1,0 0,4a2,2 0 1,0 0,-4z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round"
+        android:pathData="M12,11L12,21M8.5,21L15.5,21M7.8,13.2a6,6 0 0,1 0,-8.4M16.2,4.8a6,6 0 0,1 0,8.4M4.9,16a10,10 0 0,1 0,-14M19.1,2a10,10 0 0,1 0,14" />
+</vector>
