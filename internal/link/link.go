@@ -69,6 +69,55 @@ type Beat struct {
 	Spurt uint64 `json:"spurt"`
 }
 
+// NodeSetup tells a node which radios to run, and asks for facts about them.
+type NodeSetup struct {
+	// Radios replaces the whole list. A radio that is missing from it stops.
+	// null leaves the list as it is.
+	Radios []RadioSetup `json:"radios"`
+	// Watch asks for fresh readings for WatchFor, while somebody looks at them.
+	Watch bool `json:"watch,omitempty"`
+	// Report asks for a NodeState with a report.
+	Report bool `json:"report,omitempty"`
+}
+
+// RadioSetup is one radio that a node must run.
+type RadioSetup struct {
+	ID       string         `json:"id"`
+	Settings radio.Settings `json:"settings"`
+}
+
+// NodeState describes a node: what it is, its cards and its radios.
+type NodeState struct {
+	Version  string       `json:"version"`
+	Computer string       `json:"computer"`
+	Cards    []radio.Card `json:"cards"`
+	Radios   []RadioState `json:"radios"`
+	Report   string       `json:"report,omitempty"`
+}
+
+// RadioState holds the readings of one radio on its node.
+type RadioState struct {
+	ID       string `json:"id"`
+	DeviceOK bool   `json:"deviceOk"`
+	Squelch  bool   `json:"squelch"`
+	// Level and Peak are the received sound in dB below the loudest possible,
+	// measured whether or not the squelch is open.
+	Level        float64 `json:"level"`
+	Peak         float64 `json:"peak"`
+	Transmitting bool    `json:"transmitting"`
+	Problem      string  `json:"problem,omitempty"`
+}
+
+// How often a node sends its NodeState, and for how long after a Watch it sends
+// them faster.
+const (
+	StateInterval = 2 * time.Second
+	WatchInterval = 200 * time.Millisecond
+	WatchFor      = 5 * time.Second
+	// MaxSetup limits the size of one NodeState or NodeSetup.
+	MaxSetup = 256 << 10
+)
+
 // EncodeAudio packs an Opus packet with the talk spurt it belongs to. Audio
 // from a radio node uses spurt 0.
 func EncodeAudio(spurt uint64, opus []byte) []byte {

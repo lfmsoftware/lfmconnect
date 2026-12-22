@@ -74,6 +74,7 @@ type Server struct {
 
 	mu       sync.Mutex
 	radios   map[string]*radioLink
+	nodes    map[string]*nodeLink
 	browsers map[*browser]struct{}
 
 	// parrots is used only by syncHub, which never runs twice at once.
@@ -112,6 +113,7 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 		audits:   make(chan [3]string, 256),
 		refresh:  make(chan struct{}, 1),
 		radios:   map[string]*radioLink{},
+		nodes:    map[string]*nodeLink{},
 		browsers: map[*browser]struct{}{},
 		parrots:  map[string]*parrot{},
 		founded:  make(chan struct{}),
@@ -266,10 +268,17 @@ func (s *Server) applyState() {
 	st := s.store.State()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for id, l := range s.radios {
-		if !acceptsKey(st, id, l.keyHash) {
-			l.close("this radio node has been replaced")
+	for _, l := range s.radios {
+		if err := l.accepts(st); err != nil {
+			l.cancel(err)
 		}
+	}
+	for id, l := range s.nodes {
+		if !acceptsKey(st, id, l.keyHash) {
+			l.cancel(errors.New("this radio node has been replaced"))
+			continue
+		}
+		l.nudge()
 	}
 	for b := range s.browsers {
 		b.stateChanged(st)

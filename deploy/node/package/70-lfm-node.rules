@@ -1,0 +1,6 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Lets the radio node use the control lines (PTT and squelch) of radio interface
+# cards with a C-Media chip.
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d8c", GROUP="lfm-node", MODE="0660"

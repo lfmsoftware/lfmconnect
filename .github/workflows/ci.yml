@@ -78,6 +78,24 @@ jobs:
       - name: Known vulnerabilities in our code and dependencies
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 
+  usb-cards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Test the driver for radio interface cards in a virtual computer
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends cpio qemu-system-x86
+          sudo chmod 0666 /dev/kvm || true
+          deploy/node/test-usb.sh amd64
+
   installers:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

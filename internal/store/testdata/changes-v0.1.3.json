@@ -1,0 +1,51 @@
+[
+ {
+  "addRadio": {
+   "id": "hill",
+   "name": "Hill",
+   "network": "RHA68",
+   "talkgroup": "r"
+  }
+ },
+ {
+  "offerEnrolment": {
+   "radio": "hill",
+   "tokenHash": "AQI=",
+   "expires": "2027-01-01T00:00:00Z"
+  }
+ },
+ {
+  "enrolRadio": {
+   "radio": "hill",
+   "keyHash": "AwQ="
+  }
+ },
+ {
+  "addRadio": {
+   "id": "lake",
+   "name": "Lake",
+   "network": "RHA68",
+   "talkgroup": "r"
+  }
+ },
+ {
+  "addUser": {
+   "id": "anna@test",
+   "name": "anna",
+   "email": "anna@example.com",
+   "phone": "1",
+   "rha68Handle": "R",
+   "handle": "anna",
+   "totpSecret": "AQ==",
+   "networks": [
+    "RHA68"
+   ],
+   "grants": [
+    {
+     "scope": "radio:hill",
+     "right": "channel"
+    }
+   ]
+  }
+ }
+]
