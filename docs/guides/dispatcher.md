@@ -1,12 +1,12 @@
 # LFMconnect: dispatcher guide
 
-Version 0.11 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.12 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
-**About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. The test version has only simulated radios, so do not rely on it for real operations.
+**About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
 **Which release.** Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
@@ -186,6 +186,8 @@ Under **Dispatcher terminals** you see who is connected to the talkgroup right n
 
 The list shows the new channel once the radio has changed. You cannot change the channel while the radio is transmitting. If you see the channel number but no list, you do not have the right to change it.
 
+Some radios stay on the channel that was set on them by hand. Their list has only **Channel 1**, whatever that channel is.
+
 The change affects everyone who uses that radio, so tell the others first.
 
 ## Use a phone or tablet
@@ -200,17 +202,20 @@ The same web address works in the browser of any phone or tablet, with the same 
 
 This has been checked in a phone-sized browser window, but not yet on real phones.
 
-### The Android app (test build)
+### The Android app
 
 The app is a mobile dispatcher terminal for phones with Android 8 or newer. It keeps playing your talkgroups when the screen is off.
 
-**This is an early test build.** It has been tried on a simulated Android phone, but not yet on a real one. Changing channels, volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
+**The app is in early testing.** It has been tried on a simulated Android phone, but not yet on a real one. Changing channels, volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
 
 **Install the app**
 
-1. Get the file `LFMconnect Android v0.1.1 test.apk`, or a newer one, from the person who runs your cluster. Do not install it from anywhere else.
-2. Copy it to the phone and open it.
-3. Android asks if it may install apps from this source. Allow it, and choose to install.
+1. If you have an earlier test build of the app, uninstall it first.
+2. On the phone, open the project's [releases page](https://github.com/khuopio/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it. If you do not have access, ask the person who runs your cluster for the file.
+3. Under the newest release, download `lfmconnect-android_` with the version number and `.apk` at the end. Do not install the app from anywhere else.
+4. Open the file. Android asks if it may install apps from this source. Allow it, and choose to install.
+
+To update, install the newer file in the same way. It replaces the old version, and you stay signed in. **About** in the app shows the version.
 
 **Sign in**
 

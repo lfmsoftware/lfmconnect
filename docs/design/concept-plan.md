@@ -1,6 +1,6 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.29 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.30 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
@@ -133,7 +133,7 @@ The CM360’s rear accessory connector has programmable pins. One or more are se
 
 - Updates are signed, staged by the cluster in rings (lab node, canary nodes, then everyone), and can be paused per node.
 
-- The node agent has a **radio driver** layer. Every equipment type implements the same interface: PTT, squelch/COS state, channel select, duplex mode, and status.
+- The node agent has a **radio driver** layer. Every equipment type implements the same interface: PTT, squelch/COS state, channel select, duplex mode, and status. One radio node can run several radios, each with its own interface card. The software has three layers: a common safety layer, a driver per family of cards, and a profile per card model, chosen and adjusted on the Management page. The first real driver, for the RIM-Lite USB card, is in development; with that card the CM360 stays on one channel, and channel switching needs a card with channel outputs (see radio interface considerations).
 
 - A node never accepts inbound connections from the internet. It dials out to the cluster over mutual-TLS or WireGuard and keeps links to several control nodes at once.
 

@@ -1,6 +1,6 @@
 # LFMconnect: radio interface considerations
 
-Version 0.6 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.9 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
@@ -89,7 +89,7 @@ A HAT is a board that plugs onto the Raspberry Pi’s 40-pin header. As a radio 
 
 ## Radio driver model (proposal)
 
-The choice of interface card stays open (decided), and the software is built to support several kinds of interface side by side. The radio node software, written in Go, talks to every card through **one driver interface**. Each kind of card gets a driver, and each card model or installation gets a profile. The rest of the system never needs to know which card is in use.
+The choice of interface card stays open (decided), and the software is built to support several kinds of interface side by side. The radio node software, written in Go, talks to every card through **one driver interface**. One radio node can run several radios, each with its own card. The software has three layers: a common safety layer shared by every card (dead-man rule, time-out timer, unkey on fault), a driver per family of cards, and a profile per card model. Cards are chosen and adjusted on the Management page. The rest of the system never needs to know which card is in use.
 
 **What every driver provides**
 
@@ -105,6 +105,8 @@ The choice of interface card stays open (decided), and the software is built to 
 
 A card with two radio ports (such as the ICS PI-REPEATER-2X) appears as two separate radios.
 
+**Status (22 Dec 2026):** the first real driver, for the Repeater Builder RIM-Lite (a CM108-class USB card), is in development under the USB CM108/CM119 driver. It has been tested only against a simulated USB card, not yet with real hardware. The first radio test is planned on a Raspberry Pi 4 or 5.
+
 **Planned drivers**
 
 | Driver | Covers |
@@ -116,7 +118,7 @@ A card with two radio ports (such as the ICS PI-REPEATER-2X) appears as two sepa
 
 **Profiles**
 
-A profile is a small text file that says how to recognise the card (USB vendor and product ID, or the HAT’s ID EEPROM), which lines carry PTT, COS, CTCSS and channel select, their polarity, default audio levels and the channel coding. For the CM360 the coding is probably 3 binary lines, to verify. Supporting a new card that fits an existing driver needs only a new profile, not new code.
+A profile is part of the node software (one per card model), not a separate text file. It says how to recognise the card (USB vendor and product ID, or the HAT’s ID EEPROM), which lines carry PTT, COS, CTCSS and channel select, their polarity, default audio levels and the channel coding. For the CM360 the coding is probably 3 binary lines, to verify. Supporting a new card that fits an existing driver needs only a new profile, not a new driver.
 
 ## Connecting the Motorola CM360
 
@@ -133,6 +135,8 @@ The CM360’s rear accessory connector has programmable pins. Their functions ar
 - **Channel readback:** whether the radio reports the active channel back is not yet confirmed. Until then, the node tracks the commanded channel and shows it in the UI.
 
 A small adapter cable or board per radio family (connector, audio levels, opto-isolators for channel lines) keeps installations repeatable. Its design can be published under the project’s hardware licence.
+
+**First card: RIM-Lite.** The RIM-Lite has no channel-select outputs, so with it the CM360 stays on one channel. Reaching up to 7 channels needs a card with channel outputs. The CM360 accessory pins and levels, taken from Motorola’s CM series basic service manual, and the planned cable are in [First test with a real radio](../first-radio-test.md). According to Repeater Builder’s drawings, the RIM-Lite V2 cuts PTT by itself about 1.1 s after USB traffic stops (calculated), a useful hardware backstop. An unpowered card, however, pulls the PTT line down to about 0.75 V, close to the level where the CM360 transmits, so the cable needs a Schottky diode in the PTT line. Repeater Builder’s RIM-Max v2 (drawing RB\_RIM\_Max\_v2) is a card for Motorola 16-pin and 20-pin connectors with the same chip, the same PTT cut-off and four channel-select outputs. It could give the CM360 its channels, but its fit with the CM360 is not verified, and the LFMconnect driver does not use those outputs yet.
 
 ## Selection criteria and next steps
 
