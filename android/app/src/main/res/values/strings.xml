@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+     SPDX-License-Identifier: GPL-2.0-or-later -->
 <resources>
     <string name="app_name">LFMconnect</string>
 
@@ -13,6 +15,9 @@
     <string name="sign_in_ends">Your sign-in ends on %s. Sign out and in again before that, or the phone stops listening.</string>
     <string name="fill_in">Fill in the address, your name and your password.</string>
 
+    <string name="about_line">© 2026 Kauto Huopio OH2LFM · About</string>
+    <string name="about_title">LFMconnect %s</string>
+    <string name="about_text">© 2026 Kauto Huopio OH2LFM\n\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\n\nSource code: https://github.com/khuopio/lfmconnect</string>
     <string name="licences">Licences</string>
     <string name="close">Close</string>
 

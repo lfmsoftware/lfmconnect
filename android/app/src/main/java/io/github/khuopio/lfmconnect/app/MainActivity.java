@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 package io.github.khuopio.lfmconnect.app;
@@ -89,7 +89,8 @@ public final class MainActivity extends Activity implements ServiceConnection {
             if (service != null) service.signOut();
         });
         findViewById(R.id.place).setOnClickListener(v -> editPlace());
-        findViewById(R.id.licences).setOnClickListener(v -> showLicences());
+        findViewById(R.id.about).setOnClickListener(v -> showAbout());
+        findViewById(R.id.about_signed_in).setOnClickListener(v -> showAbout());
         watchButton();
         RadioService.open(this, this);
     }
@@ -222,7 +223,16 @@ public final class MainActivity extends Activity implements ServiceConnection {
         render();
     }
 
-    /** Shows the licences of the code that others have written. The build collects them. */
+    private void showAbout() {
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.about_title, BuildConfig.VERSION_NAME))
+                .setMessage(R.string.about_text)
+                .setPositiveButton(R.string.close, null)
+                .setNeutralButton(R.string.licences, (d, w) -> showLicences())
+                .show();
+    }
+
+    /** Shows the licences of LFMconnect and of the work of others in it. The build collects them. */
     private void showLicences() {
         String text;
         try (InputStream in = getAssets().open("licences.txt"); Scanner s = new Scanner(in, "UTF-8")) {

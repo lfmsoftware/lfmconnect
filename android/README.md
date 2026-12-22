@@ -1,3 +1,6 @@
+<!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+     SPDX-License-Identifier: GPL-2.0-or-later -->
+
 # Android app
 
 A mobile dispatcher terminal for Android 8 and newer. It signs in to a control
@@ -21,6 +24,10 @@ large talk button for the chosen talkgroup.
 | `RadioService.java` | Keeps the connection and sound running in the background |
 | `Vault.java` | Keeps the sign-in, encrypted |
 | `Sound.java` | Loudspeaker, microphone, tones and sharing the sound with other apps |
+
+**About** shows the copyright, the GPL notice and the address of the source code,
+and the licences of everything in the app. `licences.sh` collects those when the
+app is built.
 
 ## Build
 

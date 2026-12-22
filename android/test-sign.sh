@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
 # Tests sign.sh with throwaway keys.
 #   android/test-sign.sh unsigned.apk
 set -eu

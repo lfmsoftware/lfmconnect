@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
 # Signs the Android app for a release. README.md tells how the key is made.
 #   android/sign.sh unsigned.apk signed.apk
 # ANDROID_KEY is the key file (PKCS #12) in base64. ANDROID_KEY_PASSWORD opens it.

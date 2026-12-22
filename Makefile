@@ -29,7 +29,7 @@ check: lint test ## Everything to run before a pull request
 # network addresses. Android 15 phones may use memory pages of 16 KB.
 ANDROID_LDFLAGS := -s -w -checklinkname=0 -extldflags=-Wl,-z,max-page-size=16384
 
-# The licences of what the app contains go into the app too.
+# The licence of LFMconnect, and of what the app contains, go into the app too.
 android-core: ## Build the shared core (phone/) as a library for the Android app
 	mkdir -p android/app/libs
 	go build -o bin/tools/ golang.org/x/mobile/cmd/gomobile golang.org/x/mobile/cmd/gobind
