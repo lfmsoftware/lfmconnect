@@ -1,6 +1,6 @@
 # LFMconnect: technical manual
 
-Version 0.3 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
@@ -240,14 +240,14 @@ All checks happen on the control node. The page hides what a user may not do, bu
 
 A browser or phone opens a WebSocket at `/ws` after signing in. It carries JSON messages. Audio goes beside it over WebRTC. The full message list is in [the client interface](../client-interface.md).
 
-1. The control node sends the user's complete state: its own name and version, talkgroups, radios, terminals and who is talking.
+1. The control node sends the user's complete state: the control node's name and version, talkgroups, radios, terminals and who is talking.
 2. It sends a WebRTC offer with one audio section for the microphone and one for each talkgroup that the user may hear.
 3. The client answers. The audio connection is then made directly to UDP port 8443, with no STUN or TURN server.
 4. From then on, the control node sends a tick every 200 ms, and a new state whenever something changes.
 
 Either side gives up after 5 seconds without a message. The client then connects again by itself.
 
-**Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear or talk in change, or the user's RHA68 handle or callsign, the control node closes the connection and the client comes back a second or two later. If the user has lost something, this happens at once. Otherwise the control node waits until nobody is talking in any of the user's talkgroups. In release 0.1.0 it did not wait, so adding a talkgroup could cut a turn.
+**Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear or talk in change, or the user's RHA68 handle or callsign, the control node closes the connection and the client comes back a second or two later. If the user has lost a talkgroup or the right to talk in one, this happens at once. Otherwise the control node waits until nobody is talking in any of the user's talkgroups. In release 0.1.0 it did not wait, so adding a talkgroup could cut a turn.
 
 **Terminals.** Each connection is one dispatcher terminal in the talkgroup panels. The location or role is text that the user types. It is cut to 40 characters, kept only in memory and never written to the logs. LFMconnect does not read a device's position.
 
@@ -409,7 +409,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **The page never shows a turn before the control node has confirmed it.** The permit tone sounds then.
 - **It releases by itself** when the window loses focus, the page is hidden, the microphone disappears, or no tick has come for 1.5 seconds.
 - **After a cut**, the user must release and press again.
-- **It can be installed as an app.** `app.webmanifest` gives the name, the icons and an own window. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
+- **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
 - **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
 - **Kept in the browser:** chosen microphone and speaker, levels, volumes, the selected talkgroup, and the location or role. Not the password.
 
