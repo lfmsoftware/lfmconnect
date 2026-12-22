@@ -5,15 +5,17 @@ a control cluster, and people listen, talk and manage from a web browser or an
 Android phone.
 
 **Status:** early development. One control node, simulated radios and the web
-dispatcher work together. Real radio interface cards are not supported yet. Try
-it with [the test setup](docs/test-setup.md).
+dispatcher work together. The first real radio interface card, the Repeater
+Builder RIM-Lite, has a driver that has not been tried with real hardware yet: see
+[First test with a real radio](docs/first-radio-test.md). Try the rest with
+[the test setup](docs/test-setup.md).
 
 ## Parts
 
 | Part | Program | What it does |
 | --- | --- | --- |
 | Control node | `lfm-control` | Signs users in, routes talkgroup audio, decides who may transmit, serves the web dispatcher |
-| Radio node | `lfm-node` | Sits next to a radio and handles its audio, PTT, squelch and channel through a radio interface card |
+| Radio node | `lfm-node` | Sits next to one or more radios and handles their audio, PTT and squelch through radio interface cards |
 | Android app | `android/` | A mobile dispatcher terminal: listen, talk and change channels |
 
 ## Build and test

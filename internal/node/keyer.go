@@ -6,15 +6,21 @@ package node
 import (
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/khuopio/lfmconnect/internal/link"
 	"github.com/khuopio/lfmconnect/internal/radio"
 )
 
-// keyer is the only code that keys the transmitter. It applies two rules that
-// no control node can override: transmit only while fresh beats arrive, and
-// never longer than the time-out timer allows.
+// maxSilence is how long a card may go without delivering audio before the
+// transmitter is released. Cards deliver a frame every 20 ms, squelch or not.
+const maxSilence = 800 * time.Millisecond
+
+// keyer is the only code that keys the transmitter. It applies three rules that
+// no control node, setting or driver can override: transmit only while fresh
+// beats arrive, only while the card answers, and never longer than the time-out
+// timer allows. Each radio has its own.
 type keyer struct {
 	port  radio.Port
 	maxTX time.Duration
@@ -22,6 +28,9 @@ type keyer struct {
 	now   func() time.Time
 	// onTimeout is called when the time-out timer cuts a spurt.
 	onTimeout func(spurt uint64)
+	// onAir is true from just before the radio is keyed until it is surely
+	// released. It can be read while a card blocks everything else.
+	onAir atomic.Bool
 
 	mu      sync.Mutex
 	tick    uint64
@@ -30,6 +39,14 @@ type keyer struct {
 	keyedAt time.Time
 	fresh   time.Time
 	blocked uint64
+	heard   time.Time
+}
+
+// frame notes that the card has delivered audio.
+func (k *keyer) frame() {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.heard = k.now()
 }
 
 func newKeyer(port radio.Port, maxTX time.Duration, log *slog.Logger) *keyer {
@@ -66,11 +83,12 @@ func (k *keyer) beat(b link.Beat) {
 	}
 	at, known := k.sentAt[b.Tick]
 	now := k.now()
-	if !known || now.Sub(at) > link.MaxAge || b.Spurt == k.blocked {
+	if !known || now.Sub(at) > link.MaxAge || b.Spurt == k.blocked || now.Sub(k.heard) > maxSilence {
 		return
 	}
 	k.fresh = at
 	if k.spurt == 0 {
+		k.onAir.Store(true)
 		if err := k.port.SetPTT(true); err != nil {
 			k.log.Error("could not key the radio", "error", err)
 			return
@@ -83,7 +101,7 @@ func (k *keyer) beat(b link.Beat) {
 	k.spurt = b.Spurt
 }
 
-// check applies the two rules. It must be called often.
+// check applies the three rules. It must be called often.
 func (k *keyer) check() {
 	k.mu.Lock()
 	if k.spurt == 0 {
@@ -91,6 +109,7 @@ func (k *keyer) check() {
 		if k.port.PTT() {
 			_ = k.port.SetPTT(false)
 		}
+		k.onAir.Store(k.port.PTT())
 		k.mu.Unlock()
 		return
 	}
@@ -102,6 +121,14 @@ func (k *keyer) check() {
 		k.release("time-out timer")
 	case now.Sub(k.fresh) > link.MaxAge:
 		k.release("no fresh heartbeat from the control node")
+	case now.Sub(k.heard) > maxSilence:
+		k.blocked = k.spurt
+		k.release("the interface card stopped answering")
+	case !k.port.PTT():
+		// The card was lost and may be back. This talk spurt stays off the
+		// air; the next one keys the radio again.
+		k.blocked = k.spurt
+		k.release("the interface card was lost")
 	}
 	k.mu.Unlock()
 	if timedOut != 0 {
@@ -124,6 +151,7 @@ func (k *keyer) release(why string) {
 	if err := k.port.SetPTT(false); err != nil {
 		k.log.Error("could not release PTT", "error", err)
 	}
+	k.onAir.Store(k.port.PTT())
 	k.log.Info("stopped transmitting", "why", why)
 }
 

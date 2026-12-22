@@ -10,13 +10,14 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net"
 	"os"
 	"os/signal"
+	"sync/atomic"
 	"syscall"
 	"time"
 
 	"github.com/khuopio/lfmconnect/internal/node"
-	"github.com/khuopio/lfmconnect/internal/radio"
 	"github.com/khuopio/lfmconnect/internal/version"
 )
 
@@ -41,10 +42,12 @@ func run() error {
 		showVersion = flag.Bool("version", false, "print the version, copyright and licence, and exit")
 		dir         = flag.String("data", envOr("LFM_DATA", "data-node"), "folder for the node's identity (LFM_DATA)")
 		enrolFile   = flag.String("enrol", envOr("LFM_ENROL_FILE", ""), "file with an enrolment code; it is used once and then deleted (LFM_ENROL_FILE)")
-		driver      = flag.String("driver", envOr("LFM_DRIVER", "simulated"), "radio interface driver; only \"simulated\" exists so far (LFM_DRIVER)")
-		maxTX       = flag.Duration("max-tx", defaultMaxTX, "time-out timer: the longest single transmission")
-		simCalls    = flag.Duration("sim-calls", 0, "simulated radio: make a call this often")
-		simParrot   = flag.Bool("sim-parrot", false, "simulated radio: play every transmission back")
+		maxTX       = flag.Duration("max-tx", defaultMaxTX, "time-out timer: the longest single transmission of a radio")
+		cards       = flag.Bool("cards", false, "list the radio interface cards in this computer and exit; this cannot transmit")
+		release     = flag.Bool("release", false, "release PTT on the cards that were in use and exit; systemd does this after the program has stopped")
+		sim         = flag.Bool("sim", false, "use one simulated radio interface instead of the real cards")
+		simCalls    = flag.Duration("sim-calls", 0, "like -sim, and make a call this often")
+		simParrot   = flag.Bool("sim-parrot", false, "like -sim, and play every transmission back")
 	)
 	flag.Parse()
 	if *showVersion {
@@ -57,22 +60,71 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
+	var hw node.Hardware = node.RealHardware{}
+	if *sim || *simCalls > 0 || *simParrot {
+		hw = node.SimHardware{CallEvery: *simCalls, Parrot: *simParrot}
+	}
+	switch {
+	case *cards:
+		listCards(hw)
+		return nil
+	case *release:
+		return node.ReleaseAll(*dir, hw)
+	}
+
+	var manager atomic.Pointer[node.Manager]
+	go keepAlive(ctx, func() bool { m := manager.Load(); return m == nil || m.Healthy() }, log)
+
 	id, err := identity(ctx, log, *dir, *enrolFile)
 	if err != nil {
 		return err
 	}
-	if *driver != "simulated" {
-		return fmt.Errorf("unknown radio interface driver %q", *driver)
-	}
-	port := radio.NewSim(radio.SimOptions{CallEvery: *simCalls, Parrot: *simParrot})
-	defer func() { _ = port.Close() }()
-
-	log.Info("starting", "version", version.String(), "driver", *driver, "radio", id.RadioID)
-	agent, err := node.NewAgent(id, port, *maxTX, log)
+	log.Info("starting", "version", version.String(), "node", id.NodeID)
+	m, err := node.NewManager(id, *dir, hw, *maxTX, log)
 	if err != nil {
 		return err
 	}
-	return agent.Run(ctx)
+	manager.Store(m)
+	return m.Run(ctx)
+}
+
+func listCards(hw node.Hardware) {
+	cards := hw.Cards()
+	if len(cards) == 0 {
+		fmt.Println("No radio interface cards found.")
+	}
+	for _, c := range cards {
+		fmt.Printf("%s\n  known as: %s\n", c.Name, c.ID)
+		if c.Problem != "" {
+			fmt.Printf("  cannot be used: %s\n", c.Problem)
+		}
+	}
+}
+
+// keepAlive tells systemd that the program works. Without this, systemd kills
+// the program and releases PTT, which is what a hanging card needs.
+func keepAlive(ctx context.Context, healthy func() bool, log *slog.Logger) {
+	socket := os.Getenv("NOTIFY_SOCKET")
+	if socket == "" || os.Getenv("WATCHDOG_USEC") == "" {
+		return
+	}
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unixgram", socket)
+	if err != nil {
+		log.Error("cannot reach systemd's watchdog", "error", err)
+		return
+	}
+	defer func() { _ = conn.Close() }()
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		if healthy() {
+			_, _ = conn.Write([]byte("WATCHDOG=1")) // a failure looks like a hang, as it should
+		} else {
+			log.Error("a radio may be stuck on the air; waiting to be stopped") //nolint:gosec // the loop must outlive ctx, see below
+		}
+		// Not ctx.Done: the watchdog also guards an orderly stop.
+		<-t.C
+	}
 }
 
 // identity enrols the node if there is an enrolment file, and otherwise loads

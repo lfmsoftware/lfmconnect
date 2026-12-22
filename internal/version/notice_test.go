@@ -17,7 +17,7 @@ const top = "../.."
 // These cannot have the lines, or have their own notice. The Android app and
 // the documents are looked after separately.
 var (
-	noLinesEndings = []string{".md", ".png", ".svg", ".webmanifest"}
+	noLinesEndings = []string{".json", ".md", ".png", ".svg", ".webmanifest"}
 	noLinesFiles   = []string{"LICENSE", "android/gradlew", "android/gradlew.bat", "android/signing-certificate.sha256", "go.mod", "go.sum"}
 	noLinesFolders = []string{"android/gradle/", "docs/"}
 )

@@ -4,7 +4,7 @@ Version 0.10 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
-LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
+LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
 **What it describes.** The control node, radio node and Android app as they are in release 0.2.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
@@ -19,7 +19,7 @@ LFMconnect is two Go programs, a web page and an Android app. The control node (
 | Part | Runs on | Source code |
 | --- | --- | --- |
 | Control node, `lfm-control` | A server, as a container | `cmd/lfm-control`, `internal/control`, `internal/core`, `internal/store`, `internal/auth` |
-| Radio node, `lfm-node` | A small computer next to a radio, as a Debian service | `cmd/lfm-node`, `internal/node`, `internal/radio` |
+| Radio node, `lfm-node` | A small computer next to one or more radios, as a Debian service | `cmd/lfm-node`, `internal/node`, `internal/radio` |
 | Web dispatcher | The user's browser. The files are built into `lfm-control` | `internal/control/web` |
 | Android app | A phone with Android 8 or newer | `phone` (shared core in Go), `android` (screen and sound in Java) |
 | Messages between control node and radio node | Both programs | `internal/link` |
@@ -137,13 +137,19 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `reinvite` | Removes the password and makes a new invitation |
 | `addTalkgroup` | Adds a talkgroup |
 | `setParrot` | Adds a parrot to a talkgroup or removes it. Refused outside the network type TEST |
-| `addRadio` | Adds a radio to a talkgroup |
-| `offerEnrolment` | Makes an enrolment code, and ends the current node's access |
-| `enrolRadio` | Ties a radio to the key of its node |
+| `addNode` | Adds a radio node, which can run any number of radios |
+| `removeNode` | Removes a radio node that has no radios left |
+| `addRadio` | Adds a radio to a talkgroup, on a node, with its interface card and settings |
+| `setInterface` | Changes a radio's interface card and its settings. Refused if another radio uses the card |
+| `removeRadio` | Removes a radio, and every right that was given for it alone |
+| `offerEnrolment` | Makes an enrolment code, and ends the current computer's access |
+| `enrolRadio` | Ties a node to the key of its computer. The name dates from when each node had one radio |
 
-There is no change that deletes, renames or moves anything.
+Users and talkgroups cannot be removed, and nothing can be renamed or moved to another talkgroup. The number (ID) of a removed node or radio is never used again.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible.
+**Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
+
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -209,7 +215,7 @@ A right is always given at one place in a tree:
 | `talk` | Talking in a talkgroup | The talkgroup |
 | `channel` | Changing a radio's channel | The radio, or the talkgroup it is in |
 | `cluster_manager` | Talkgroups, users, sign-ins and the audit log | The cluster only |
-| `radio_node_manager` | Radio nodes and enrolment codes | The cluster only |
+| `radio_node_manager` | Radio nodes, enrolment codes, radios and their interface cards, and test transmissions | The cluster only |
 
 The network types are RHA68, HAM and TEST. TEST is for testing nets, and is kept apart in the same way as the others.
 
@@ -313,6 +319,8 @@ The end that must be protected makes the ticks and measures their age with its o
 | The page is hidden or loses focus | The page releases | After the tail |
 | The control node stops, or its link to the radio node is lost | The radio node misses fresh beats | At most about 0.8 s |
 | The radio node loses its connection and notices it | The radio node releases PTT | At once |
+| The interface card stops delivering audio | The radio node releases PTT, if the card still obeys | 0.8 s |
+| The interface card is unplugged | The card loses its power. An unpowered RIM-Lite still pulls a radio's PTT line down part of the way, so [its cable](../first-radio-test.md) needs a diode. The radio node keeps that turn off the air even if the card returns | At once |
 | A user talks for too long | The control node | 3 minutes |
 | A radio transmits for too long | The radio node's time-out timer | 2 minutes, unless changed |
 | The radio's signal disappears | The control node hears no audio from it | 0.3 s |
@@ -324,7 +332,17 @@ The time-out timer protects the transmitter from overheating, so it keeps runnin
 
 A radio whose own call was cut must be quiet for 0.3 seconds before it can take the floor again. Otherwise a stuck squelch would key the other radios again at once.
 
-If the program on the radio node crashes, the software cannot release PTT by itself. The driver rules ask for hardware that does it. There is no real driver yet, so this must be solved with the first one.
+**When the radio node's program itself fails.** A USB interface card keeps its PTT output as it was when the program stops, so something outside the program must release it:
+
+| What fails | What releases PTT | How soon, measured in a virtual machine |
+| --- | --- | --- |
+| The program crashes or is killed | systemd runs `lfm-node -release` (`ExecStopPost`) | About 0.1 s |
+| The whole program hangs | The program no longer reports to systemd, which kills it and then releases PTT (`WatchdogSec`) | About 5 s |
+| Only the card hangs, so that PTT cannot be released | The program notices it after 2 s and stops reporting on purpose. Then the same happens | 6 to 7 s. Calculated from the code, not measured |
+| The whole computer hangs | The hardware watchdog restarts the computer, if it has one | Up to about 30 s and the restart |
+| Any of these, with a card that has its own missing pulse detector | The card itself | About 1.1 s for the RIM-Lite V2, calculated from its drawing. Not measured yet |
+
+The last row is the one to rely on at a real site, because it needs no software. The RIM-Lite has such a detector, which watches the chip's USB traffic light. A solder bridge on the card, SJ1, turns it off when closed. We have not seen it work yet, so test it before you leave a radio unattended: see [First test with a real radio](../first-radio-test.md).
 
 ### Network types stay apart
 
@@ -347,7 +365,7 @@ All audio is Opus at 48 kHz in packets of 20 ms. The control node never decodes 
 - **Encryption.** Browser and phone audio uses SRTP with keys agreed over DTLS. Radio node audio travels inside TLS. The control node itself handles the audio unencrypted, so it must be trusted.
 - **Bandwidth.** A radio or phone that talks produces 32 kbit/s, which is about 50 kbit/s with the packets' overhead. This is calculated, not measured. A listener gets one such stream for each talkgroup where someone is talking. Silence uses almost nothing.
 - **Pauses.** Packets are sent only while someone talks. The control node lets the packets' clock run on through silence, so that a browser does not take the pause for network delay.
-- **Limits on the radio side.** Audio to the radio node uses TCP, so a lost packet delays the ones after it. The radio node does not even out the timing and does not cover up missing packets. The control node keeps at most 50 packets (1 second) waiting for a slow node and drops the rest.
+- **Limits on the radio side.** Audio to the radio node uses TCP, so a lost packet delays the ones after it. The radio node does not cover up missing packets, and evens out the timing only at the start of a transmission. The control node keeps at most 50 packets (1 second) waiting for a slow node and drops the rest.
 
 ## Inside the radio node
 
@@ -357,7 +375,7 @@ All audio is Opus at 48 kHz in packets of 20 ms. The control node never decodes 
 
 *A radio node joins with a code that works once.*
 
-The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the control node's address (`a`), the SHA-256 of the cluster's CA certificate (`c`), the radio's ID (`r`), a token of 32 random bytes (`t`) and the end time (`e`). It is secret until it has been used.
+The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the control node's address (`a`), the SHA-256 of the cluster's CA certificate (`c`), the node's ID (`r`), a token of 32 random bytes (`t`) and the end time (`e`). It is secret until it has been used.
 
 - The node checks the CA hash **before** it sends the token, so the code cannot be given to an impostor.
 - The private key is made on the node and never leaves it.
@@ -369,14 +387,19 @@ The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the
 
 | File | Contents |
 | --- | --- |
-| `/var/lib/lfmconnect/node.json` | Address, radio ID, private key, certificate and the cluster's CA |
+| `/var/lib/lfmconnect/node.json` | Address, node ID, private key, certificate and the cluster's CA |
+| `/var/lib/lfmconnect/cards-in-use.json` | The interface cards that may be keyed. Read by `lfm-node -release` and at the start |
 | `/etc/lfmconnect/node.env` | Settings |
 | `/etc/lfmconnect/enrol.txt` | A new enrolment code. Moved and deleted when the service starts |
 | `/boot/firmware/lfmconnect-enrol.txt` | The same, for a Raspberry Pi memory card prepared on another computer |
 
-### The link to the control node
+### The links to the control node
 
-The node opens a WebSocket at `/v1/node` with its certificate. If the connection fails, it tries again after about 1 second, then doubles the wait up to 15 seconds. The wait is varied at random, so that many nodes do not return at the same moment.
+The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.2.0 connect, and they still work.
+
+**The setup link** carries the list of radios from the control node, with each one's card and settings. The list always replaces the whole earlier list: a radio that is missing from it stops, and a radio whose settings changed starts again. PTT is released first. If the control node is lost, the radios keep their settings but cannot transmit. In the other direction go the node's version and model, its cards and the readings of each radio, every 2 seconds, or 5 times a second while a manager looks at them. The node also sends a report when a manager asks for one. The settings are not saved on the node.
+
+**The radio links** carry speech and transmission. If a connection fails, the node tries again after about 1 second, then doubles the wait up to 15 seconds. The wait is varied at random, so that many nodes do not return at the same moment.
 
 | From the radio node | Meaning |
 | --- | --- |
@@ -396,13 +419,45 @@ A channel change is refused while the radio transmits, both by the control node 
 
 ### The keyer
 
-The keyer (`internal/node/keyer.go`) is the only code that keys the transmitter, and no message can override its two rules: transmit only while fresh beats arrive, and never longer than the time-out timer allows. It checks both every 20 ms. When it should not be transmitting but the PTT line is on, it releases it again.
+The keyer (`internal/node/keyer.go`) is the only code that keys the transmitter, and no message, setting or driver can override its three rules: transmit only while fresh beats arrive, only while the interface card delivers audio, and never longer than the time-out timer allows. Each radio has its own keyer. It checks the rules every 20 ms. When it should not be transmitting but the PTT line is on, it releases it again.
 
-### Radio drivers
+A radio that cannot receive while it transmits also has its squelch ignored for 150 ms after PTT is released, because the squelch may open for a moment when the radio changes over.
 
-A driver connects one kind of radio interface card. It offers received audio, transmit audio, PTT, squelch events, channel selection and a list of what the card can do. The rest of the program does not know which card is in use. The interface is `Port` in `internal/radio/radio.go`.
+### Several radios on one node
 
-Only the driver `simulated` exists. It has 7 channels, and it can make calls by itself and play back what was transmitted. A lost card is reported as *radio interface missing*, and PTT is released.
+`internal/node/manager.go` runs the radios that the control node lists. Each radio has its own card, connection, keyer and time-out timer, so a card that fails or is missing does not disturb the others. The exception is a card that hangs while its radio may be on the air. Then the whole program is stopped, which releases PTT on every card, and it starts again after 5 seconds.
+
+Two radios can never share a card. The control node refuses it, and so does the node. If the node cannot write `cards-in-use.json`, it starts no new radio.
+
+### Interface cards
+
+The radio interface has three layers, so that a new card needs as little new code as possible:
+
+| Layer | Job | Where |
+| --- | --- | --- |
+| Common layer | Safety rules, squelch, sound, levels shown, reconnecting, report. The same for every card | `internal/node` |
+| Driver | One family of cards: finds them, carries sound, sets PTT, reads the squelch. Offers `Port` | `internal/radio/cmedia` for the C-Media chips, `internal/radio/sim.go` |
+| Profile | One model of card: which driver, and which line does what | `internal/radio/settings.go` |
+
+| Profile | Card | State |
+| --- | --- | --- |
+| `rim-lite` | Repeater Builder RIM-Lite, V2 | Tested only against a simulated USB card |
+| `cm119-allstar` | Other cards with a C-Media CM108 or CM119 chip and the usual AllStarLink wiring | Tested only against a simulated USB card |
+| `simulated` | A radio made of software, with 7 channels. It can make calls by itself and play back what was transmitted | For tests |
+
+**Finding a card.** The node looks for C-Media's USB vendor number, `0d8c`. A card with a serial number of its own is known by it, and can be moved to another USB port. Other cards, and cards that share a serial number, are known by their USB port. Move such a card to another port and the radio reports a missing card until a manager chooses it again. A missing or lost card is looked for every second, and the radio works again when it returns.
+
+**The C-Media driver** talks to Linux's own sound and HID drivers directly, without a sound library. It uses 48 kHz sound in frames of 20 ms.
+
+- **PTT** is the chip's output GPIO 3, on when high. It is released when a card is opened and when it is closed.
+- **Squelch (COS)** is the chip's volume-down input and tone (CTCSS) its volume-up input. The driver reads them every 40 ms. Usually a low line means that the radio receives. A setting turns that around for the squelch. The tone input is read but not used yet.
+- **Received sound** comes from the microphone input. **Transmitted sound** leaves on the left channel, and the right one stays silent. The card's own path from microphone to loudspeaker is muted.
+- **The loudspeaker stream runs all the time**, with silence between transmissions. If the program hangs, Linux stops the stream within 0.1 seconds. The USB traffic then ends, which is what the RIM-Lite's missing pulse detector waits for.
+- **At the start of a transmission** the driver collects 3 frames before it plays them, so that small network delays are not heard. The sound leaves the card 130 to 140 ms after PTT. At the end, sound that is still waiting is dropped, because PTT is already released.
+
+**Levels.** The receive and transmit level, 0 to 100 %, set the card's own volume controls. A new radio starts at 50 % and 10 %. The management page shows the received sound, whether the squelch is open or not. A **test transmission** is a 1 kHz tone at half of full scale for 5 seconds. It uses the same heartbeats and keyer as speech, is refused while the radio is in use, ends if somebody talks, and is written in the audit log.
+
+**Report.** **Save a report** on the management page gives a text file about the node, its cards and the latest events. It has no names, addresses, serial numbers or keys, so it can be sent to somebody who helps.
 
 ## The web dispatcher
 
@@ -464,6 +519,8 @@ The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a p
 The Debian package `lfm-node` installs the program, the service and its settings. It works on Debian 13 and 64-bit Raspberry Pi OS.
 
 - The service runs as its own user, `lfm-node`, with only the `audio` group added. systemd shuts it out of almost everything else on the computer.
+- A udev rule, `70-lfm-node.rules`, gives this user the control lines of C-Media cards.
+- When the program has stopped for any reason, `ExecStopPost` runs it again with `-release`. **Never remove that line**, because it is what releases PTT after a crash. systemd also kills the program if it has not reported for 5 seconds.
 - It restarts 5 seconds after stopping, for as long as it takes.
 - If the computer has a hardware watchdog, systemd uses it to restart a computer that hangs for 30 seconds.
 
@@ -502,13 +559,15 @@ On an installed node, set these in `/etc/lfmconnect/node.env` and run `sudo syst
 | --- | --- | --- | --- |
 | `LFM_DATA` | `-data` | `data-node` | Folder for `node.json`. The service uses `/var/lib/lfmconnect` |
 | `LFM_ENROL_FILE` | `-enrol` | Empty | File with an enrolment code. Deleted after use |
-| `LFM_DRIVER` | `-driver` | `simulated` | Radio interface driver |
-| None | `-max-tx` | `2m` | Time-out timer |
-| None | `-sim-calls` | Off | Simulated radio: make a call this often, for example `20s` |
-| None | `-sim-parrot` | Off | Simulated radio: play each transmission back |
+| None | `-max-tx` | `2m` | Time-out timer of every radio. It can be set only here, not from the control node |
+| None | `-cards` | | Lists the interface cards of this computer and stops. It cannot transmit |
+| None | `-release` | | Releases PTT on the cards that were in use and stops. For systemd |
+| None | `-sim` | Off | One simulated radio instead of the real cards |
+| None | `-sim-calls` | Off | The same, and it makes a call this often, for example `20s` |
+| None | `-sim-parrot` | Off | The same, and it plays each transmission back |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package sets it to `-sim-parrot`.
+`LFM_OPTIONS` in `node.env` holds flags that have no variable, for example `LFM_OPTIONS=-max-tx 90s`. The package leaves it empty. Up to release 0.2.0 the package set it to `-sim-parrot`, and `LFM_DRIVER` chose the driver. That variable no longer does anything. Radios and cards are set up on the management page. A node never uses simulated and real cards at the same time.
 
 ## Web requests
 
@@ -531,10 +590,17 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `POST /api/admin/users/disable` | Cluster manager | Disables or enables a user |
 | `POST /api/admin/users/invite` | Cluster manager | Makes a new invitation |
 | `POST /api/admin/sessions/end` | Cluster manager | Ends a sign-in |
-| `POST /api/admin/radios` | Radio node manager | Adds a radio node |
-| `POST /api/admin/radios/enrol` | Radio node manager | Makes a new enrolment code |
+| `POST /api/admin/nodes` | Radio node manager | Adds a radio node and makes its enrolment code |
+| `POST /api/admin/nodes/enrol` | Radio node manager | Makes a new enrolment code |
+| `POST /api/admin/nodes/remove` | Radio node manager | Removes a node without radios |
+| `GET /api/admin/nodes/live` | Radio node manager | A node's cards and readings now |
+| `GET /api/admin/nodes/report` | Radio node manager | A report for finding faults |
+| `POST /api/admin/radios` | Radio node manager | Adds a radio to a node |
+| `POST /api/admin/radios/interface` | Radio node manager | Changes a radio's card and settings |
+| `POST /api/admin/radios/remove` | Radio node manager | Removes a radio |
+| `POST /api/admin/radios/test` | Radio node manager | Transmits a tone for 5 seconds |
 
-The setup wizard has its own address and three requests: `POST /api/setup/manager`, `POST /api/setup/recovery` and `POST /api/setup/finish`. The radio node port has two: `POST /v1/enrol` and `GET /v1/node`.
+The setup wizard has its own address and three requests: `POST /api/setup/manager`, `POST /api/setup/recovery` and `POST /api/setup/finish`. The radio node port has three: `POST /v1/enrol`, `GET /v1/setup` and `GET /v1/node`.
 
 ## Times and limits
 
@@ -555,6 +621,12 @@ These values are part of the code and cannot be set. The last column is the exac
 | Parrot: radio calls answered in a row | 5 | `internal/control/parrot.go` | `parrotRadioCalls = 5` |
 | Parrot: rest after them | 10 min | `internal/control/parrot.go` | `parrotRest = 10 * time.Minute` |
 | Time-out timer, if not set | 2 min | `cmd/lfm-node/main.go` | `defaultMaxTX = 2 * time.Minute` |
+| Missing sound from a card that releases PTT | 0.8 s | `internal/node/keyer.go` | `maxSilence = 800 * time.Millisecond` |
+| Squelch ignored after a transmission | 150 ms | `internal/node/agent.go` | `afterTX = 150 * time.Millisecond` |
+| A radio on the air that counts as hanging | 2 s | `internal/node/agent.go` | `stuckAfter = 2 * time.Second` |
+| Time between looks for a missing card | 1 s | `internal/radio/cmedia/port.go` | `retryEvery = time.Second` |
+| Time between looks at the squelch | 40 ms | `internal/radio/cmedia/port.go` | `pollEvery = 40 * time.Millisecond` |
+| Test transmission | 5 s | `internal/control/interfaces.go` | `testLength = 5 * time.Second` |
 | Voice bit rate, radio node | 32 kbit/s | `internal/node/agent.go` | `voiceBitrate = 32000` |
 | Longest wait before a radio node tries again | 15 s | `internal/node/agent.go` | `maxBackoff = 15 * time.Second` |
 | Sign-in | 12 h | `internal/auth/session.go` | `SessionLife = 12 * time.Hour` |
@@ -594,11 +666,14 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `refused to connect network types` | Control | A member of the wrong network type was kept out |
 | `not connected to the control node` | Radio | With the error, and when it tries again |
 | `the control node does not accept this node` | Radio | It was replaced. It needs a new code |
-| `transmitting`, `stopped transmitting` | Radio | PTT on and off. `why` tells whether it was released, timed out or lost its heartbeats |
+| `radio started`, `this radio cannot run` | Radio | With the card, or the reason |
+| `the radio interface card cannot be used`, `the radio interface card failed` | Radio | With the reason. The node keeps looking for the card |
+| `a radio may be stuck on the air; waiting to be stopped` | Radio | A card hangs. systemd is about to kill the program, which releases PTT |
+| `transmitting`, `stopped transmitting` | Radio | PTT on and off. `why` tells whether it was released, timed out, or lost its heartbeats or its card |
 
 ## Build and release
 
-`make build` builds both programs, and `make check` runs the linters and all tests. Every pull request runs five jobs on GitHub:
+`make build` builds both programs, and `make check` runs the linters and all tests. Every pull request runs six jobs on GitHub:
 
 | Job | Checks |
 | --- | --- |
@@ -606,6 +681,7 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `android` | Builds the app, runs Android's checks and signs a release build with a throwaway key |
 | `lint` | golangci-lint |
 | `vulnerabilities` | Known security problems in our code and dependencies |
+| `usb-cards` | The driver for interface cards, with Debian's real kernel in a virtual machine and a simulated USB card |
 | `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
 
 New versions are made on GitHub: **Actions**, **Create new LFMconnect version**, **Run workflow**. The workflow (`.github/workflows/new-version.yml`) counts up from the newest tag: `fix` raises the last number, `feature` the middle one and `major` the first one. It lists the pull requests that are new and those that are still open, and waits until the checks of `main` have passed. It stops if they failed or if nothing is new. Then it builds everything, and makes the tag and the release last. With **Only show what the version would contain**, it stops before building. Servers are not updated by this; that is done with `lfm-update`.
@@ -614,7 +690,7 @@ A release that is published by hand on GitHub still works, but nothing checks it
 
 Either way builds the container for `ghcr.io/khuopio/lfm-control` and the `lfm-node` packages with their checksums. The Android app is built first and signed with a key that GitHub keeps as the secrets `ANDROID_KEY` and `ANDROID_KEY_PASSWORD`. With a damaged key or a wrong password, the run stops before anything is published. The same happens with a key whose fingerprint is not the one in `android/signing-certificate.sha256`, because phones accept an update only if it is signed with the same key. Without a key, the release is made without the app. [The app's own page](../../android/README.md#the-signing-key) tells how the key is made. The version number is written into the programs when they are built, and `-version` shows it with the commit.
 
-The tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types.
+Most tests use the simulated radio. They cover the safety rules from end to end: a stopped control node, a client that stops answering, the time-out timer, old heartbeats and mixing of network types. `deploy/node/test-usb.sh` tests the C-Media driver: it starts a virtual machine with a CM119 made of software, and checks sound in both directions, PTT, squelch, unplugging, and that PTT is released after a crash. It also runs for arm64, slowly. **No test replaces a real card and a real radio.**
 
 ## Licence
 
@@ -631,12 +707,14 @@ These things do not exist in this version. The concept plan describes the intend
 
 | Not there yet | What it means today |
 | --- | --- |
-| Real radio interface cards | Only the simulated radio works |
+| A test with real radio hardware | The RIM-Lite driver has been tested only against a simulated card. Do [the first test](../first-radio-test.md) with a dummy load |
+| Changing channel on a real radio | The RIM-Lite has no lines for it. The radio stays on the channel it is set to |
+| Tone squelch (CTCSS) | The tone input is read, but not used |
 | Several control nodes | If the control node stops, everything stops. Radio nodes release PTT |
 | Passkeys | The manager uses a password and a one-time code, and the control node signs the changes |
 | Use of the recovery key | It is made and tested, but nothing accepts it |
 | More than one manager | If the only manager loses the phone and the saved authenticator key, nobody can manage the cluster |
-| Changing management rights, deleting or renaming | A user can be disabled, and their other rights changed. Anything else stays |
+| Changing management rights, renaming, and removing users or talkgroups | A user can be disabled, and their other rights changed. Radio nodes and radios can be removed |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
 | Updating radio nodes from the control node | Install the new package by hand |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/khuopio/lfmconnect/internal/radio"
 )
 
 // Network types. Audio never passes between them.
@@ -90,17 +92,29 @@ type Talkgroup struct {
 	Parrot bool `json:"parrot,omitempty"`
 }
 
-// Radio is one radio and the node that runs it.
-type Radio struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Network   string `json:"network"`
-	Talkgroup string `json:"talkgroup"`
+// Node is a computer at a radio site. It runs any number of radios.
+type Node struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 	// KeyHash is the SHA-256 of the enrolled node's public key.
 	KeyHash []byte `json:"keyHash,omitempty"`
 	// EnrolHash is the SHA-256 of an unused enrolment token.
 	EnrolHash    []byte    `json:"enrolHash,omitempty"`
 	EnrolExpires time.Time `json:"enrolExpires,omitzero"`
+}
+
+// Radio is one radio, connected to a node through an interface card.
+type Radio struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Network   string `json:"network"`
+	Talkgroup string `json:"talkgroup"`
+	// Node runs the radio. Changes made before v0.3 have none: each of those
+	// radios had a node of its own, with the radio's ID and name.
+	Node string `json:"node,omitempty"`
+	// Interface is the radio's card and its settings. Without it, the radio
+	// cannot transmit.
+	Interface *radio.Settings `json:"interface,omitempty"`
 }
 
 // State is the cluster's configuration. A State is never modified once it is
@@ -109,7 +123,13 @@ type State struct {
 	Cluster    *Cluster
 	Users      map[string]User
 	Talkgroups map[string]Talkgroup
+	Nodes      map[string]Node
 	Radios     map[string]Radio
+}
+
+// NewState returns the state before the first change.
+func NewState() *State {
+	return &State{Users: map[string]User{}, Talkgroups: map[string]Talkgroup{}, Nodes: map[string]Node{}, Radios: map[string]Radio{}}
 }
 
 // Can reports whether the user holds the right on a talkgroup. It covers
@@ -162,6 +182,7 @@ func (s *State) clone() *State {
 		Cluster:    s.Cluster,
 		Users:      maps.Clone(s.Users),
 		Talkgroups: maps.Clone(s.Talkgroups),
+		Nodes:      maps.Clone(s.Nodes),
 		Radios:     maps.Clone(s.Radios),
 	}
 }
@@ -177,7 +198,11 @@ type Change struct {
 	Reinvite       *Invite    `json:"reinvite,omitempty"`
 	AddTalkgroup   *Talkgroup `json:"addTalkgroup,omitempty"`
 	SetParrot      *Parrot    `json:"setParrot,omitempty"`
+	AddNode        *Node      `json:"addNode,omitempty"`
+	RemoveNode     *Remove    `json:"removeNode,omitempty"`
 	AddRadio       *Radio     `json:"addRadio,omitempty"`
+	SetInterface   *Interface `json:"setInterface,omitempty"`
+	RemoveRadio    *Remove    `json:"removeRadio,omitempty"`
 	OfferEnrolment *Offer     `json:"offerEnrolment,omitempty"`
 	EnrolRadio     *Enrol     `json:"enrolRadio,omitempty"`
 }
@@ -222,17 +247,29 @@ type Parrot struct {
 	On        bool   `json:"on"`
 }
 
-// Offer allows a new node to enrol for a radio. It revokes the current node.
+// Offer allows a new computer to enrol as a node. It revokes the current one.
+// The field is called radio because each node had one radio before v0.3.
 type Offer struct {
-	Radio     string    `json:"radio"`
+	Node      string    `json:"radio"`
 	TokenHash []byte    `json:"tokenHash"`
 	Expires   time.Time `json:"expires"`
 }
 
-// Enrol binds a radio to the key of its node and uses up the offer.
+// Enrol binds a node to the key of its computer and uses up the offer.
 type Enrol struct {
-	Radio   string `json:"radio"`
+	Node    string `json:"radio"`
 	KeyHash []byte `json:"keyHash"`
+}
+
+// Interface replaces the settings of a radio's interface card.
+type Interface struct {
+	Radio    string         `json:"radio"`
+	Settings radio.Settings `json:"settings"`
+}
+
+// Remove names the node or radio to remove. IDs are never used again.
+type Remove struct {
+	ID string `json:"id"`
 }
 
 // apply returns the state after a change, or why the change is not allowed.
@@ -290,20 +327,48 @@ func (s *State) apply(c Change) (*State, error) {
 		n.Talkgroups[t.ID] = t
 	case c.AddRadio != nil:
 		return n, n.addRadio(*c.AddRadio)
-	case c.OfferEnrolment != nil:
-		r, ok := n.Radios[c.OfferEnrolment.Radio]
+	case c.AddNode != nil:
+		return n, n.addNode(*c.AddNode)
+	case c.RemoveNode != nil:
+		id := c.RemoveNode.ID
+		if _, ok := n.Nodes[id]; !ok {
+			return nil, errors.New("no such radio node")
+		}
+		for _, r := range n.Radios {
+			if r.Node == id {
+				return nil, errors.New("remove the radios of this node first")
+			}
+		}
+		delete(n.Nodes, id)
+	case c.SetInterface != nil:
+		r, ok := n.Radios[c.SetInterface.Radio]
 		if !ok {
 			return nil, errors.New("no such radio")
 		}
-		r.KeyHash, r.EnrolHash, r.EnrolExpires = nil, c.OfferEnrolment.TokenHash, c.OfferEnrolment.Expires
+		r.Interface = &c.SetInterface.Settings
+		if err := n.checkInterface(r); err != nil {
+			return nil, err
+		}
 		n.Radios[r.ID] = r
+	case c.RemoveRadio != nil:
+		if _, ok := n.Radios[c.RemoveRadio.ID]; !ok {
+			return nil, errors.New("no such radio")
+		}
+		n.removeRadio(c.RemoveRadio.ID)
+	case c.OfferEnrolment != nil:
+		x, ok := n.Nodes[c.OfferEnrolment.Node]
+		if !ok {
+			return nil, errors.New("no such radio node")
+		}
+		x.KeyHash, x.EnrolHash, x.EnrolExpires = nil, c.OfferEnrolment.TokenHash, c.OfferEnrolment.Expires
+		n.Nodes[x.ID] = x
 	case c.EnrolRadio != nil:
-		r, ok := n.Radios[c.EnrolRadio.Radio]
-		if !ok || len(r.EnrolHash) == 0 {
+		x, ok := n.Nodes[c.EnrolRadio.Node]
+		if !ok || len(x.EnrolHash) == 0 {
 			return nil, errors.New("this enrolment code is not valid")
 		}
-		r.KeyHash, r.EnrolHash, r.EnrolExpires = c.EnrolRadio.KeyHash, nil, time.Time{}
-		n.Radios[r.ID] = r
+		x.KeyHash, x.EnrolHash, x.EnrolExpires = c.EnrolRadio.KeyHash, nil, time.Time{}
+		n.Nodes[x.ID] = x
 	default:
 		b, _ := json.Marshal(c)
 		return nil, fmt.Errorf("unknown kind of change: %s", b)
@@ -452,6 +517,57 @@ func (s *State) addRadio(r Radio) error {
 	if tg.Network != r.Network {
 		return fmt.Errorf("a %s radio cannot join a %s talkgroup", r.Network, tg.Network)
 	}
+	if r.Node == "" {
+		// Made before v0.3, when each radio had its own node.
+		r.Node = r.ID
+		if err := s.addNode(Node{ID: r.ID, Name: r.Name}); err != nil {
+			return err
+		}
+	}
+	if _, ok := s.Nodes[r.Node]; !ok {
+		return errors.New("no such radio node")
+	}
+	if r.Interface != nil {
+		if err := s.checkInterface(r); err != nil {
+			return err
+		}
+	}
 	s.Radios[r.ID] = r
 	return nil
+}
+
+func (s *State) addNode(x Node) error {
+	if _, exists := s.Nodes[x.ID]; exists || x.ID == "" {
+		return errors.New("the radio node ID is missing or already in use")
+	}
+	if strings.TrimSpace(x.Name) == "" {
+		return errors.New("the radio node needs a name")
+	}
+	s.Nodes[x.ID] = x
+	return nil
+}
+
+// checkInterface refuses settings that cannot work, and a card that another
+// radio already uses: audio and PTT would reach the wrong radio.
+func (s *State) checkInterface(r Radio) error {
+	if err := r.Interface.Validate(); err != nil {
+		return err
+	}
+	for _, o := range s.Radios {
+		if o.ID != r.ID && o.Node == r.Node && o.Interface != nil && o.Interface.Card == r.Interface.Card {
+			return fmt.Errorf("the radio %q already uses this card", o.Name)
+		}
+	}
+	return nil
+}
+
+func (s *State) removeRadio(id string) {
+	delete(s.Radios, id)
+	gone := func(g Grant) bool { return g.Scope == scopeRadio+id }
+	for _, u := range s.Users {
+		if slices.ContainsFunc(u.Grants, gone) {
+			u.Grants = slices.DeleteFunc(slices.Clone(u.Grants), gone)
+			s.Users[u.ID] = u
+		}
+	}
 }

@@ -106,7 +106,7 @@ func (s *Store) load() error {
 	if err != nil {
 		return err
 	}
-	state := &State{Users: map[string]User{}, Talkgroups: map[string]Talkgroup{}, Radios: map[string]Radio{}}
+	state := NewState()
 	pub := s.key.Public().(ed25519.PublicKey)
 	err = s.db.View(func(tx *bbolt.Tx) error {
 		return tx.Bucket(bucketEvents).ForEach(func(k, v []byte) error {

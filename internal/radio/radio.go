@@ -83,3 +83,9 @@ type Port interface {
 	// Close releases PTT and frees the card.
 	Close() error
 }
+
+// Reporter is a Port that can describe its card, for finding faults. A report
+// must not hold anything private.
+type Reporter interface {
+	Report() []string
+}

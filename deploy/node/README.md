@@ -4,12 +4,13 @@ The radio node is a Debian package that runs as a service. For a computer
 without an operating system, such as a Dell Wyse 3040, there is also a USB
 installer that sets up Debian 13 and the radio node in one go.
 
-This version has only the simulated radio, so it tests everything except the
-radio itself.
+The first supported radio interface card is the Repeater Builder RIM-Lite. It has
+not been tried with real hardware yet. Do
+[the first test](../../docs/first-radio-test.md) with a dummy load.
 
 ## 1. Get an enrolment code
 
-In the web dispatcher, open **Management**, add the radio node and save the code
+In the web dispatcher, open **Management**, add a radio node and save the code
 as `enrol.txt`. The code works once, for 7 days. Keep it secret until then.
 
 ## 2a. New computer: USB installer (x86-64)
@@ -49,10 +50,21 @@ sudo install -D -m 0600 enrol.txt /etc/lfmconnect/enrol.txt
 sudo apt install ./lfm-node_VERSION_arm64.deb   # or amd64
 ```
 
+## 3. Add the radios
+
+When the node is online, connect the interface card. In **Management**, choose
+**Refresh**, then **Add a radio** on the node. Choose the card, the talkgroup and
+the levels. A node can have several radios, each with its own card. Until a radio
+has been added, the node cannot transmit.
+
+To try the node without a card, put `LFM_OPTIONS=-sim-parrot` in
+`/etc/lfmconnect/node.env` and restart it. It then offers one simulated card.
+
 ## Looking after it
 
 - Log: `sudo journalctl -fu lfm-node`
-- Settings: `/etc/lfmconnect/node.env`
+- Settings: `/etc/lfmconnect/node.env`. Radios and levels are on the Management page.
+- Interface cards found: `lfm-node -cards`
 - Update: install the newer package the same way.
 - Replace a broken node: choose **Replace node** in the web dispatcher and
   install the new computer with the new code.
