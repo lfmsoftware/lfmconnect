@@ -18,6 +18,8 @@
     <string name="settings">Settings</string>
     <string name="permit_tone">Beep when I can talk</string>
     <string name="permit_tone_help">A short high tone when your turn starts. Two low tones always tell you that nobody hears you.</string>
+    <string name="sticky">Press once to talk</string>
+    <string name="sticky_help">One press starts your turn and the next one ends it. It also ends when you leave the app or your talk time is up.</string>
     <string name="about">About</string>
     <string name="about_line">© 2026 Kauto Huopio OH2LFM · About</string>
     <string name="about_title">LFMconnect %s</string>
@@ -54,6 +56,8 @@
     <string name="radio_no_interface">radio interface missing</string>
     <string name="radio_transmitting">transmitting</string>
     <string name="radio_receiving">receiving</string>
+    <string name="radio_muted">PTT timeout, muted until the channel clears</string>
+    <string name="radio_timeout">Radio %s PTT timeout</string>
     <string name="radio_ready">ready</string>
     <string name="channel">Channel %d</string>
     <string name="channel_of">Channel of %s</string>
@@ -61,13 +65,18 @@
     <string name="volume_of">Volume of %s</string>
 
     <string name="ptt_hold">Hold to talk</string>
+    <string name="ptt_press">Press to talk</string>
+    <string name="ptt_stop">Press to stop</string>
     <string name="ptt_wait">Wait…</string>
     <string name="ptt_talk">Talk now</string>
     <string name="ptt_release">Release the button</string>
     <string name="ptt_listen_only">Listening only</string>
     <string name="ptt_no_link">Not connected</string>
 
-    <string name="cut">Your transmission was cut off. Release the button and press again to talk.</string>
+    <string name="cut">Your transmission was cut off.</string>
+    <string name="time_up">Your talk time ended.</string>
+    <string name="again">Release the button and press again to talk.</string>
+    <string name="again_sticky">Press again to talk.</string>
     <string name="not_possible">Not possible: %s.</string>
     <string name="mic_needed">To talk, allow the microphone for LFMconnect in the phone\'s settings.</string>
     <string name="mic_failed">The microphone is not available.</string>

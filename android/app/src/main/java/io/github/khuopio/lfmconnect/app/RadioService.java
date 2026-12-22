@@ -22,6 +22,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.text.format.DateUtils;
 
 import org.json.JSONArray;
@@ -57,6 +58,7 @@ public final class RadioService extends Service {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Runnable holdButton = this::hold;
+    private final Runnable letGo = this::release;
     private final Runnable warnAboutEnd = this::warnAboutEnd;
     private SharedPreferences settings;
     private Vault vault;
@@ -71,6 +73,13 @@ public final class RadioService extends Service {
     long link = Phone.LinkOffline;
     JSONObject state = new JSONObject();
     Talk talk = Talk.IDLE;
+    /** Whether the latest press works without holding the button. */
+    boolean stickyTurn;
+    // The end of the turn by the phone's own clock, and the length of the whole turn.
+    private long endsAt;
+    private long limit;
+    private boolean warned;
+    private int shownLeft;
     String talkgroup = ""; // where the user talks
     String message = "";
 
@@ -119,6 +128,21 @@ public final class RadioService extends Service {
     void setPermitTone(boolean on) {
         settings.edit().putBoolean("permitTone", on).apply();
         if (on && listening()) sound.permitTone();
+    }
+
+    /** Whether one press starts to talk and the next one stops. */
+    boolean sticky() {
+        return settings.getBoolean("sticky", false);
+    }
+
+    /** The talkgroup in the newest state, or null. */
+    JSONObject talkgroup(String id) {
+        JSONArray groups = state.optJSONArray("talkgroups");
+        for (int i = 0; groups != null && i < groups.length(); i++) {
+            JSONObject tg = groups.optJSONObject(i);
+            if (tg != null && tg.optString("id").equals(id)) return tg;
+        }
+        return null;
     }
 
     SharedPreferences settings() {
@@ -193,6 +217,7 @@ public final class RadioService extends Service {
         Client c = client;
         vault.clear();
         stopNow();
+        message = ""; // it was about the talkgroups
         changed();
         if (c == null) return;
         new Thread(() -> {
@@ -229,10 +254,14 @@ public final class RadioService extends Service {
         if (!listening() || talk != Talk.IDLE) return;
         message = "";
         talkgroup = id;
+        stickyTurn = sticky();
+        endsAt = 0;
+        warned = false;
         if (!sound.beginTalk()) {
             message = getString(R.string.in_call);
             talk = Talk.SPENT;
             sound.refusalTone();
+            readyAgain();
             changed();
             return;
         }
@@ -248,12 +277,32 @@ public final class RadioService extends Service {
         if (!listening() || talk != Talk.ASKING && talk != Talk.TALKING) return;
         client.hold();
         main.postDelayed(holdButton, HOLD_EVERY);
+        int left = secondsLeft();
+        if (left < 0) return;
+        if (!warned && endsAt - SystemClock.elapsedRealtime() <= Math.min(10_000, limit / 3)) {
+            warned = true;
+            sound.warningTone();
+        }
+        if (left != shownLeft) changed();
+        shownLeft = left;
+    }
+
+    /** The time left of the user's turn, or -1 when the control node has not told it. */
+    int secondsLeft() {
+        if (talk != Talk.TALKING || endsAt == 0) return -1;
+        return (int) Math.max(0, (endsAt - SystemClock.elapsedRealtime() + 999) / 1000);
+    }
+
+    /** After a cut, nobody lets go of a sticky button, so it is ready again after a second. */
+    private void readyAgain() {
+        if (stickyTurn) main.postDelayed(letGo, 1000);
     }
 
     void release() {
         if (!listening() || talk == Talk.IDLE) return;
         talk = Talk.IDLE;
         main.removeCallbacks(holdButton);
+        main.removeCallbacks(letGo);
         client.release();
         sound.endTalk();
         changed();
@@ -266,12 +315,17 @@ public final class RadioService extends Service {
         main.removeCallbacks(holdButton);
         sound.endTalk();
         sound.refusalTone();
+        readyAgain();
+    }
+
+    private void cut(int why) {
+        spent(getString(why) + " " + getString(stickyTurn ? R.string.again_sticky : R.string.again));
     }
 
     private void interrupted() {
         if (!listening()) return;
         client.release();
-        spent(getString(R.string.cut));
+        cut(R.string.cut);
         changed();
     }
 
@@ -340,11 +394,17 @@ public final class RadioService extends Service {
 
         @Override
         public void stateChanged(String json) {
+            long now = SystemClock.elapsedRealtime();
             post(() -> {
                 try {
                     state = new JSONObject(json);
                 } catch (JSONException e) {
                     throw new IllegalStateException(e); // the core has read it already
+                }
+                JSONObject tg = talkgroup(talkgroup);
+                if (tg != null && tg.optBoolean("mine") && tg.has("talkLeftMs")) {
+                    endsAt = now + tg.optLong("talkLeftMs");
+                    limit = tg.optLong("talkLimit") * 1000;
                 }
             });
         }
@@ -365,7 +425,10 @@ public final class RadioService extends Service {
 
         @Override
         public void talkCut() {
-            post(() -> spent(getString(R.string.cut)));
+            post(() -> {
+                JSONObject tg = talkgroup(talkgroup);
+                cut(tg != null && tg.optBoolean("limitReached") ? R.string.time_up : R.string.cut);
+            });
         }
 
         @Override

@@ -103,6 +103,7 @@ final class Sound {
     // loudspeaker is small.
     private static final byte[] PERMIT = notes(880, 80);
     private static final byte[] REFUSAL = notes(330, 120, 60, 120);
+    private static final byte[] WARNING = notes(660, 80, 80, 80);
     private static final double TONE_LEVEL = 0.3;
 
     private final Queue<byte[]> tones = new ArrayDeque<>(); // also guards holding
@@ -110,6 +111,11 @@ final class Sound {
 
     void permitTone() {
         addTone(PERMIT);
+    }
+
+    /** The turn ends soon. */
+    void warningTone() {
+        addTone(WARNING);
     }
 
     void refusalTone() {

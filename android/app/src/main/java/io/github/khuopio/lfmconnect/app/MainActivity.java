@@ -19,6 +19,9 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.text.InputFilter;
+import android.text.SpannableString;
+import android.text.format.DateUtils;
+import android.text.style.RelativeSizeSpan;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -271,12 +274,13 @@ public final class MainActivity extends Activity implements ServiceConnection {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     v.setPressed(true);
-                    press();
+                    if (stickyTurn()) stopSticky();
+                    else press();
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
-                    release();
+                    if (!stickyTurn()) release();
                     return true;
                 default:
                     return true;
@@ -295,6 +299,16 @@ public final class MainActivity extends Activity implements ServiceConnection {
         service.press(selected);
     }
 
+    /** Whether a turn is under way that ends with the next press. */
+    private boolean stickyTurn() {
+        return service != null && service.talk != Talk.IDLE && service.stickyTurn;
+    }
+
+    /** Ends a sticky turn. Just after a cut, the user may have meant to stop, so nothing starts. */
+    private void stopSticky() {
+        if (service.talk != Talk.SPENT) release();
+    }
+
     private void release() {
         if (service != null) service.release();
     }
@@ -305,12 +319,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
     }
 
     private JSONObject talkgroup(String id) {
-        JSONArray groups = service.state.optJSONArray("talkgroups");
-        for (int i = 0; groups != null && i < groups.length(); i++) {
-            JSONObject tg = groups.optJSONObject(i);
-            if (tg != null && tg.optString("id").equals(id)) return tg;
-        }
-        return null;
+        return service.talkgroup(id);
     }
 
     private void select(String id) {
@@ -385,7 +394,8 @@ public final class MainActivity extends Activity implements ServiceConnection {
         JSONObject tg = talkgroup(selected);
         setText(findViewById(R.id.target), tg == null ? "" : tg.optString("name"));
         boolean usable = service.link == Phone.LinkConnected && canTalk(selected);
-        int text = R.string.ptt_hold;
+        int text = service.sticky() ? R.string.ptt_press : R.string.ptt_hold;
+        String more = "";
         int color = R.color.accent;
         switch (service.talk) {
             case ASKING:
@@ -394,10 +404,13 @@ public final class MainActivity extends Activity implements ServiceConnection {
                 break;
             case TALKING:
                 text = R.string.ptt_talk;
+                if (service.stickyTurn) more = "\n" + getString(R.string.ptt_stop);
+                int left = service.secondsLeft();
+                if (left >= 0) more += (more.isEmpty() ? "\n" : " · ") + DateUtils.formatElapsedTime(left);
                 color = R.color.talking;
                 break;
             case SPENT:
-                text = R.string.ptt_release;
+                text = service.stickyTurn ? R.string.ptt_wait : R.string.ptt_release;
                 color = R.color.disabled;
                 break;
             default:
@@ -405,7 +418,11 @@ public final class MainActivity extends Activity implements ServiceConnection {
                 text = service.link == Phone.LinkConnected ? R.string.ptt_listen_only : R.string.ptt_no_link;
                 color = R.color.disabled;
         }
-        ptt.setText(text);
+        SpannableString label = new SpannableString(getString(text) + more);
+        label.setSpan(new RelativeSizeSpan(0.7f), label.length() - more.length(), label.length(), 0);
+        ptt.setText(label);
+        // Otherwise the screen turns off during a sticky turn, and that ends it.
+        ptt.setKeepScreenOn(service.talk == Talk.ASKING || service.talk == Talk.TALKING);
         ptt.setBackgroundTintList(ColorStateList.valueOf(getColor(color)));
         if (service.talk != shownTalk) {
             shownTalk = service.talk;
@@ -464,6 +481,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
             String talker = tg.optString("talker");
             String text = getString(R.string.idle);
             int color = R.color.dim;
+            String muted = mutedRadios(tg.optJSONArray("radios"));
             if (service.link != Phone.LinkConnected) {
                 text = getString(R.string.offline);
             } else if (tg.optBoolean("mine")) {
@@ -475,6 +493,9 @@ public final class MainActivity extends Activity implements ServiceConnection {
             } else if (!talker.isEmpty()) {
                 text = getString(R.string.receiving, talker);
                 color = R.color.receiving;
+            } else if (!muted.isEmpty()) {
+                text = muted;
+                color = R.color.busy;
             }
             setText(status, text);
             status.setTextColor(getColor(color));
@@ -493,6 +514,18 @@ public final class MainActivity extends Activity implements ServiceConnection {
 
             // Without a connection, nobody knows who is there.
             setMessage(terminals, service.link == Phone.LinkConnected ? terminalLines(tg.optJSONArray("terminals")) : "");
+        }
+
+        /** The radios that received for too long, and are muted until their channel clears. */
+        private String mutedRadios(JSONArray rs) {
+            StringBuilder names = new StringBuilder();
+            for (int i = 0; rs != null && i < rs.length(); i++) {
+                JSONObject r = rs.optJSONObject(i);
+                if (!r.optBoolean("timedOut")) continue;
+                if (names.length() > 0) names.append(", ");
+                names.append(getString(R.string.radio_timeout, r.optString("name")));
+            }
+            return names.toString();
         }
 
         private String terminalLines(JSONArray ts) {
@@ -514,6 +547,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
             int text = !online ? R.string.radio_offline
                     : !r.optBoolean("deviceOk") ? R.string.radio_no_interface
                     : r.optBoolean("transmitting") ? R.string.radio_transmitting
+                    : r.optBoolean("timedOut") ? R.string.radio_muted
                     : r.optBoolean("receiving") ? R.string.radio_receiving : R.string.radio_ready;
             setText(row.findViewById(R.id.radio_text),
                     getString(R.string.radio_line, r.optString("name"), getString(text)));
@@ -540,6 +574,13 @@ public final class MainActivity extends Activity implements ServiceConnection {
         tone.setChecked(service.permitTone());
         tone.setOnCheckedChangeListener((v, on) -> {
             if (service != null) service.setPermitTone(on);
+        });
+        Switch sticky = view.findViewById(R.id.sticky);
+        sticky.setChecked(service.sticky());
+        sticky.setOnCheckedChangeListener((v, on) -> {
+            if (service == null) return;
+            service.settings().edit().putBoolean("sticky", on).apply();
+            render();
         });
         view.findViewById(R.id.settings_place).setOnClickListener(v -> {
             dialog.dismiss();
