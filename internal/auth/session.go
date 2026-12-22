@@ -2,46 +2,92 @@ package auth
 
 import (
 	"encoding/base64"
-	"maps"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"sync"
 	"time"
 )
 
-// SessionLife is how long a sign-in lasts.
-const SessionLife = 12 * time.Hour
+// How long a sign-in lasts.
+const (
+	SessionLife      = 12 * time.Hour
+	PhoneSessionLife = 30 * 24 * time.Hour
+)
 
-// Session is one signed-in browser.
+// Session is one signed-in browser or phone.
 type Session struct {
-	User    string
-	Expires time.Time
+	// ID names the session in lists. It is not secret and gives no access.
+	ID      string    `json:"id"`
+	User    string    `json:"user"`
+	Device  string    `json:"device"`
+	Phone   bool      `json:"phone,omitempty"`
+	Created time.Time `json:"created"`
 }
 
-// Sessions keeps sessions in memory, so restarting the control node signs
-// everyone out. Only hashes of the tokens are kept.
+// Expires says when the session ends. Only the phones of users without
+// management rights stay signed in for long.
+func (s Session) Expires(manager bool) time.Time {
+	if s.Phone && !manager {
+		return s.Created.Add(PhoneSessionLife)
+	}
+	return s.Created.Add(SessionLife)
+}
+
+// SessionDisk keeps sessions through a restart.
+type SessionDisk interface {
+	LoadSessions() (map[string][]byte, error)
+	SaveSession(key string, data []byte) error
+	DeleteSessions(keys []string) error
+}
+
+// Sessions holds all sessions. Only hashes of the secret tokens are kept.
 type Sessions struct {
-	mu sync.Mutex
-	m  map[string]Session
+	disk SessionDisk
+	mu   sync.Mutex
+	m    map[string]Session
+}
+
+// NewSessions reads the saved sessions.
+func NewSessions(disk SessionDisk) (*Sessions, error) {
+	saved, err := disk.LoadSessions()
+	if err != nil {
+		return nil, err
+	}
+	s := &Sessions{disk: disk, m: map[string]Session{}}
+	for k, b := range saved {
+		var v Session
+		if err := json.Unmarshal(b, &v); err != nil {
+			return nil, fmt.Errorf("a saved sign-in is damaged: %w", err)
+		}
+		s.m[k] = v
+	}
+	return s, nil
 }
 
 // Create starts a session and returns its secret token.
-func (s *Sessions) Create(user string) string {
+func (s *Sessions) Create(user, device string, phone bool) (string, Session, error) {
 	token := RandomToken(32)
+	v := Session{ID: hex.EncodeToString(RandomToken(8)), User: user, Device: device, Phone: phone, Created: time.Now().UTC()}
+	b, err := json.Marshal(v)
+	if err != nil {
+		return "", Session{}, err
+	}
+	if _, err := s.end(func(old Session) bool { return time.Since(old.Created) > PhoneSessionLife }); err != nil {
+		return "", Session{}, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.m == nil {
-		s.m = map[string]Session{}
+	key := string(Hash(token))
+	if err := s.disk.SaveSession(key, b); err != nil {
+		return "", Session{}, err
 	}
-	now := time.Now()
-	for k, v := range s.m {
-		if now.After(v.Expires) {
-			delete(s.m, k)
-		}
-	}
-	s.m[string(Hash(token))] = Session{User: user, Expires: now.Add(SessionLife)}
-	return base64.RawURLEncoding.EncodeToString(token)
+	s.m[key] = v
+	return base64.RawURLEncoding.EncodeToString(token), v, nil
 }
 
-// Get finds the session that a token belongs to.
+// Get finds the session that a token belongs to. The caller checks Expires.
 func (s *Sessions) Get(token string) (Session, bool) {
 	b, err := base64.RawURLEncoding.DecodeString(token)
 	if err != nil {
@@ -50,23 +96,62 @@ func (s *Sessions) Get(token string) (Session, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v, ok := s.m[string(Hash(b))]
-	return v, ok && time.Now().Before(v.Expires)
+	return v, ok
 }
 
-// Delete ends a session.
-func (s *Sessions) Delete(token string) {
-	if b, err := base64.RawURLEncoding.DecodeString(token); err == nil {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		delete(s.m, string(Hash(b)))
-	}
-}
-
-// DeleteUser ends all sessions of a user.
-func (s *Sessions) DeleteUser(user string) {
+// List returns all sessions, in no particular order.
+func (s *Sessions) List() []Session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	maps.DeleteFunc(s.m, func(_ string, v Session) bool { return v.User == user })
+	list := make([]Session, 0, len(s.m))
+	for _, v := range s.m {
+		list = append(list, v)
+	}
+	return list
+}
+
+// Active reports whether a session still exists.
+func (s *Sessions) Active(id string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, v := range s.m {
+		if v.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// End ends one session. It reports false if there is no such session.
+func (s *Sessions) End(id string) (bool, error) {
+	n, err := s.end(func(v Session) bool { return v.ID == id })
+	return n > 0, err
+}
+
+// EndUser ends all sessions of a user.
+func (s *Sessions) EndUser(user string) error {
+	_, err := s.end(func(v Session) bool { return v.User == user })
+	return err
+}
+
+func (s *Sessions) end(which func(Session) bool) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var keys []string
+	for k, v := range s.m {
+		if which(v) {
+			// Ends at once, even if the disk then fails.
+			delete(s.m, k)
+			keys = append(keys, k)
+		}
+	}
+	if len(keys) == 0 {
+		return 0, nil
+	}
+	if err := s.disk.DeleteSessions(keys); err != nil {
+		return len(keys), errors.Join(errors.New("the sign-in has ended, but it could return when the control node restarts"), err)
+	}
+	return len(keys), nil
 }
 
 // Limiter slows down password guessing. After a few failures for a key, tries

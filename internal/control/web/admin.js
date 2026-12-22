@@ -99,6 +99,16 @@ function draw(d) {
     })));
     parts.push(el('p'), userForm(d));
 
+    parts.push(el('h3', {}, 'Active sign-ins'), table(['User', 'Device', 'Signed in', 'Ends', 'State', ''], d.sessions.map((x) => {
+      const button = x.self ? null : el('button', { type: 'button', ariaLabel: `End the sign-in of ${x.handle} on ${x.device}` }, 'End now');
+      button?.addEventListener('click', () => run(async () => {
+        await api('POST', '/api/admin/sessions/end', { id: x.id });
+        await showAdmin();
+      }));
+      return [x.handle, x.device, new Date(x.created).toLocaleString(), new Date(x.expires).toLocaleString(),
+        x.self ? 'This sign-in' : x.online ? 'Connected' : 'Not connected', button];
+    })));
+
     parts.push(el('h3', {}, 'Latest events'), table(['Time', 'Who', 'What', 'Details'],
       d.audit.map((a) => [new Date(a.time).toLocaleString(), a.actor, a.action, a.detail])));
   }

@@ -76,7 +76,8 @@ seconds longer, while the server gets its certificate.
 ## Updating
 
 Set the wanted version in `LFM_IMAGE` in `/etc/lfmconnect/control.env`, then run
-`sudo lfm-update`. Everyone has to sign in again after an update.
+`sudo lfm-update`. An update cuts all audio for a moment, but
+people stay signed in.
 
 ## Backup
 

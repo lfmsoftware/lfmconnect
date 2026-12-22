@@ -36,6 +36,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/users", s.needs(cluster, s.addUser))
 	mux.HandleFunc("POST /api/admin/users/disable", s.needs(cluster, s.disableUser))
 	mux.HandleFunc("POST /api/admin/users/invite", s.needs(cluster, s.reinviteUser))
+	mux.HandleFunc("POST /api/admin/sessions/end", s.needs(cluster, s.endSignIn))
 	mux.HandleFunc("POST /api/admin/radios", s.needs(radios, s.addRadio))
 	mux.HandleFunc("POST /api/admin/radios/enrol", s.needs(radios, s.offerEnrolment))
 }
@@ -84,6 +85,16 @@ type adminUser struct {
 	Self     bool          `json:"self"`
 }
 
+type adminSession struct {
+	ID      string    `json:"id"`
+	Handle  string    `json:"handle"`
+	Device  string    `json:"device"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
+	Online  bool      `json:"online"`
+	Self    bool      `json:"self"`
+}
+
 type adminRadio struct {
 	ID        string `json:"id"`
 	Name      string `json:"name"`
@@ -95,7 +106,61 @@ type adminRadio struct {
 	Driver    string `json:"driver"`
 }
 
-func (s *Server) adminOverview(w http.ResponseWriter, _ *http.Request, u store.User) {
+// signIns lists the sign-ins that still work, the newest first.
+func (s *Server) signIns(r *http.Request) []adminSession {
+	_, own, _ := s.signedIn(r)
+	online := map[string]bool{}
+	s.mu.Lock()
+	for b := range s.browsers {
+		online[b.session] = true
+	}
+	s.mu.Unlock()
+	users := s.store.State().Users
+	list := []adminSession{}
+	for _, x := range s.sessions.List() {
+		u, ok := users[x.User]
+		expires := s.expires(u, x)
+		if !ok || u.Disabled || time.Now().After(expires) {
+			continue
+		}
+		list = append(list, adminSession{
+			ID: x.ID, Handle: u.Handle, Device: x.Device, Created: x.Created, Expires: expires,
+			Online: online[x.ID], Self: x.ID == own.ID,
+		})
+	}
+	slices.SortFunc(list, func(a, b adminSession) int { return b.Created.Compare(a.Created) })
+	return list
+}
+
+func (s *Server) endSignIn(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req struct {
+		ID string `json:"id"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	detail := ""
+	for _, x := range s.sessions.List() {
+		if x.ID == req.ID {
+			detail = s.store.State().Users[x.User].Handle + ", " + x.Device
+		}
+	}
+	found, err := s.endSession(req.ID)
+	if found {
+		s.audit(u.ID, "ended a sign-in", detail)
+	}
+	switch {
+	case err != nil:
+		s.log.Error("could not delete a sign-in", "error", err)
+		fail(w, http.StatusInternalServerError, "The sign-in has ended, but it could return when the control node restarts. Disable the user to be sure.")
+	case !found:
+		fail(w, http.StatusNotFound, "This sign-in has already ended.")
+	default:
+		writeJSON(w, struct{}{})
+	}
+}
+
+func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.User) {
 	st := s.store.State()
 	out := struct {
 		ClusterManager bool               `json:"clusterManager"`
@@ -104,6 +169,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, _ *http.Request, u store.U
 		Talkgroups     []store.Talkgroup  `json:"talkgroups"`
 		Radios         []adminRadio       `json:"radios"`
 		Users          []adminUser        `json:"users"`
+		Sessions       []adminSession     `json:"sessions"`
 		Audit          []store.AuditEntry `json:"audit"`
 	}{
 		ClusterManager: st.Manages(u.ID, store.RightClusterManager),
@@ -128,6 +194,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, _ *http.Request, u store.U
 	}
 	slices.SortFunc(out.Radios, func(a, b adminRadio) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
 	if out.ClusterManager {
+		out.Sessions = s.signIns(r)
 		for _, x := range st.Users {
 			out.Users = append(out.Users, adminUser{
 				ID: x.ID, Name: x.Name, Email: x.Email, Phone: x.Phone, Handle: x.Handle,
@@ -237,7 +304,9 @@ func (s *Server) reinviteUser(w http.ResponseWriter, r *http.Request, u store.Us
 	invite := store.Invite{User: req.User, TokenHash: auth.Hash(token), Expires: time.Now().Add(inviteLife).UTC()}
 	handle := s.store.State().Users[req.User].Handle
 	if s.commit(w, u, store.RightClusterManager, store.Change{Reinvite: &invite}, "made new invitation", handle) {
-		s.sessions.DeleteUser(req.User)
+		if err := s.sessions.EndUser(req.User); err != nil {
+			s.log.Error("could not delete a sign-in", "error", err)
+		}
 		writeJSON(w, map[string]string{"invite": base64.RawURLEncoding.EncodeToString(token)})
 	}
 }

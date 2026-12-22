@@ -63,7 +63,7 @@ type Server struct {
 	store    *store.Store
 	hub      *core.Hub
 	media    *webrtc.API
-	sessions auth.Sessions
+	sessions *auth.Sessions
 	limiter  auth.Limiter
 	totp     auth.TOTP
 	audits   chan [3]string
@@ -96,8 +96,13 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
+	sessions, err := auth.NewSessions(st)
+	if err != nil {
+		_ = st.Close()
+		return nil, err
+	}
 	s := &Server{
-		cfg: cfg, log: log, id: id, store: st, hub: core.NewHub(log),
+		cfg: cfg, log: log, id: id, store: st, sessions: sessions, hub: core.NewHub(log),
 		audits:   make(chan [3]string, 256),
 		refresh:  make(chan struct{}, 1),
 		radios:   map[string]*radioLink{},

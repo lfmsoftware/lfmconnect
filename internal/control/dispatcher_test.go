@@ -43,6 +43,15 @@ func addDispatcher(t *testing.T, s *Server, handle string) {
 	}
 }
 
+func testSession(t *testing.T, s *Server, user string) string {
+	t.Helper()
+	token, _, err := s.sessions.Create(user, "test", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
 // testClient is a complete client that follows docs/client-interface.md.
 type testClient struct {
 	t    *testing.T
@@ -292,7 +301,7 @@ func TestDispatchersSeeEachOther(t *testing.T) {
 	addDispatcher(t, s, "bo")
 	anna, bo := dialDispatcher(t, s, "anna"), dialDispatcher(t, s, "bo")
 	anna.send(map[string]any{"place": "  Station 2,\n desk 1 " + strings.Repeat("x", 100)})
-	want := "Station 2, desk 1 " + strings.Repeat("x", maxPlace-18)
+	want := "Station 2, desk 1 " + strings.Repeat("x", maxText-18)
 
 	eventually(t, "bo sees both terminals", func() bool {
 		l := bo.talkgroup().Terminals
@@ -314,7 +323,7 @@ func TestNewInvitationEndsTheOldPassword(t *testing.T) {
 	addDispatcher(t, s, "bo")
 	dialDispatcher(t, s, "anna")
 	bo := dialDispatcher(t, s, "bo")
-	token := s.sessions.Create("anna")
+	token := testSession(t, s, "anna")
 
 	w := httptest.NewRecorder()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"user":"anna"}`))
@@ -342,5 +351,81 @@ func TestNewInvitationEndsTheOldPassword(t *testing.T) {
 	s.acceptInvite(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", bytes.NewReader(body)))
 	if w.Code != http.StatusOK || !auth.CheckPassword("another horse 2", s.store.State().Users["anna"].PasswordHash) {
 		t.Errorf("the new invitation does not work: %d %s", w.Code, w.Body)
+	}
+}
+
+// A lost phone must not be able to listen or talk any more.
+func TestEndingASignInDropsTheConnection(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	addDispatcher(t, s, "bo")
+	anna, bo := dialDispatcher(t, s, "anna"), dialDispatcher(t, s, "bo")
+	anna.ptt(true)
+	eventually(t, "bo sees anna talking", func() bool { return bo.talkgroup().Talker != "" })
+
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+	id := ""
+	for _, x := range s.signIns(r) {
+		if x.Handle == "anna" && x.Online {
+			id = x.ID
+		}
+	}
+	w := httptest.NewRecorder()
+	r = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"id":"`+id+`"}`))
+	start := time.Now()
+	s.endSignIn(w, r, s.store.State().Users["boss"])
+	if w.Code != http.StatusOK {
+		t.Fatalf("ending the sign-in: %d %s", w.Code, w.Body)
+	}
+	eventually(t, "anna is gone and no longer talks", func() bool {
+		tg := bo.talkgroup()
+		return tg.Talker == "" && len(tg.Terminals) == 1
+	})
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Errorf("it took %v", d)
+	}
+	if s.sessions.Active(id) || len(s.signIns(r)) != 1 {
+		t.Error("the sign-in still exists")
+	}
+}
+
+func TestPhonesStaySignedInForLonger(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	hash, err := auth.HashPassword(testPassword)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secret := auth.RandomToken(20)
+	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
+		ID: "chief", Name: "Chief", Email: "chief@example.org", Phone: "1", Handle: "chief", TOTPSecret: secret, PasswordHash: hash,
+		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightRadioNodeManager}},
+	}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name, code string
+		phone      bool
+		want       time.Duration
+	}{
+		{"anna", "", false, auth.SessionLife},
+		{"anna", "", true, auth.PhoneSessionLife},
+		{"chief", auth.TOTPCode(secret, time.Now()), true, auth.SessionLife},
+	} {
+		body, _ := json.Marshal(map[string]any{
+			"name": c.name, "password": testPassword, "code": c.code, "device": "Phone", "phone": c.phone,
+		})
+		w := httptest.NewRecorder()
+		s.login(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", bytes.NewReader(body)))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", c.name, w.Code, w.Body)
+		}
+		var res struct{ Expires time.Time }
+		if err := json.Unmarshal(w.Body.Bytes(), &res); err != nil {
+			t.Fatal(err)
+		}
+		if d := time.Until(res.Expires); d > c.want || d < c.want-time.Minute {
+			t.Errorf("%s, phone %v: signed in for %v, want %v", c.name, c.phone, d, c.want)
+		}
 	}
 }

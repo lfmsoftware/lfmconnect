@@ -368,10 +368,10 @@ func TestManagementNeedsSignInAndRights(t *testing.T) {
 		t.Errorf("without signing in: %d", c)
 	}
 	// The boss in these tests has no management rights either.
-	if c := call(s.sessions.Create("plain"), ""); c != http.StatusForbidden {
+	if c := call(testSession(t, s, "plain"), ""); c != http.StatusForbidden {
 		t.Errorf("without the right: %d", c)
 	}
-	if c := call(s.sessions.Create("boss"), "https://evil.example"); c != http.StatusForbidden {
+	if c := call(testSession(t, s, "boss"), "https://evil.example"); c != http.StatusForbidden {
 		t.Errorf("from another site: %d", c)
 	}
 }

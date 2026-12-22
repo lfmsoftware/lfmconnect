@@ -135,6 +135,11 @@ func (s *State) Manages(userID string, r Right) bool {
 	return ok && !u.Disabled && slices.Contains(u.Grants, Grant{ScopeCluster, r})
 }
 
+// Manager reports whether the user holds any management right.
+func (s *State) Manager(userID string) bool {
+	return slices.ContainsFunc(s.Users[userID].Grants, func(g Grant) bool { return g.Right.Management() })
+}
+
 // FindUser finds a user by email or cluster handle, ignoring letter case.
 func (s *State) FindUser(signIn string) (User, bool) {
 	signIn = strings.TrimSpace(signIn)
