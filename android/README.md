@@ -47,7 +47,7 @@ the certificate's fingerprint and asks first.
 - The turn ends when the button is released, the screen turns off, another
   window opens, a phone call starts, or the app or the connection stops.
 - While the button is held, the screen confirms it several times a second. If the
-  screen freezes, the core ends the turn.
+  screen freezes for a second, the core ends the turn.
 - After a turn is cut off, the user must release the button and press again.
 
 ## Not done yet

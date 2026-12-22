@@ -487,7 +487,9 @@ public final class MainActivity extends Activity implements ServiceConnection {
             int channels = r.optInt("channels");
             channel.setVisibility(online && channels > 0 ? View.VISIBLE : View.GONE);
             setText(channel, getString(R.string.channel, r.optInt("channel")));
-            channel.setEnabled(r.optBoolean("canChannel") && !r.optBoolean("transmitting"));
+            boolean canChange = r.optBoolean("canChannel") && !r.optBoolean("transmitting");
+            channel.setEnabled(canChange);
+            channel.setTextColor(getColor(canChange ? R.color.accent : R.color.dim));
             channel.setOnClickListener(v -> chooseChannel(r));
         }
     }

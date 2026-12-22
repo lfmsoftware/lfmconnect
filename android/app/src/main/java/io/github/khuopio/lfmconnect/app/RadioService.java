@@ -116,7 +116,7 @@ public final class RadioService extends Service {
         String token = settings.getString("session", "");
         if (listening() || token.isEmpty()) return;
         try {
-            Client c = Phone.newClient(settings.getString("address", ""), new Events());
+            Client c = prepare(settings.getString("address", ""));
             c.setSession(token);
             c.trustCertificate(settings.getString("certificate", ""));
             listen(c);
@@ -127,7 +127,9 @@ public final class RadioService extends Service {
 
     /** Makes a client for signing in. The caller signs in on another thread. */
     Client prepare(String address) throws Exception {
-        return Phone.newClient(address, new Events());
+        Events events = new Events();
+        events.source = Phone.newClient(address, events);
+        return events.source;
     }
 
     /** Starts listening with a client that has signed in. The app must be visible. */
@@ -279,9 +281,11 @@ public final class RadioService extends Service {
 
     /** Passes the core's callbacks to the main thread, and drops those of an earlier client. */
     private final class Events implements Listener {
+        private Client source;
+
         private void post(Runnable r) {
             main.post(() -> {
-                if (!listening()) return;
+                if (!listening() || client != source) return;
                 r.run();
                 changed();
             });

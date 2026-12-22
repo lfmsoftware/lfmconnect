@@ -55,9 +55,25 @@
         android:textColor="@color/dim"
         android:textSize="16sp" />
 
-    <SeekBar
-        android:id="@+id/tg_volume"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:max="100" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:importantForAccessibility="no"
+            android:text="@string/volume"
+            android:textColor="@color/dim"
+            android:textSize="14sp" />
+
+        <SeekBar
+            android:id="@+id/tg_volume"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:max="100" />
+    </LinearLayout>
 </LinearLayout>

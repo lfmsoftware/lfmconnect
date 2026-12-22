@@ -22,7 +22,7 @@ const (
 	// tickLost is the silence after which the connection counts as bad.
 	tickLost = 1500 * time.Millisecond
 	// holdLost ends talking when the app stops confirming the button.
-	holdLost = 600 * time.Millisecond
+	holdLost = time.Second
 	// tail keeps the microphone on after a release, for the last syllable.
 	tail = 120 * time.Millisecond
 	// answerTime is how long a request to talk may stay unanswered.
@@ -321,7 +321,7 @@ func (s *session) watch(ctx context.Context) {
 			s.c.listener.LinkChanged(LinkProblem)
 			s.fail("the connection has a problem")
 		case abandoned:
-			s.release()
+			s.fail("the phone is too slow to talk")
 		case unanswered:
 			s.fail("the control node did not answer")
 		}

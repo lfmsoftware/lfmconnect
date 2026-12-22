@@ -237,6 +237,7 @@ func TestTurnEndsWhenTheButtonIsNoLongerConfirmed(t *testing.T) {
 	if d := time.Since(start); d > 1500*time.Millisecond {
 		t.Errorf("released after %v", d)
 	}
+	eventually(t, "the screen is told", anna.is(func() bool { return anna.cuts == 1 }))
 }
 
 func TestPhoneQuickSecondPress(t *testing.T) {

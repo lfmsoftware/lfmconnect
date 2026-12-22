@@ -44,6 +44,7 @@
     <string name="radio_ready">ready</string>
     <string name="channel">Channel %d</string>
     <string name="channel_of">Channel of %s</string>
+    <string name="volume">Volume</string>
     <string name="volume_of">Volume of %s</string>
 
     <string name="ptt_hold">Hold to talk</string>

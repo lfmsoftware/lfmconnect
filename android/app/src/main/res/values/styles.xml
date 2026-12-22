@@ -1,15 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="App" parent="Base">
+    <style name="App" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
         <item name="android:colorBackground">@color/background</item>
         <item name="android:statusBarColor">@color/background</item>
         <item name="android:navigationBarColor">@color/background</item>
         <item name="android:textColorPrimary">@color/text</item>
         <item name="android:colorAccent">@color/accent</item>
-    </style>
-    <style name="Base" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowLightStatusBar">true</item>
     </style>
     <style name="Label">
         <item name="android:layout_width">match_parent</item>
