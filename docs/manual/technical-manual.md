@@ -273,6 +273,15 @@ Each talkgroup has one floor, and its holder is the only one heard. Users have p
 - When a user takes over from a radio, the radio starts to transmit although someone may still be calling on its channel.
 - The same user on two devices counts as two members.
 
+### Talking to several talkgroups
+
+A dispatcher can connect several talkgroups on the page and talk to all of them with one press, also when their network types differ. This needs the right to talk in each of them, and no other right.
+
+- **It is not a cross-connect.** The control node copies the dispatcher's microphone to each chosen talkgroup. Audio that comes in from a talkgroup still goes only to the members of that talkgroup. The dispatcher hears them all, but they do not hear each other.
+- **Each talkgroup has a turn of its own**, with its own number, heartbeat check and time limits. If one is busy, the call goes to the others, and the page shows which one does not get it. A busy one does not join later, even if it becomes free. If one turn is cut, the others go on.
+- **The page plays nothing while the user talks to several talkgroups**, so that the microphone cannot carry sound from the speaker into another network. When the user talks to only one, the others can still be heard.
+- **After a reload** only one talkgroup is connected, so that nobody talks to several by mistake.
+
 ### The parrot
 
 A TEST talkgroup can have one parrot, which is part of the control node (`internal/control/parrot.go`). It keeps the packets of the latest call in memory, waits half a second after the call ends, and sends them to every member as a turn of its own. Then it forgets them. Nothing is written to the disk. It appears as `Parrot` among the dispatcher terminals.
@@ -411,7 +420,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **After a cut**, the user must release and press again.
 - **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
 - **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
-- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the selected talkgroup, and the location or role. Not the password.
+- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the talkgroup connected last by itself, and the location or role. Not the password.
 
 ## The Android app
 

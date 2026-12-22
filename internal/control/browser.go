@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -87,8 +88,9 @@ type browser struct {
 	stale  bool // connects again when nobody talks, to get new talkgroups
 	tick   uint64
 	sentAt map[uint64]time.Time
-	talkTo string
-	spurt  uint64
+	// talking has the user's turn in each talkgroup that gets the user's voice.
+	// The turns are separate: one can end while the others go on.
+	talking map[string]uint64
 }
 
 // Messages from the browser. Exactly one field is set.
@@ -100,10 +102,21 @@ type fromBrowser struct {
 	Place   *string         `json:"place"`
 }
 
+// pttRequest names one talkgroup or several.
 type pttRequest struct {
-	Talkgroup string `json:"talkgroup"`
-	On        bool   `json:"on"`
-	Tick      uint64 `json:"tick"`
+	Talkgroup  string   `json:"talkgroup"`
+	Talkgroups []string `json:"talkgroups"`
+	On         bool     `json:"on"`
+	Tick       uint64   `json:"tick"`
+}
+
+func (p pttRequest) all() []string {
+	list := slices.Clone(p.Talkgroups)
+	if p.Talkgroup != "" {
+		list = append(list, p.Talkgroup)
+	}
+	slices.Sort(list)
+	return slices.Compact(list)
 }
 
 type channelRequest struct {
@@ -200,11 +213,12 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		s: s, user: user, conn: conn, cancel: cancel,
 		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
 		public: newID(), session: sess.ID,
-		listen: allowed(s.store.State(), user.ID, store.RightListen),
-		tracks: map[string]*outTrack{},
-		floors: map[string]core.Floor{},
-		sentAt: map[uint64]time.Time{},
-		kick:   make(chan struct{}, 1),
+		listen:  allowed(s.store.State(), user.ID, store.RightListen),
+		tracks:  map[string]*outTrack{},
+		floors:  map[string]core.Floor{},
+		sentAt:  map[uint64]time.Time{},
+		talking: map[string]uint64{},
+		kick:    make(chan struct{}, 1),
 	}
 	b.talk = allowed(s.store.State(), user.ID, store.RightTalk)
 	log := s.log.With("user", user.Handle)
@@ -324,13 +338,22 @@ func (b *browser) readMic(t *webrtc.TrackRemote) {
 		if err != nil {
 			return
 		}
-		b.mu.Lock()
-		tg := b.talkTo
-		b.mu.Unlock()
-		if tg != "" && len(p.Payload) > 0 {
+		if len(p.Payload) == 0 {
+			continue
+		}
+		// Only this microphone goes to several talkgroups. What the user hears
+		// from one of them never comes this way.
+		for tg := range b.turns() {
 			b.s.hub.Audio(tg, b.id, p.Payload)
 		}
 	}
+}
+
+// turns returns a copy of the user's turns.
+func (b *browser) turns() map[string]uint64 {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return maps.Clone(b.talking)
 }
 
 // outTrack sends one talkgroup's audio to a browser.
@@ -370,11 +393,11 @@ func (b *browser) Audio(talkgroup string, spurt uint64, opus []byte) {
 func (b *browser) FloorChanged(talkgroup string, f core.Floor) {
 	b.mu.Lock()
 	b.floors[talkgroup] = f
-	if b.talkTo == talkgroup && f.Spurt != b.spurt && b.spurt != 0 {
+	if spurt, ok := b.talking[talkgroup]; ok && f.Spurt != spurt {
 		// Someone with priority took over, or the time ran out. The user must
 		// press again to talk.
 		b.s.audit(b.user.ID, "stopped talking", b.s.talkgroupName(talkgroup))
-		b.talkTo, b.spurt = "", 0
+		delete(b.talking, talkgroup)
 	}
 	b.renewIfQuiet()
 	b.mu.Unlock()
@@ -499,7 +522,7 @@ func (b *browser) read(ctx context.Context) error {
 		if err := json.Unmarshal(data, &m); err != nil {
 			return fmt.Errorf("unreadable message: %w", err)
 		}
-		var denied *deniedInfo
+		var denied []deniedInfo
 		switch {
 		case m.Answer != "":
 			err := b.pc.SetRemoteDescription(webrtc.SessionDescription{Type: webrtc.SDPTypeAnswer, SDP: m.Answer})
@@ -507,21 +530,18 @@ func (b *browser) read(ctx context.Context) error {
 				return fmt.Errorf("browser audio: %w", err)
 			}
 		case m.Beat != 0:
-			b.mu.Lock()
-			tg, spurt := b.talkTo, b.spurt
-			b.mu.Unlock()
-			if spurt != 0 && b.isFresh(m.Beat) {
-				b.s.hub.Beat(tg, b.id, spurt)
+			if b.isFresh(m.Beat) {
+				for tg, spurt := range b.turns() {
+					b.s.hub.Beat(tg, b.id, spurt)
+				}
 			}
 		case m.PTT != nil && !m.PTT.On:
 			b.stopTalking("")
 		case m.PTT != nil:
-			if err := b.startTalking(*m.PTT); err != nil {
-				denied = &deniedInfo{Talkgroup: m.PTT.Talkgroup, Reason: err.Error()}
-			}
+			denied = b.startTalking(*m.PTT)
 		case m.Channel != nil:
 			if err := b.changeChannel(ctx, *m.Channel); err != nil {
-				denied = &deniedInfo{Reason: err.Error()}
+				denied = []deniedInfo{{Reason: err.Error()}}
 			}
 		case m.Place != nil:
 			b.mu.Lock()
@@ -529,8 +549,8 @@ func (b *browser) read(ctx context.Context) error {
 			b.mu.Unlock()
 			b.s.nudgeBrowsers()
 		}
-		if denied != nil {
-			if err := b.send(ctx, toBrowser{Denied: denied}); err != nil {
+		for _, d := range denied {
+			if err := b.send(ctx, toBrowser{Denied: &d}); err != nil {
 				return err
 			}
 		}
@@ -548,48 +568,60 @@ func cleanText(text string) string {
 	return text
 }
 
-func (b *browser) startTalking(p pttRequest) error {
-	if !b.isFresh(p.Tick) {
-		return errors.New("the connection is too slow to talk")
+// startTalking starts a turn in every talkgroup that the user asks for and that
+// is free. It returns the ones that the user cannot talk in now.
+func (b *browser) startTalking(p pttRequest) (denied []deniedInfo) {
+	b.stopTalking("")
+	fresh := b.isFresh(p.Tick)
+	for _, tg := range p.all() {
+		err := errSlow
+		if fresh {
+			err = b.startTurn(tg)
+		}
+		if err != nil {
+			denied = append(denied, deniedInfo{Talkgroup: tg, Reason: err.Error()})
+		}
 	}
-	st := b.s.store.State()
-	if !st.Can(b.user.ID, store.RightTalk, p.Talkgroup) {
-		b.s.audit(b.user.ID, "refused to talk", p.Talkgroup)
+	return denied
+}
+
+var errSlow = errors.New("the connection is too slow to talk")
+
+func (b *browser) startTurn(tg string) error {
+	if !b.s.store.State().Can(b.user.ID, store.RightTalk, tg) {
+		b.s.audit(b.user.ID, "refused to talk", tg)
 		return core.ErrNotAllowed
 	}
-	b.stopTalking("")
-	spurt, err := b.s.hub.Talk(p.Talkgroup, b.id)
+	spurt, err := b.s.hub.Talk(tg, b.id)
 	if err != nil {
 		return err
 	}
 	b.mu.Lock()
-	b.talkTo, b.spurt = p.Talkgroup, spurt
-	lost := b.floors[p.Talkgroup].Spurt != spurt
-	if lost {
-		b.talkTo, b.spurt = "", 0
+	lost := b.floors[tg].Spurt != spurt
+	if !lost {
+		b.talking[tg] = spurt
 	}
 	b.mu.Unlock()
 	if lost {
 		return core.ErrBusy
 	}
-	b.s.audit(b.user.ID, "started talking", b.s.talkgroupName(p.Talkgroup))
+	b.s.audit(b.user.ID, "started talking", b.s.talkgroupName(tg))
 	return nil
 }
 
 func (b *browser) stopTalking(why string) {
 	b.mu.Lock()
-	tg := b.talkTo
-	b.talkTo, b.spurt = "", 0
+	turns := b.talking
+	b.talking = map[string]uint64{}
 	b.mu.Unlock()
-	if tg == "" {
-		return
+	for tg := range turns {
+		b.s.hub.Release(tg, b.id)
+		detail := b.s.talkgroupName(tg)
+		if why != "" {
+			detail += ": " + why
+		}
+		b.s.audit(b.user.ID, "stopped talking", detail)
 	}
-	b.s.hub.Release(tg, b.id)
-	detail := b.s.talkgroupName(tg)
-	if why != "" {
-		detail += ": " + why
-	}
-	b.s.audit(b.user.ID, "stopped talking", detail)
 }
 
 func (b *browser) changeChannel(ctx context.Context, c channelRequest) error {

@@ -51,7 +51,7 @@ From the client:
 | --- | --- |
 | `answer` | The WebRTC answer (SDP) with all ICE candidates in it |
 | `beat` | The newest `tick`. Send it at once for every tick, always |
-| `ptt` | `{"talkgroup", "on", "tick"}`: press (`on: true`, with the newest tick) or release |
+| `ptt` | `{"talkgroup", "on", "tick"}`: press (`on: true`, with the newest tick) or release. `talkgroups`, a list, can be used instead of `talkgroup` |
 | `channel` | `{"radio", "channel"}`: change a radio's channel, counted from 1 |
 | `place` | Text: this terminal's location or role, for example `"Station 2"` or `"Shift leader"` |
 
@@ -124,6 +124,21 @@ over 40 characters is cut. Do not fill it in from the device's position.
    120 ms first, so that the last syllable is not cut.
 5. If `mine` becomes false while the button is held, the turn was cut by a time
    limit. The user must release and press again. Do not press for them.
+
+### Several talkgroups at once
+
+A user may talk to several talkgroups with one press, also of different network
+types. Name them all in `talkgroups`. Each one is a turn of its own:
+
+- The control node sends one `denied` for each talkgroup that the user cannot
+  talk in now. The call goes to the others. Show which ones do not get it.
+- One turn can be cut while the others go on.
+- A release ends them all.
+
+The control node sends only the microphone's audio to them, and never passes
+audio from one talkgroup to another. The client must do its part: play no
+received audio while the user talks to several talkgroups. Otherwise the
+microphone could carry one network into another.
 
 Rules that every client must follow:
 
