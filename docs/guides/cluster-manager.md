@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.11 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.12 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A cluster manager, also called the cluster master, has the highest authority in 
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
 
-**Which release.** The guide describes release 0.4.0. Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
+**Which release.** The guide describes the release that comes after 0.5.0. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -185,6 +185,16 @@ The person is signed out at once. Do this as soon as someone leaves. **Enable** 
 **Latest events**, at the bottom of the management page, shows the 100 newest events: sign-ins, failed sign-ins, who talked, channel changes and management changes. Choose **Refresh** to update the page. Look at it regularly, and check any failed sign-ins you do not recognise.
 
 ![The latest events table](images/events.png)
+
+## Pass on the warning about the GitHub token
+
+While the project is private, the server uses a GitHub token to fetch new versions. From 7 days before the token expires, cluster managers see a warning above the talkgroups and under **Management**. From 2 days before that date, all other users see a shorter warning on the web page, which asks them to tell a cluster manager. **Dispatchers may therefore contact you.** The Android app does not show the warning.
+
+![The warning about the GitHub token](images/token-warning.png)
+
+*In this example, the control node is called "test".*
+
+**Tell the control node admin.** The steps to replace the token are under **How to replace it** in the warning. After the date everything keeps working, but the control node cannot be updated, so it misses security fixes.
 
 ## Protect people's information
 
