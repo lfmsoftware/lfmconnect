@@ -71,7 +71,7 @@ You:
 4. Eject the drive, and put the card in the Pi. Connect a screen, a keyboard and the network cable, then the power. The first start takes a few minutes.
 5. Press Alt+F2 and sign in as `lfmadmin` with your password.
 
-The manager chooses **Refresh** and should see the node **Online**. If the Pi does not start with this image, tell the manager: a computer with Debian or Raspberry Pi OS works too, with [the package](../deploy/node/README.md).
+The manager chooses **Refresh** and should see the node **Online**. If a Raspberry Pi 4 does not start, its board may need [a newer start program](../deploy/node/README.md#2b-raspberry-pi). If that does not help, tell the manager: a computer with Debian or Raspberry Pi OS works too, with [the package](../deploy/node/README.md).
 
 ### 3. Connect the card
 

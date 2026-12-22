@@ -11,5 +11,10 @@ LFMconnect radio node: memory card for the Raspberry Pi 4 or 5
 3. Connect the power. After a few minutes the radio node shows as online in
    LFMconnect.
 
+If a Raspberry Pi 4 does not start, the program on its board may be older than
+25 November 2022. Update it once: in Raspberry Pi Imager, choose "Misc utility
+images", "Bootloader", "SD Card Boot", and write that to another card. Start the
+Pi with it, wait until the green light blinks evenly, and use this card again.
+
 If the computer asks to format part of this card, answer No.
 Do not change the file autoboot.txt.

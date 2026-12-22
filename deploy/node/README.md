@@ -42,6 +42,11 @@ deleted from the stick or card when the node has taken it over.
 Put the card in, connect the network cable, then the power. The node shows as
 online after a few minutes. A screen shows how it is doing, but is not needed.
 
+**If a Raspberry Pi 4 does not start**, the start program on its board may be older than
+25 November 2022. Update it once: in Raspberry Pi Imager, choose **Misc utility
+images**, **Bootloader**, **SD Card Boot**, and write that to a card. Start the Pi with
+it, wait until the green light blinks evenly, and put the radio node's card back.
+
 ## 2c. Small computer
 
 1. Connect a screen, a keyboard and the network cable, and put the stick in.

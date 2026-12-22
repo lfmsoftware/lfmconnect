@@ -544,7 +544,7 @@ This concerns nodes installed from an image. The control node's container has th
 5. The new version is on trial. It must reach the control node within 15 minutes and stay connected for half a minute. Only then is it kept. Otherwise the computer restarts into the previous version. It also does so if the new version does not start at all, or the power is cut during the trial.
 6. After a failure, no node is offered that version for 24 hours. A newer version is offered at once.
 
-On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once (*tryboot*), and the updater changes the lasting choice only when the version is kept.
+On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once (*tryboot*, which a Raspberry Pi 4 has only with a bootloader from 25 November 2022 or later), and the updater changes the lasting choice only when the version is kept.
 
 **The control node cannot make its own updates for nodes**, because it does not have the key that signs them. The key belongs to the project and is used only when a release is built. [The images' own page](../../deploy/node/image/README.md) tells how the images are built, and how the key is made and kept.
 

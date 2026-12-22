@@ -16,6 +16,8 @@ every node: it holds no code, password or name of any network.
   a file `admin-password.txt` with a password of at least 12 characters on the drive
   LFMCONNECT, or on any USB stick, and restart. Then press Alt+F2 at the node and
   sign in as `lfmadmin`.
+- **A Raspberry Pi 4 needs a bootloader from 25 November 2022 or later** on its board,
+  because older ones cannot choose between two systems. Every Raspberry Pi 5 has it.
 - **A new enrolment code** is taken from the drive LFMCONNECT or any USB stick when
   the node starts, from a file with `enrol` in its name.
 
