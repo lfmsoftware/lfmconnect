@@ -42,11 +42,12 @@ LFMconnect is under the [GNU GPL, version 2 or any later version](LICENSE)
 contributing it you license it under the same terms. Contribute only what you
 have the right to.
 
-Each new source file starts with these lines, with the year and the name of the
-copyright holder. Scripts have them after the `#!` line:
+Each new source file, script and settings file starts with these lines, with the
+year and the name of the copyright holder. Scripts have them after the `#!`
+line. `go test ./internal/version` finds files without them:
 
 ```go
-// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 ```
 

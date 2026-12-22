@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Command lfm-control runs an LFMconnect control node.
@@ -37,7 +37,7 @@ func main() {
 }
 
 func run() error {
-	showVersion := flag.Bool("version", false, "print the version and exit")
+	showVersion := flag.Bool("version", false, "print the version, copyright and licence, and exit")
 	var (
 		dir       = setting("data", "LFM_DATA", "data", "folder for the database and keys")
 		name      = setting("name", "LFM_NAME", "", "this control node's name; it must never change")
@@ -56,6 +56,7 @@ func run() error {
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("lfm-control", version.String())
+		fmt.Println(version.Notice)
 		return nil
 	}
 	level := slog.LevelInfo

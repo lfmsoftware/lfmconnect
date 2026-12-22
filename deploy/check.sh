@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Checks the installers. It needs shellcheck, cloud-init, nft and python3.
@@ -9,6 +9,7 @@ shellcheck check.sh new-version.sh node/build-deb.sh node/make-installer.sh node
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+shellcheck licences.sh
 cloud-init schema --config-file control/cloud-init.yaml
 
 # The compose file inside cloud-init.yaml must be the same as compose.yaml.
