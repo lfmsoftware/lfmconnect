@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -37,6 +38,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/admin", s.needs(either, s.adminOverview))
 	mux.HandleFunc("POST /api/admin/talkgroups", s.needs(cluster, s.addTalkgroup))
 	mux.HandleFunc("POST /api/admin/talkgroups/parrot", s.needs(cluster, s.setParrot))
+	mux.HandleFunc("POST /api/admin/talkgroups/limit", s.needs(cluster, s.setTalkgroupLimit))
 	mux.HandleFunc("POST /api/admin/users/access", s.needs(cluster, s.setAccess))
 	mux.HandleFunc("POST /api/admin/users", s.needs(cluster, s.addUser))
 	mux.HandleFunc("POST /api/admin/users/disable", s.needs(cluster, s.disableUser))
@@ -44,6 +46,7 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/sessions/end", s.needs(cluster, s.endSignIn))
 	mux.HandleFunc("POST /api/admin/radios", s.needs(radios, s.addRadio))
 	mux.HandleFunc("POST /api/admin/radios/interface", s.needs(radios, s.setInterface))
+	mux.HandleFunc("POST /api/admin/radios/limit", s.needs(radios, s.setRadioLimit))
 	mux.HandleFunc("POST /api/admin/radios/remove", s.needs(radios, s.removeRadio))
 	mux.HandleFunc("POST /api/admin/radios/test", s.needs(radios, s.testRadio))
 	mux.HandleFunc("POST /api/admin/nodes", s.needs(radios, s.addNode))
@@ -260,6 +263,21 @@ func (s *Server) setParrot(w http.ResponseWriter, r *http.Request, u store.User)
 	}
 	name := s.talkgroupName(req.Talkgroup)
 	if s.commit(w, u, store.RightClusterManager, store.Change{SetParrot: &req}, action, name) {
+		writeJSON(w, struct{}{})
+	}
+}
+
+func (s *Server) setTalkgroupLimit(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req struct {
+		Talkgroup string `json:"talkgroup"`
+		Seconds   int    `json:"seconds"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	detail := fmt.Sprintf("%s: %d seconds", s.talkgroupName(req.Talkgroup), req.Seconds)
+	change := store.Change{SetTalkgroupLimit: &store.TalkLimit{ID: req.Talkgroup, Seconds: req.Seconds}}
+	if s.commit(w, u, store.RightClusterManager, change, "changed talk time limit", detail) {
 		writeJSON(w, struct{}{})
 	}
 }

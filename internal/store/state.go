@@ -4,6 +4,7 @@
 package store
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,7 +91,17 @@ type Talkgroup struct {
 	Network string `json:"network"`
 	// Parrot repeats what was said. Only a TEST talkgroup can have one.
 	Parrot bool `json:"parrot,omitempty"`
+	// TalkLimit is the longest turn of a user, in seconds. 0 means
+	// DefaultTalkLimit.
+	TalkLimit int `json:"talkLimit,omitempty"`
 }
+
+// Limits for the length of a user's turn, in seconds.
+const (
+	DefaultTalkLimit = 60
+	MinTalkLimit     = 10
+	MaxTalkLimit     = 180
+)
 
 // Node is a computer at a radio site. It runs any number of radios.
 type Node struct {
@@ -115,6 +126,9 @@ type Radio struct {
 	// Interface is the radio's card and its settings. Without it, the radio
 	// cannot transmit.
 	Interface *radio.Settings `json:"interface,omitempty"`
+	// TalkLimit is the longest turn of a user that this radio transmits, in
+	// seconds. 0 means that the radio has no limit of its own.
+	TalkLimit int `json:"talkLimit,omitempty"`
 }
 
 // State is the cluster's configuration. A State is never modified once it is
@@ -143,6 +157,18 @@ func (s *State) Can(userID string, r Right, talkgroup string) bool {
 func (s *State) CanRadio(userID string, r Right, radio string) bool {
 	rd, ok := s.Radios[radio]
 	return ok && (s.holds(userID, r, rd.Network, scopeRadio+rd.ID) || s.Can(userID, r, rd.Talkgroup))
+}
+
+// TalkLimit returns the longest turn of a user in a talkgroup, in seconds. The
+// smallest limit wins: the talkgroup's own or that of any of its radios.
+func (s *State) TalkLimit(talkgroup string) int {
+	limit := cmp.Or(s.Talkgroups[talkgroup].TalkLimit, DefaultTalkLimit)
+	for _, r := range s.Radios {
+		if r.Talkgroup == talkgroup && r.TalkLimit > 0 {
+			limit = min(limit, r.TalkLimit)
+		}
+	}
+	return limit
 }
 
 func (s *State) holds(userID string, r Right, network, scope string) bool {
@@ -205,6 +231,9 @@ type Change struct {
 	RemoveRadio    *Remove    `json:"removeRadio,omitempty"`
 	OfferEnrolment *Offer     `json:"offerEnrolment,omitempty"`
 	EnrolRadio     *Enrol     `json:"enrolRadio,omitempty"`
+
+	SetTalkgroupLimit *TalkLimit `json:"setTalkgroupLimit,omitempty"`
+	SetRadioLimit     *TalkLimit `json:"setRadioLimit,omitempty"`
 }
 
 // Founded creates the cluster and its first manager.
@@ -245,6 +274,20 @@ type Access struct {
 type Parrot struct {
 	Talkgroup string `json:"talkgroup"`
 	On        bool   `json:"on"`
+}
+
+// TalkLimit sets the talk time limit of a talkgroup or a radio. 0 seconds
+// removes it.
+type TalkLimit struct {
+	ID      string `json:"id"`
+	Seconds int    `json:"seconds"`
+}
+
+func (l TalkLimit) validate() error {
+	if l.Seconds != 0 && (l.Seconds < MinTalkLimit || l.Seconds > MaxTalkLimit) {
+		return fmt.Errorf("a talk time limit must be from %d to %d seconds", MinTalkLimit, MaxTalkLimit)
+	}
+	return nil
 }
 
 // Offer allows a new computer to enrol as a node. It revokes the current one.
@@ -325,6 +368,22 @@ func (s *State) apply(c Change) (*State, error) {
 			return nil, err
 		}
 		n.Talkgroups[t.ID] = t
+	case c.SetTalkgroupLimit != nil:
+		t, ok := n.Talkgroups[c.SetTalkgroupLimit.ID]
+		if !ok {
+			return nil, errors.New("no such talkgroup")
+		}
+		t.TalkLimit = c.SetTalkgroupLimit.Seconds
+		n.Talkgroups[t.ID] = t
+		return n, c.SetTalkgroupLimit.validate()
+	case c.SetRadioLimit != nil:
+		r, ok := n.Radios[c.SetRadioLimit.ID]
+		if !ok {
+			return nil, errors.New("no such radio")
+		}
+		r.TalkLimit = c.SetRadioLimit.Seconds
+		n.Radios[r.ID] = r
+		return n, c.SetRadioLimit.validate()
 	case c.AddRadio != nil:
 		return n, n.addRadio(*c.AddRadio)
 	case c.AddNode != nil:

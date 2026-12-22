@@ -28,7 +28,7 @@ func twoRadios(t *testing.T) (*Server, *testHardware) {
 	t.Helper()
 	s, _ := startServer(t)
 	s.change(t, store.Change{AddTalkgroup: &store.Talkgroup{ID: "ham", Name: "Ham", Network: store.NetworkHAM}})
-	eventually(t, "the talkgroup is ready", func() bool { _, err := s.hub.Talk("ham", "nobody"); return err != nil })
+	eventually(t, "the talkgroup is ready", func() bool { _, err := s.hub.Talk("ham", "nobody", 0); return err != nil })
 	hw := startComputer(t, s, "n", time.Minute)
 	s.change(t, store.Change{AddRadio: &store.Radio{ID: "ra", Name: "RA", Network: store.NetworkRHA68, Talkgroup: "tg", Node: "n", Interface: onCard("a")}})
 	s.change(t, store.Change{AddRadio: &store.Radio{ID: "rb", Name: "RB", Network: store.NetworkHAM, Talkgroup: "ham", Node: "n", Interface: onCard("b")}})

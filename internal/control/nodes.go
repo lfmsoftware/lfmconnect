@@ -112,6 +112,7 @@ func (s *Server) nodeCert(w http.ResponseWriter, r *http.Request) (nodeID string
 // radioLink is the connection to one radio on its node. It is the radio's
 // member in its talkgroup.
 type radioLink struct {
+	s       *Server
 	radio   store.Radio
 	keyHash []byte
 	conn    *websocket.Conn
@@ -131,7 +132,10 @@ type radioLink struct {
 	test  uint64
 }
 
-func (l *radioLink) member() string { return "radio:" + l.radio.ID }
+func (l *radioLink) member() string { return radioMember(l.radio.ID) }
+
+// radioMember is the name of a radio in the hub.
+func radioMember(radioID string) string { return "radio:" + radioID }
 
 func (l *radioLink) close(why string) { l.cancel(errors.New(why)) }
 
@@ -152,6 +156,13 @@ func (l *radioLink) FloorChanged(_ string, f core.Floor) {
 	}
 	l.mu.Unlock()
 	l.beatNow()
+}
+
+// RadioMuted implements core.Sink.
+func (l *radioLink) RadioMuted(_, member string, muted bool) {
+	if muted && member == l.member() {
+		l.s.audit(member, "receive time-out", l.radio.Name)
+	}
 }
 
 func (l *radioLink) beatNow() {
@@ -215,7 +226,7 @@ func (s *Server) serveRadio(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancelCause(r.Context())
 	defer cancel(nil)
 	l := &radioLink{
-		radio: rd, keyHash: keyHash, conn: conn, cancel: cancel,
+		s: s, radio: rd, keyHash: keyHash, conn: conn, cancel: cancel,
 		audio: make(chan []byte, 50), beat: make(chan struct{}, 1),
 	}
 	s.mu.Lock()

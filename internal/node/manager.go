@@ -325,6 +325,18 @@ func (m *Manager) apply(setups []link.RadioSetup) {
 	}
 }
 
+// timer returns the time-out timer of a radio. The radio's talk time limit can
+// make it shorter, never longer. The control node enforces the limit, so the
+// timer runs a little longer and acts only if the control node fails.
+func (m *Manager) timer(s link.RadioSetup) time.Duration {
+	if s.TalkLimit <= 0 {
+		return m.maxTX
+	}
+	return min(m.maxTX, time.Duration(s.TalkLimit)*time.Second+limitMargin)
+}
+
+const limitMargin = 2 * time.Second
+
 // saveUsed writes down the cards that are or may still be in use.
 func (m *Manager) saveUsed() error {
 	used := []usedCard{}
@@ -375,7 +387,7 @@ func (m *Manager) runRadio(ctx context.Context, r *runner, before []*runner) {
 		return
 	}
 	defer func() { _ = port.Close() }()
-	agent, err := NewAgent(m.id, r.setup.ID, port, m.maxTX, log)
+	agent, err := NewAgent(m.id, r.setup.ID, port, m.timer(r.setup), log)
 	if err != nil {
 		r.fail(log, err)
 		return

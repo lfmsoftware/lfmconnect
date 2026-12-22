@@ -69,6 +69,9 @@ func (p *parrot) leave() {
 	p.recording, p.packets = 0, nil
 }
 
+// RadioMuted implements core.Sink.
+func (p *parrot) RadioMuted(string, string, bool) {}
+
 // FloorChanged implements core.Sink.
 func (p *parrot) FloorChanged(_ string, f core.Floor) {
 	p.mu.Lock()
@@ -132,7 +135,7 @@ func (p *parrot) answer(ctx context.Context, packets [][]byte) {
 		return
 	case <-time.After(parrotWait):
 	}
-	spurt, err := p.hub.Talk(p.tg.ID, parrotID)
+	spurt, err := p.hub.Talk(p.tg.ID, parrotID, 0)
 	if err != nil {
 		return
 	}

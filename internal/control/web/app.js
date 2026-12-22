@@ -108,14 +108,19 @@ async function receive(m) {
     $('updated').hidden = state.version === pageVersion;
     if (pressed) {
       if (!pressed.granted && state.talkgroups.some((t) => t.mine)) {
+        const mine = state.talkgroups.filter((t) => t.mine);
         pressed.granted = true;
+        pressed.limit = Math.min(...mine.map((t) => t.talkLimit)) * 1000;
+        pressed.ends = performance.now() + Math.min(...mine.map((t) => t.talkLeftMs));
         tone('permit');
       }
       // Cut off: a time limit, or someone with priority.
       const cut = state.talkgroups.filter((t) => !t.mine && before.get(t.id)?.mine && pressed.ids.includes(t.id));
       if (cut.length) {
         tone('denied');
-        if (!notReached(cut.map((t) => t.id))) say('Your transmission was cut off. Release the button and press again to talk.');
+        const again = pressed.sticky ? 'Press again to talk.' : 'Release the button and press again to talk.';
+        const why = cut.some((t) => t.limitReached) ? 'Your talk time ended.' : 'Your transmission was cut off.';
+        if (!notReached(cut.map((t) => t.id))) say(`${why} ${again}`);
         else say(`Your transmission was cut off in ${names(cut.map((t) => t.id))}. The others still hear you.`);
       }
     }
@@ -175,27 +180,40 @@ setInterval(() => {
     setLink('Connection problem…');
     tickAt = 0;
   }
+  showTimeLeft();
 }, 250);
 
 // ---- Talking ----
 
-// While a talk button is held: the talkgroups to talk to, whether any of them
-// was granted, and those that do not get the call.
+// While the user talks: the talkgroups to talk to, whether any of them was
+// granted, those that do not get the call, and when the talk time ends.
 let pressed = null;
 let releasing = null;
+let endedAt = -Infinity; // when the control node ended or refused the latest call
+
+// With a sticky talk button, one press starts to talk and the next one stops.
+$('sticky').checked = localStorage.getItem('sticky') === '1';
+$('sticky').addEventListener('change', () => {
+  localStorage.setItem('sticky', $('sticky').checked ? '1' : '');
+  release();
+  render();
+});
 
 const names = (ids) => state.talkgroups.filter((t) => ids.includes(t.id)).map((t) => t.name).join(', ');
 
 // press talks to every connected talkgroup. The talk button of a panel that is
 // not connected talks to that talkgroup only.
 function press(id) {
+  if (pressed?.sticky) { release(); return; }
+  // Somebody who meant to stop just as the time ran out must not start again.
+  if ($('sticky').checked && performance.now() - endedAt < 1000) return;
   if (pressed || !state || !micReady() || !tickAt) return;
   if (id && !selected.has(id)) selectOnly(id);
   const ids = state.talkgroups.filter((t) => t.canTalk && selected.has(t.id)).map((t) => t.id);
   if (!ids.length) return;
   finishRelease();
   say('');
-  pressed = { ids, granted: false, missed: new Set() };
+  pressed = { ids, sticky: $('sticky').checked, granted: false, missed: new Set() };
   setQuiet(ids.length > 1);
   setTalking(true);
   send({ ptt: { talkgroups: ids, on: true, tick: lastTick } });
@@ -209,6 +227,29 @@ function notReached(ids) {
   if (pressed.missed.size < pressed.ids.length) return true;
   endPress();
   return false;
+}
+
+// letGo ends the call when a button or key goes up, unless it is sticky.
+function letGo() {
+  if (!pressed?.sticky) release();
+}
+
+// showTimeLeft counts down, and beeps once when the end is near.
+function showTimeLeft() {
+  const left = pressed?.granted ? Math.max(0, pressed.ends - performance.now()) : 0;
+  const near = left <= Math.min(10000, pressed?.limit / 3);
+  if (pressed?.granted && near && !pressed.warned) {
+    pressed.warned = true;
+    tone('warning');
+  }
+  for (const tg of state?.talkgroups ?? []) {
+    const t = tiles.get(tg.id);
+    if (!t) continue;
+    t.left.hidden = !(tg.mine && pressed?.granted);
+    t.left.classList.toggle('near', near);
+    const s = Math.ceil(left / 1000);
+    t.left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`;
+  }
 }
 
 function release() {
@@ -230,6 +271,7 @@ function finishRelease() {
 
 function endPress() {
   pressed = null;
+  endedAt = performance.now();
   setTalking(false);
   setQuiet(false);
 }
@@ -259,10 +301,11 @@ addEventListener('keydown', (ev) => {
 addEventListener('keyup', (ev) => {
   if (ev.code !== 'Space' || $('talk').hidden || typing(ev.target)) return;
   ev.preventDefault();
-  release();
+  letGo();
 });
-// A key or button release is not reported to a page in the background.
-addEventListener('blur', release);
+// A key or button release is not reported to a page in the background. A sticky
+// call goes on while the user works in another window, but not out of sight.
+addEventListener('blur', letGo);
 document.addEventListener('visibilitychange', () => document.hidden && release());
 addEventListener('pagehide', () => { release(); finishRelease(); });
 
@@ -275,13 +318,14 @@ function makeTile(tg) {
   t.name = el('h2', { id: `tg-${tg.id}` });
   t.network = el('span', { className: 'dim' });
   t.status = el('div', { className: 'status', role: 'status' });
+  t.left = el('div', { className: 'left', hidden: true });
   t.ptt = el('button', { className: 'ptt', type: 'button' });
   t.ptt.addEventListener('pointerdown', (ev) => {
     if (ev.button !== 0 || ev.ctrlKey || ev.metaKey) return; // Ctrl+click connects
     t.ptt.setPointerCapture(ev.pointerId);
     press(tg.id);
   });
-  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) t.ptt.addEventListener(e, release);
+  for (const e of ['pointerup', 'pointercancel', 'lostpointercapture']) t.ptt.addEventListener(e, letGo);
   t.ptt.addEventListener('contextmenu', (ev) => ev.preventDefault());
   t.pick = el('button', { type: 'button', className: 'pick', title: 'Ctrl+click on the panel does the same' });
   const volume = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: player.volume });
@@ -303,7 +347,7 @@ function makeTile(tg) {
   t.people = el('ul');
   t.root = el('article', { className: 'tile' },
     el('div', { className: 'top' }, t.name, t.pick, t.network),
-    t.status, t.ptt,
+    el('div', { className: 'now' }, t.status, t.left), t.ptt,
     el('div', { className: 'volume' }, el('label', {}, 'Volume ', volume), mute),
     el('h3', {}, 'Radios'), t.noRadios, t.list,
     el('h3', {}, 'Dispatcher terminals'), t.people, t.audio);
@@ -329,6 +373,7 @@ function makeRadio(r) {
 function radioText(r) {
   if (!r.online) return 'offline';
   if (!r.deviceOk) return 'radio interface missing';
+  if (r.timedOut) return 'PTT timeout, muted until the channel clears';
   if (r.transmitting) return 'transmitting';
   if (r.receiving) return 'receiving';
   return 'ready';
@@ -353,6 +398,7 @@ function render() {
   $('me').textContent = state.handle;
   $('to-admin').hidden = $('talk').hidden || !state.manager;
   $('empty').hidden = state.talkgroups.length > 0;
+  $('hint').textContent = `${$('sticky').checked ? 'Press a talk button to talk, and again to stop.' : 'Hold a talk button to talk.'} The space bar talks to every talkgroup marked CONNECTED. Ctrl+click on a panel, or its Connect button, connects more than one.`;
   $('hint').hidden = !state.talkgroups.some((t) => t.canTalk);
   const ids = new Set(state.talkgroups.map((t) => t.id));
   for (const [id, t] of tiles) if (!ids.has(id)) { t.root.remove(); tiles.delete(id); removePlayer(id); }
@@ -381,12 +427,18 @@ function render() {
     else if (pressed?.missed.has(tg.id) && !tg.talker) { kind = 'busy'; text = 'Your call does not get here'; }
     else if (tg.talker && pressed?.ids.includes(tg.id)) { kind = 'busy'; text = `Busy: ${tg.talker}${talkerPlace(tg)}`; }
     else if (tg.talker) { kind = 'receiving'; text = `Receiving: ${tg.talker}${talkerPlace(tg)}`; }
+    else if (tg.radios.some((r) => r.timedOut)) {
+      kind = 'busy';
+      text = tg.radios.filter((r) => r.timedOut).map((r) => `Radio ${r.name} PTT timeout`).join(', ');
+    }
     t.root.className = `tile ${kind}${selected.has(tg.id) ? ' selected' : ''}`;
     t.status.textContent = text;
     t.ptt.hidden = !tg.canTalk;
     t.ptt.disabled = !micReady();
     const several = connected.length > 1 && selected.has(tg.id);
-    t.ptt.textContent = tg.mine ? 'Release to listen' : several ? `Hold to talk to ${connected.length} talkgroups` : 'Hold to talk';
+    const sticky = $('sticky').checked;
+    const to = several ? ` to ${connected.length} talkgroups` : '';
+    t.ptt.textContent = pressed?.sticky ? 'Press to stop talking' : tg.mine ? 'Release to listen' : `${sticky ? 'Press' : 'Hold'} to talk${to}`;
     t.pick.hidden = !tg.canTalk;
     t.pick.textContent = selected.has(tg.id) ? 'CONNECTED' : 'Connect';
     t.pick.setAttribute('aria-label', `${tg.name}: ${t.pick.textContent}`);
@@ -414,6 +466,7 @@ function render() {
     t.noRadios.hidden = tg.radios.length > 0;
     t.people.replaceChildren(...tg.terminals.map(terminalRow));
   }
+  showTimeLeft();
 }
 
 // ---- Signing in ----

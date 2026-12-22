@@ -242,8 +242,9 @@ func (s *Server) housekeeping(ctx context.Context) {
 
 // syncHub makes the hub's talkgroups and parrots follow the configuration.
 func (s *Server) syncHub() {
-	for _, tg := range s.store.State().Talkgroups {
-		if err := s.hub.SetTalkgroup(tg.ID, tg.Network); err != nil {
+	st := s.store.State()
+	for _, tg := range st.Talkgroups {
+		if err := s.hub.SetTalkgroup(tg.ID, tg.Network, time.Duration(st.TalkLimit(tg.ID))*time.Second); err != nil {
 			s.log.Error("could not set up a talkgroup", "talkgroup", tg.Name, "error", err)
 			continue
 		}

@@ -46,6 +46,9 @@ type FromNode struct {
 type Hello struct {
 	Version      string             `json:"version"`
 	Capabilities radio.Capabilities `json:"capabilities"`
+	// MaxTX is the radio's time-out timer in seconds. Older nodes do
+	// not tell it.
+	MaxTX int `json:"maxTx,omitempty"`
 }
 
 // Status is the radio's actual state, sent on every change.
@@ -84,6 +87,9 @@ type NodeSetup struct {
 type RadioSetup struct {
 	ID       string         `json:"id"`
 	Settings radio.Settings `json:"settings"`
+	// TalkLimit is the radio's own talk time limit in seconds, or 0. It can
+	// only make the time-out timer shorter.
+	TalkLimit int `json:"talkLimit,omitempty"`
 }
 
 // NodeState describes a node: what it is, its cards and its radios.

@@ -183,7 +183,7 @@ func (a *Agent) connect(ctx context.Context, client *http.Client) error {
 	for len(a.out) > 0 {
 		<-a.out // left over from the previous connection
 	}
-	a.send(link.FromNode{Hello: &link.Hello{Version: version.Version, Capabilities: a.caps}})
+	a.send(link.FromNode{Hello: &link.Hello{Version: version.Version, Capabilities: a.caps, MaxTX: int(a.keyer.maxTX / time.Second)}})
 	a.log.Info("connected to the control node", "address", a.id.Address)
 
 	ctx, cancel := context.WithCancelCause(ctx)

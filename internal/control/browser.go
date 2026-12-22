@@ -88,7 +88,9 @@ type browser struct {
 	mu     sync.Mutex
 	place  string // typed by the user: a location or a role
 	floors map[string]core.Floor
-	stale  bool // connects again when nobody talks, to get new talkgroups
+	muted  map[string]bool // radios that received for too long
+	ranOut map[string]bool // talkgroups where the time limit ended the user's latest turn
+	stale  bool            // connects again when nobody talks, to get new talkgroups
 	tick   uint64
 	sentAt map[uint64]time.Time
 	// talking has the user's turn in each talkgroup that gets the user's voice.
@@ -150,14 +152,23 @@ type viewState struct {
 }
 
 type viewTalkgroup struct {
-	ID      string      `json:"id"`
-	Name    string      `json:"name"`
-	Network string      `json:"network"`
-	CanTalk bool        `json:"canTalk"`
-	Talker  string      `json:"talker,omitempty"`
-	Mine    bool        `json:"mine,omitempty"`
-	ByRadio bool        `json:"byRadio,omitempty"`
-	Radios  []viewRadio `json:"radios"`
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Network string `json:"network"`
+	CanTalk bool   `json:"canTalk"`
+	Talker  string `json:"talker,omitempty"`
+	Mine    bool   `json:"mine,omitempty"`
+	ByRadio bool   `json:"byRadio,omitempty"`
+	// TalkLimit is how long a call may last, in seconds. While Mine is set, it
+	// is the limit of the user's turn, which later changes do not touch.
+	TalkLimit int `json:"talkLimit"`
+	// TalkLeft is how much of the user's turn is left, in milliseconds. It is
+	// not a clock time, because the user's clock may be wrong.
+	TalkLeft int64 `json:"talkLeftMs,omitempty"`
+	// LimitReached is set when the talk time limit ended the user's latest
+	// turn, until the user presses PTT again.
+	LimitReached bool        `json:"limitReached,omitempty"`
+	Radios       []viewRadio `json:"radios"`
 	// Terminals are the dispatcher terminals connected now, this one included.
 	Terminals []viewTerminal `json:"terminals"`
 }
@@ -175,6 +186,9 @@ type viewRadio struct {
 	ID     string `json:"id"`
 	Name   string `json:"name"`
 	Online bool   `json:"online"`
+	// TimedOut is set while the radio is muted, because it received for longer
+	// than the talk time limit. It ends when the radio's channel clears.
+	TimedOut bool `json:"timedOut,omitempty"`
 	link.Status
 	Channels   int  `json:"channels"`
 	CanChannel bool `json:"canChannel"`
@@ -219,6 +233,8 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		listen:  allowed(s.store.State(), user.ID, store.RightListen),
 		tracks:  map[string]*outTrack{},
 		floors:  map[string]core.Floor{},
+		muted:   map[string]bool{},
+		ranOut:  map[string]bool{},
 		sentAt:  map[uint64]time.Time{},
 		talking: map[string]uint64{},
 		kick:    make(chan struct{}, 1),
@@ -395,14 +411,24 @@ func (b *browser) Audio(talkgroup string, spurt uint64, opus []byte) {
 // FloorChanged implements core.Sink.
 func (b *browser) FloorChanged(talkgroup string, f core.Floor) {
 	b.mu.Lock()
+	before := b.floors[talkgroup]
 	b.floors[talkgroup] = f
 	if spurt, ok := b.talking[talkgroup]; ok && f.Spurt != spurt {
 		// Someone with priority took over, or the time ran out. The user must
 		// press again to talk.
+		b.ranOut[talkgroup] = before.Spurt == spurt && time.Since(before.Since) >= before.Limit
 		b.s.audit(b.user.ID, "stopped talking", b.s.talkgroupName(talkgroup))
 		delete(b.talking, talkgroup)
 	}
 	b.renewIfQuiet()
+	b.mu.Unlock()
+	b.nudge()
+}
+
+// RadioMuted implements core.Sink.
+func (b *browser) RadioMuted(_, member string, muted bool) {
+	b.mu.Lock()
+	b.muted[member] = muted
 	b.mu.Unlock()
 	b.nudge()
 }
@@ -575,11 +601,15 @@ func cleanText(text string) string {
 // is free. It returns the ones that the user cannot talk in now.
 func (b *browser) startTalking(p pttRequest) (denied []deniedInfo) {
 	b.stopTalking("")
+	b.mu.Lock()
+	clear(b.ranOut)
+	b.mu.Unlock()
 	fresh := b.isFresh(p.Tick)
+	limit := b.s.talkLimit(b.s.store.State(), p.all()...)
 	for _, tg := range p.all() {
 		err := errSlow
 		if fresh {
-			err = b.startTurn(tg)
+			err = b.startTurn(tg, limit)
 		}
 		if err != nil {
 			denied = append(denied, deniedInfo{Talkgroup: tg, Reason: err.Error()})
@@ -590,12 +620,31 @@ func (b *browser) startTalking(p pttRequest) (denied []deniedInfo) {
 
 var errSlow = errors.New("the connection is too slow to talk")
 
-func (b *browser) startTurn(tg string) error {
+// talkLimit returns how long a call to the talkgroups may last. The smallest
+// limit wins, also over talkgroups, so that the whole call ends at once.
+func (s *Server) talkLimit(st *store.State, talkgroups ...string) time.Duration {
+	limit := core.MaxTalk
+	for _, tg := range talkgroups {
+		limit = min(limit, time.Duration(st.TalkLimit(tg))*time.Second)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, l := range s.radios {
+		// The node would cut the call anyway, so the user is told beforehand.
+		hello, _ := l.snapshot()
+		if hello.MaxTX > 0 && slices.Contains(talkgroups, l.radio.Talkgroup) {
+			limit = min(limit, time.Duration(hello.MaxTX)*time.Second)
+		}
+	}
+	return limit
+}
+
+func (b *browser) startTurn(tg string, limit time.Duration) error {
 	if !b.s.store.State().Can(b.user.ID, store.RightTalk, tg) {
 		b.s.audit(b.user.ID, "refused to talk", tg)
 		return core.ErrNotAllowed
 	}
-	spurt, err := b.s.hub.Talk(tg, b.id)
+	spurt, err := b.s.hub.Talk(tg, b.id, limit)
 	if err != nil {
 		return err
 	}
@@ -686,6 +735,7 @@ func (b *browser) view() *viewState {
 	for k, f := range b.floors {
 		floors[k] = f
 	}
+	muted, ranOut := maps.Clone(b.muted), maps.Clone(b.ranOut)
 	b.mu.Unlock()
 	for _, id := range b.listen {
 		tg, f := st.Talkgroups[id], floors[id]
@@ -696,11 +746,19 @@ func (b *browser) view() *viewState {
 			ByRadio: f.Spurt != 0 && f.Kind == core.KindRadio,
 			Radios:  []viewRadio{}, Terminals: b.s.terminals(b, tg, f),
 		}
+		limit := f.Limit
+		if vt.Mine {
+			vt.TalkLeft = max(1, (f.Limit - time.Since(f.Since)).Milliseconds())
+		} else {
+			limit = b.s.talkLimit(st, id)
+			vt.LimitReached = ranOut[id]
+		}
+		vt.TalkLimit = int(limit / time.Second)
 		for _, r := range st.Radios {
 			if r.Talkgroup != id {
 				continue
 			}
-			vr := viewRadio{ID: r.ID, Name: r.Name, CanChannel: st.CanRadio(b.user.ID, store.RightChannel, r.ID)}
+			vr := viewRadio{ID: r.ID, Name: r.Name, TimedOut: muted[radioMember(r.ID)], CanChannel: st.CanRadio(b.user.ID, store.RightChannel, r.ID)}
 			b.s.mu.Lock()
 			l := b.s.radios[r.ID]
 			b.s.mu.Unlock()
