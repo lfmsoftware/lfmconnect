@@ -1,13 +1,15 @@
 :root {
   color-scheme: dark;
-  --bg: #12161b; --panel: #1c222a; --line: #333d49; --text: #eef2f6; --dim: #a3afbd;
-  --accent: #4aa3ff; --rx: #35c27a; --tx: #ff5a4f; --busy: #f0b429;
+  --bg: #0b1f3a; --panel: #12294a; --line: #2a4670; --button: #21406b; --edge: #6d87ad; --text: #eef2f6; --dim: #b0bfd3;
+  --accent: #4aa3ff; --rx: #35c27a; --tx: #ff6b61; --busy: #f0b429;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; border-bottom: 1px solid var(--line); }
-header h1 { font-size: 1.1rem; margin: 0; }
+header h1 { font-size: 1.1rem; margin: 0; display: flex; align-items: center; gap: .75rem; }
+/* The picture is square with empty space around it, so the top and bottom are cut off. */
+header img { width: 5.5rem; height: 3rem; margin-left: -.6rem; object-fit: cover; }
 header .space { flex: 1; }
 main { max-width: 72rem; margin: 0 auto; padding: 1rem; }
 h2 { font-size: 1.15rem; margin: 0; }
@@ -18,10 +20,10 @@ h3 { font-size: 1rem; margin: 1.5rem 0 .5rem; }
 .narrow h2 { margin-bottom: .75rem; }
 label { display: block; margin: .75rem 0; }
 label.inline { display: flex; align-items: center; gap: .5rem; margin: .4rem 0; }
-input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid #5c6a7a; border-radius: .4rem; padding: .5rem; width: 100%; }
+input, select, textarea { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--edge); border-radius: .4rem; padding: .5rem; width: 100%; }
 input[type=checkbox], input[type=range] { width: auto; accent-color: var(--accent); }
 textarea { font-family: ui-monospace, monospace; font-size: .85rem; min-height: 6rem; word-break: break-all; }
-button { font: inherit; color: var(--text); background: #2b3541; border: 1px solid #5c6a7a; border-radius: .4rem; padding: .5rem .9rem; cursor: pointer; }
+button { font: inherit; color: var(--text); background: var(--button); border: 1px solid var(--edge); border-radius: .4rem; padding: .5rem .9rem; cursor: pointer; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #06121f; font-weight: 600; }
 button:disabled { opacity: .5; cursor: not-allowed; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
@@ -38,7 +40,12 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .ptt { min-height: 6.5rem; font-size: 1.35rem; font-weight: 700; border-radius: .75rem; touch-action: none; user-select: none; -webkit-user-select: none; }
 .transmitting .ptt { background: var(--tx); border-color: var(--tx); color: #220301; }
 .tile .volume { display: flex; align-items: center; gap: .6rem; margin: 0; }
-.tile .volume input { flex: 1; padding: 0; }
+.tile .volume label { flex: 1; display: flex; align-items: center; gap: .6rem; margin: 0; }
+.tile .volume input { flex: 1; min-width: 0; padding: 0; }
+.mute { padding: .3rem .7rem; } .mute[aria-pressed=true] { background: var(--busy); border-color: var(--busy); color: #241a02; }
+#sound { margin: 0 0 1rem; } summary { cursor: pointer; padding: .3rem 0; }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr)); gap: 0 2rem; }
+.settings input[type=range], .settings meter { display: block; width: 100%; padding: 0; } .settings meter { height: 1.4rem; }
 .tile h3 { margin: .25rem 0 -.4rem; font-size: .85rem; font-weight: 600; color: var(--dim); }
 .tile ul { list-style: none; margin: 0; padding: 0; }
 .tile p { margin: 0; }
@@ -55,7 +62,7 @@ th { color: var(--dim); font-weight: 500; }
 fieldset { border: 1px solid var(--line); border-radius: .5rem; margin: .75rem 0; }
 .qr { background: #fff; padding: .5rem; width: min(18rem, 100%); image-rendering: pixelated; display: block; margin: .75rem 0; }
 code { word-break: break-all; }
-.part { border: 1px dashed #5c6a7a; border-radius: .5rem; padding: .75rem; margin: .75rem 0; font-size: 1.05rem; }
+.part { border: 1px dashed var(--edge); border-radius: .5rem; padding: .75rem; margin: .75rem 0; font-size: 1.05rem; }
 @media print {
   body { background: #fff; color: #000; }
   body.recovery > :not(main), body.recovery .noprint { display: none !important; }

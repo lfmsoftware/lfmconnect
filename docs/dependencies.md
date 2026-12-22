@@ -22,6 +22,11 @@ AndroidX, Jetpack Compose, Kotlin or Google Play services, because those are
 Apache-2.0 or closed. Android's build tools add libraries by themselves
 sometimes, so `android/app/build.gradle.kts` stops the build if there are any.
 
+## Logo
+
+The letters in the logo are outlines from the typeface Inter (SIL Open Font
+License). No font file is included.
+
 ## Development tools
 
 These run during development and are not part of our programs, so their licences

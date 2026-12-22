@@ -1,0 +1,23 @@
+#!/bin/sh
+# Checks the installers. It needs shellcheck, cloud-init, nft and python3.
+set -eu
+cd "$(dirname "$0")"
+shellcheck check.sh node/build-deb.sh node/make-installer.sh node/choose-disk node/finish node/package/take-enrolment
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+cloud-init schema --config-file control/cloud-init.yaml
+
+# The compose file inside cloud-init.yaml must be the same as compose.yaml.
+python3 - "$work" <<'EOF'
+import sys, yaml, pathlib
+files = {f["path"]: f["content"] for f in yaml.safe_load(open("control/cloud-init.yaml"))["write_files"]}
+if files["/etc/lfmconnect/compose.yaml"] != open("control/compose.yaml").read():
+    sys.exit("compose.yaml and cloud-init.yaml differ")
+out = pathlib.Path(sys.argv[1])
+(out / "admin.nft").write_text(files["/etc/lfmconnect/admin-addresses.nft"])
+(out / "control.nft").write_text(files["/etc/nftables.conf"].replace("/etc/lfmconnect/admin-addresses.nft", str(out / "admin.nft")))
+EOF
+nft -c -f "$work/control.nft"
+nft -c -f node/package/nftables.conf
+echo "The installers look right."

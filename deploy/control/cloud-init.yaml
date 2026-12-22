@@ -1,0 +1,183 @@
+#cloud-config
+# LFMconnect control node on a new Debian 13 cloud server.
+#
+# Change the five values marked CHANGE, then paste the whole file as the
+# server's user data (also called cloud config). Do not put passwords or tokens
+# here, because the provider stores this text. Keep your filled-in copy outside
+# the LFMconnect repository.
+
+users:
+  - name: lfmadmin
+    groups: [sudo]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "ssh-ed25519 AAAA-CHANGE-to-your-public-key admin@example.org" # CHANGE
+
+write_files:
+  - path: /etc/lfmconnect/control.env
+    permissions: "0600"
+    content: |
+      # This control node's name. It becomes part of user IDs, so never change it later.
+      # CHANGE
+      LFM_NAME=cn1.lfmconnect.example.org
+      # Web addresses, separated by commas. The first is the one users open.
+      # CHANGE
+      LFM_DOMAINS=lfmconnect.example.org,cn1.lfmconnect.example.org
+      # The address and port that radio nodes connect to.
+      # CHANGE
+      LFM_NODE_HOST=cn1.lfmconnect.example.org:8444
+      # The LFMconnect version to run.
+      LFM_IMAGE=ghcr.io/khuopio/lfm-control:latest
+      LFM_WEB_ADDR=:443
+      LFM_NODE_ADDR=:8444
+      LFM_MEDIA_PORT=8443
+      LFM_SETUP_ADDR=127.0.0.1:8445
+
+  - path: /etc/lfmconnect/admin-addresses.nft
+    content: |
+      # Addresses that may use SSH. Use your own fixed address, such as
+      # 192.0.2.10/32. The value 0.0.0.0/0 allows everyone, still with key only.
+      define admin4 = { 0.0.0.0/0 } # CHANGE
+      define admin6 = { ::/0 }
+
+  - path: /etc/nftables.conf
+    permissions: "0755"
+    content: |
+      #!/usr/sbin/nft -f
+      include "/etc/lfmconnect/admin-addresses.nft"
+      # Replace only our own table, so that the container runtime keeps its rules.
+      table inet lfmconnect
+      delete table inet lfmconnect
+      table inet lfmconnect {
+        chain input {
+          type filter hook input priority filter; policy drop;
+          iif lo accept
+          ct state established,related accept
+          ct state invalid drop
+          meta l4proto { icmp, ipv6-icmp } limit rate 50/second accept
+          udp dport 546 ip6 saddr fe80::/10 accept
+          ip saddr $admin4 tcp dport 22 ct state new limit rate 10/minute burst 10 packets accept
+          ip6 saddr $admin6 tcp dport 22 ct state new limit rate 10/minute burst 10 packets accept
+          tcp dport 443 accept comment "web dispatcher"
+          tcp dport 8444 accept comment "radio nodes"
+          udp dport 8443 accept comment "browser audio"
+        }
+        chain forward {
+          type filter hook forward priority filter; policy drop;
+        }
+      }
+
+  - path: /etc/ssh/sshd_config.d/10-lfmconnect.conf
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      AllowUsers lfmadmin
+      MaxAuthTries 3
+      X11Forwarding no
+      AllowAgentForwarding no
+      # The setup wizard is reached through an SSH tunnel.
+      AllowTcpForwarding local
+      PermitOpen localhost:8445 127.0.0.1:8445
+
+  - path: /etc/sysctl.d/60-lfmconnect.conf
+    content: |
+      # Lets the control node use port 443 without running as root.
+      net.ipv4.ip_unprivileged_port_start = 443
+      net.ipv4.conf.all.rp_filter = 1
+      net.ipv4.conf.all.accept_redirects = 0
+      net.ipv6.conf.all.accept_redirects = 0
+      net.ipv4.conf.all.send_redirects = 0
+      kernel.kptr_restrict = 2
+      kernel.dmesg_restrict = 1
+
+  - path: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+  - path: /etc/apt/apt.conf.d/52lfmconnect
+    content: |
+      // Some security fixes need a restart, which cuts radio links for a minute.
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "03:30";
+
+  - path: /etc/lfmconnect/compose.yaml
+    content: |
+      # Runs one control node. Works with Docker Compose and Podman Compose.
+      # Settings are read from control.env in the same folder.
+      name: lfmconnect
+      services:
+        control:
+          image: ${LFM_IMAGE:?set LFM_IMAGE in control.env}
+          # Host networking lets browser audio see the server's real address, and
+          # keeps the setup wizard reachable only from the server itself.
+          network_mode: host
+          env_file: control.env
+          volumes:
+            - /var/lib/lfmconnect:/data
+          read_only: true
+          cap_drop: [ALL]
+          security_opt: ["no-new-privileges:true"]
+          mem_limit: 1g
+          pids_limit: 200
+          restart: "no" # systemd restarts it
+          stop_grace_period: 10s
+          logging:
+            driver: none # systemd keeps the log
+
+  - path: /etc/systemd/system/lfm-control.service
+    content: |
+      [Unit]
+      Description=LFMconnect control node
+      After=docker.service network-online.target nftables.service
+      Wants=network-online.target
+      Requires=docker.service
+      StartLimitIntervalSec=0
+
+      [Service]
+      WorkingDirectory=/etc/lfmconnect
+      ExecStart=/usr/bin/docker compose --env-file control.env up --no-log-prefix --abort-on-container-exit
+      ExecStop=/usr/bin/docker compose --env-file control.env down
+      Restart=always
+      RestartSec=5
+
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /usr/local/sbin/lfm-update
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Fetches the version named in /etc/lfmconnect/control.env and starts it.
+      set -eu
+      cd /etc/lfmconnect
+      docker compose --env-file control.env pull
+      systemctl restart lfm-control
+      docker image prune -f >/dev/null
+      echo "Running. Follow the log with: journalctl -fu lfm-control"
+
+package_update: true
+package_upgrade: true
+packages:
+  - ca-certificates
+  - docker.io
+  - docker-cli
+  - docker-compose
+  - nftables
+  - unattended-upgrades
+
+runcmd:
+  - [systemctl, enable, --now, nftables]
+  - [systemctl, restart, nftables]
+  - [sysctl, --system]
+  - [install, -d, -m, "0700", -o, "10001", -g, "10001", /var/lib/lfmconnect]
+  - [systemctl, daemon-reload]
+  - [systemctl, try-restart, ssh]
+  - [systemctl, enable, --now, --no-block, lfm-control]
+
+# Restart if the upgrade needs it, for example for a new kernel.
+power_state:
+  mode: reboot
+  condition: "test -e /var/run/reboot-required"

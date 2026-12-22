@@ -1,0 +1,42 @@
+[Unit]
+Description=LFMconnect radio node
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=lfm-node
+Group=lfm-node
+SupplementaryGroups=audio
+StateDirectory=lfmconnect
+StateDirectoryMode=0700
+EnvironmentFile=-/etc/lfmconnect/node.env
+Environment=LFM_DATA=/var/lib/lfmconnect LFM_ENROL_FILE=/var/lib/lfmconnect/enrol.txt
+# Runs as root: takes over an enrolment file that the installer left behind.
+ExecStartPre=+/usr/lib/lfmconnect/take-enrolment
+ExecStart=/usr/bin/lfm-node $LFM_OPTIONS
+Restart=always
+RestartSec=5
+
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

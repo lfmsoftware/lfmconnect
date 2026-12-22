@@ -74,3 +74,42 @@ jobs:
           check-latest: true
       - name: Known vulnerabilities in our code and dependencies
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+  installers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Check the scripts and settings
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends cloud-init nftables shellcheck
+          sudo deploy/check.sh
+      - name: Build the control node image and start it
+        run: |
+          docker build -q -f deploy/control/Dockerfile -t lfm-control .
+          docker run --rm --read-only lfm-control -version
+      - name: Install the radio node package on Debian 13
+        run: |
+          deploy/node/build-deb.sh amd64
+          deploy/node/build-deb.sh arm64
+          docker run --rm -v "$PWD/dist:/dist:ro" debian:13 sh -ec '
+            apt-get update -q
+            apt-get install -yq --no-install-recommends /dist/lfm-node_*_amd64.deb
+            lfm-node -version
+            id lfm-node
+            test -L /etc/systemd/system/multi-user.target.wants/lfm-node.service
+            apt-get install -yq --no-install-recommends systemd
+            systemd-analyze verify lfm-node.service'
+      - name: The packages used by cloud-init.yaml exist on Debian 13
+        run: |
+          docker run --rm debian:13 sh -ec '
+            apt-get update -q
+            apt-get install -yq --no-install-recommends docker.io docker-cli docker-compose nftables unattended-upgrades
+            docker compose version'

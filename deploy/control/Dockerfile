@@ -1,0 +1,20 @@
+# The control node as a container. Build it from the top folder:
+#   docker build -f deploy/control/Dockerfile -t lfm-control .
+FROM --platform=$BUILDPLATFORM golang:1.27-trixie AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG TARGETOS TARGETARCH VERSION=dev
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath \
+    -ldflags "-s -w -X github.com/khuopio/lfmconnect/internal/version.Version=$VERSION" \
+    -o /lfm-control ./cmd/lfm-control
+
+# Nothing but the program and the public CA list, which it needs to reach
+# Let's Encrypt.
+FROM scratch
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+COPY --from=build /lfm-control /lfm-control
+USER 10001:10001
+ENV LFM_DATA=/data
+ENTRYPOINT ["/lfm-control"]
