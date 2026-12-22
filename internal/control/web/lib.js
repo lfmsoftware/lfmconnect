@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Small helpers shared by the pages.
 
 export const $ = (id) => document.getElementById(id);

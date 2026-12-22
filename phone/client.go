@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Package phone is the shared core of the phone apps: it signs in to a control
 // node, keeps the live connection, and handles the talk rules and the audio.
 //

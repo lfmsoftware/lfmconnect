@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // The microphone, the speaker and the volume levels of this computer.
 //
 // The microphone goes through a level control into one track that lasts as long

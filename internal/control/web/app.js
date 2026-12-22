@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 import { $, el, api, say, onSubmit } from './lib.js';
 import { showAdmin } from './admin.js';
 import { addPlayer, micReady, micTrack, removePlayer, setQuiet, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';

@@ -1,4 +1,7 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
 # Makes a USB installer that turns an x86-64 computer into a radio node.
 #
 #   deploy/node/make-installer.sh -i debian-13-amd64-netinst.iso \
@@ -9,7 +12,7 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 usage() {
-	sed -n '2,8s/^# \{0,1\}//p' "$0" >&2
+	sed -n '5,11s/^# \{0,1\}//p' "$0" >&2
 	exit 2
 }
 iso='' deb='' enrol='' name=lfm-node out=lfm-node-installer.iso

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Package radio defines the driver interface that every radio interface card
 // implements. The rest of the system never needs to know which card is in use.
 package radio

@@ -51,7 +51,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
 
 ## Licence
 
-LFMconnect will be released under the GNU GPL. The version is not chosen yet, so
-there is no licence file. It will be added before the first public release.
+Copyright © 2026 Kauto Huopio OH2LFM.
 
-Copyright Kauto Huopio OH2LFM.
+LFMconnect is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License as published by the Free Software
+Foundation, either version 2 of the License, or (at your option) any later
+version.
+
+LFMconnect is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the [GNU General Public License](LICENSE) for more
+details.
+
+This covers everything in this repository, unless a file says otherwise. The
+Gradle start scripts in `android/` are the work of others, under Apache-2.0.
+[Dependencies and licences](docs/dependencies.md) lists what our programs
+contain from others.

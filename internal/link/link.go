@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 // Package link holds the messages that a radio node and a control node send
 // each other, and the code that enrols a radio node.
 //
