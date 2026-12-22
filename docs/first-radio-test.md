@@ -49,7 +49,7 @@ The card's connector has these pins:
 | 7 | "PC OK", low while the USB connection works | From the card |
 | 8, 9 | Ground | |
 
-The pins are from the RIM-Lite **V2** drawing. If your card has another version printed on it, tell the manager before you connect anything.
+The pins are from the RIM-Lite **V2** drawing. The card also has three lights: **HB** for USB traffic, **PC_OK** for a working program, and **PTT**. On the card, find the solder bridge marked **SJ1**. It must be open, because closing it turns off the card's own safety circuit. If your card has another version printed on it, tell the manager before you connect anything.
 
 On a loose connector, join pins 3 and 5, and put a 10 kΩ resistor between pins 2 and 6. The card then hears itself. Leave space for the multimeter on pins 5 and 8.
 
@@ -93,7 +93,7 @@ The manager chooses **Add a radio** on the node, and:
 - chooses the card, and the kind **Repeater Builder RIM-Lite**
 - leaves the levels at 50 % and 10 %, and the squelch line at **low (usual)**
 
-The page now shows **Squelch closed**, and a sound level that hardly moves.
+The page now shows **Squelch closed**, and a sound level that hardly moves. The **PC_OK** light should be on. If it is not, the card will not key the radio at all. Write that down, and stop here.
 
 ### 5. Test it with the plug
 
@@ -102,12 +102,11 @@ Measure the voltage between pins 5 and 8. Expect a few volts. Then the manager c
 | What | Expected |
 | --- | --- |
 | Pin 5 | Falls to nearly 0 V, and returns at the end |
+| The card | The **PTT** light is on |
 | The page | **Squelch open** and **TRANSMITTING** |
 | The page | The received sound rises clearly |
 
 The manager can raise the transmit level and turn the card's receive potentiometer up or down with you until the sound peaks at about −12 dB.
-
-**Measure** the DC voltage between pins 2 and 8 while nothing is transmitted, and write it down. It decides whether the cable needs a capacitor.
 
 ### 6. Pull the plug
 
@@ -118,7 +117,7 @@ The manager opens the dispatcher page and holds the talk button. While it is hel
 
 ### 7. Does the card release the radio by itself?
 
-This is the most important step. The card should have a circuit, a *missing pulse detector*, that turns PTT off when the program stops working. Watch the voltage on pin 5. The manager holds the talk button, so that pin 5 is low, and you freeze the program:
+This is the most important step. The card has a circuit, a *missing pulse detector*, that watches the USB traffic light and cuts PTT about 1.1 seconds after it stops blinking. That is how we read the drawing. Watch the voltage on pin 5 and the **PC_OK** light. The manager holds the talk button, so that pin 5 is low, and you freeze the program:
 
 ```sh
 sudo systemctl kill -s STOP lfm-node
@@ -128,8 +127,8 @@ Measure how long it takes until pin 5 goes high:
 
 | Time | Meaning |
 | --- | --- |
-| Under 1 second | The card did it. This is what we hope for |
-| About 3 to 6 seconds | The card did not do it. The Pi noticed the frozen program and released PTT. The radio must then not be left alone |
+| Up to 2 seconds, and **PC_OK** goes out | The card did it. This is what we hope for |
+| About 4 to 6 seconds | The card did not do it. The Pi noticed the frozen program and released PTT. The radio must then not be left alone |
 | Longer, or never | **Stop the test here.** Do not connect a radio |
 
 The program starts again by itself in about 10 seconds. Do the step three times.
@@ -148,15 +147,16 @@ This cable is for the Motorola **CM360** and its 16-pin accessory connector on t
 
 | Card pin | Through | CM360 pin | Signal |
 | --- | --- | --- | --- |
-| 5 | Directly | 3 | PTT. The radio pulls it to 3.3 V, and low means transmit |
-| 2 | 4.7 kΩ resistor and a 1 µF or larger capacitor in series | 2 | Microphone audio. The input is 500 Ω and very sensitive: 80 mV gives 60 % of full deviation |
+| 5 | **Schottky diode**, such as BAT85 or 1N5817, with its band (cathode) towards the card | 3 | PTT. The radio pulls it to 3.3 V, and low means transmit |
+| 2 | 4.7 kΩ resistor | 2 | Microphone audio. The input is 500 Ω and very sensitive: 80 mV gives 60 % of full deviation |
 | 6 | Directly | 11 | Receive audio, 330 or 660 mV |
 | 3 | Directly | 8 | Squelch. The pin does what the radio has been programmed to do |
 | 8 and 9 | Directly | 7 | Ground |
 
 - **Never connect CM360 pin 1, 9, 13, 15 or 16.** Pins 1, 15 and 16 are a loudspeaker output that must not touch ground, 13 carries 13.8 V, and 9 is the emergency input. Pin 4 carries battery voltage. Put tape or sleeving on any wire that ends there.
 - The resistor weakens the card's output to about a tenth. Without it, the radio is easily driven into distortion.
-- You may leave out the capacitor only if step 5 showed less than 0.1 V DC on pin 2, both with the plug and on the radio's own pin 2. If you are not sure, use it. An electrolytic one has its plus side towards the higher voltage.
+- **Do not leave out the diode.** While the card has no power, for example when the Pi is off or the USB plug is out, the card itself draws current from the PTT line. We calculate that the line falls to about 0.75 V, and the radio transmits below about 0.66 V. That is too close. The diode adds about 0.3 V. An ordinary silicon diode adds too much, so that the radio might not transmit at all.
+- The card has its own capacitors in the audio lines, so the cable needs none.
 - **Pin 8 must be programmed** in the radio's programming software (CPS) as an output that shows that the channel is busy or the carrier is detected, active low. Set the receive audio on pin 11 to the filtered kind that is muted by the squelch, if the software offers it.
 
 Check the finished cable with the multimeter: every connection in the table, and no connection between neighbouring pins.
@@ -181,10 +181,11 @@ If the squelch is the wrong way round, the manager changes **While the radio rec
 ### 10. Transmit for the first time
 
 1. Turn the radio off. Connect the PTT wire. Check that the dummy load is on.
-2. The manager sets the transmit level to **10 %**.
-3. Turn the radio on. **It must not transmit now.** If it does, turn it off, and stop.
-4. Tune the second receiver to the channel, some metres away. Keep your hand on the radio's switch.
-5. The manager chooses **Test transmission**. The radio transmits a tone for 5 seconds and stops.
+2. **Unplug the card's USB cable, and then turn the radio on.** It must not transmit. **Measure** CM360 pin 3 to pin 7: it should be well above 0.66 V, about 1 V. If it is under 0.9 V, turn the radio off, and stop. Turn the radio off and connect the USB cable again.
+3. The manager sets the transmit level to **10 %**.
+4. Turn the radio on. **It must not transmit now.** If it does, turn it off, and stop.
+5. Tune the second receiver to the channel, some metres away. Keep your hand on the radio's switch.
+6. The manager chooses **Test transmission**. The radio transmits a tone for 5 seconds and stops. **Measure** pin 3 meanwhile: it should be under 0.5 V.
 
 If it does not stop by itself, turn it off, and stop the test.
 
@@ -215,14 +216,15 @@ Computer (Pi 4 or 5, memory):
 
  3. Card found (yes/no):
  5. Pin 5 at rest / transmitting (V):
-    Pin 2 DC (V):
+    PC_OK light on (yes/no). SJ1 open (yes/no):
     Test plug worked (yes/no):
  6. Worked again after unplugging (yes/no). PTT stayed off (yes/no):
  7. Frozen program, seconds until PTT went off, 3 times:
     Killed program, seconds:
  9. CM360 pin 8 in silence / during a call (V):
     Receive level and potentiometer used:
-10. Radio stayed off at power-on (yes/no). Tone stopped by itself (yes/no):
+10. CM360 pin 3 with USB unplugged / at rest / transmitting (V):
+    Radio stayed off at power-on (yes/no). Tone stopped by itself (yes/no):
 11. Transmit level used, and deviation if measured:
     Resistor used:
 12. Words cut at the beginning or end:
@@ -251,6 +253,6 @@ Anything strange, with the time:
 
 ## Sources
 
-- RIM-Lite V2 schematic, dated 3 May 2020, and product page, Repeater Builder (`repeater-builder.com`). Read as text only: the drawing itself has not been checked.
+- RIM-Lite V2 schematic, dated 3 May 2020, and product page, Repeater Builder (`repeater-builder.com`). Its maker has also published a cable for the Motorola Maxtrac and GM300, which have a similar 16-pin connector. It uses the same pins for PTT, voice, receive audio and ground, but an active-high squelch line on pin 12.
 - Motorola *CM Series Basic Service Manual*, the accessory connector's pin table and audio levels.
 - C-Media CM119 data sheet, for the control lines.

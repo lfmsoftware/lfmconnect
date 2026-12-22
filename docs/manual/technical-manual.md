@@ -320,7 +320,7 @@ The end that must be protected makes the ticks and measures their age with its o
 | The control node stops, or its link to the radio node is lost | The radio node misses fresh beats | At most about 0.8 s |
 | The radio node loses its connection and notices it | The radio node releases PTT | At once |
 | The interface card stops delivering audio | The radio node releases PTT, if the card still obeys | 0.8 s |
-| The interface card is unplugged | The card loses its power, and PTT with it. The radio node keeps that turn off the air even if the card returns | At once |
+| The interface card is unplugged | The card loses its power. An unpowered RIM-Lite still pulls a radio's PTT line down part of the way, so [its cable](../first-radio-test.md) needs a diode. The radio node keeps that turn off the air even if the card returns | At once |
 | A user talks for too long | The control node | 3 minutes |
 | A radio transmits for too long | The radio node's time-out timer | 2 minutes, unless changed |
 | The radio's signal disappears | The control node hears no audio from it | 0.3 s |
@@ -340,9 +340,9 @@ A radio whose own call was cut must be quiet for 0.3 seconds before it can take 
 | The whole program hangs | The program no longer reports to systemd, which kills it and then releases PTT (`WatchdogSec`) | About 5 s |
 | Only the card hangs, so that PTT cannot be released | The program notices it after 2 s and stops reporting on purpose. Then the same happens | 6 to 7 s. Calculated from the code, not measured |
 | The whole computer hangs | The hardware watchdog restarts the computer, if it has one | Up to about 30 s and the restart |
-| Any of these, with a card that has its own missing pulse detector | The card itself | Not measured yet |
+| Any of these, with a card that has its own missing pulse detector | The card itself | About 1.1 s for the RIM-Lite V2, calculated from its drawing. Not measured yet |
 
-The last row is the one to rely on at a real site, because it needs no software. The RIM-Lite is sold with such a detector. We have not seen it work yet, so test it before you leave a radio unattended: see [First test with a real radio](../first-radio-test.md).
+The last row is the one to rely on at a real site, because it needs no software. The RIM-Lite has such a detector, which watches the chip's USB traffic light. A solder bridge on the card, SJ1, turns it off when closed. We have not seen it work yet, so test it before you leave a radio unattended: see [First test with a real radio](../first-radio-test.md).
 
 ### Network types stay apart
 
@@ -452,7 +452,7 @@ The radio interface has three layers, so that a new card needs as little new cod
 - **PTT** is the chip's output GPIO 3, on when high. It is released when a card is opened and when it is closed.
 - **Squelch (COS)** is the chip's volume-down input and tone (CTCSS) its volume-up input. The driver reads them every 40 ms. Usually a low line means that the radio receives. A setting turns that around for the squelch. The tone input is read but not used yet.
 - **Received sound** comes from the microphone input. **Transmitted sound** leaves on the left channel, and the right one stays silent. The card's own path from microphone to loudspeaker is muted.
-- **The loudspeaker stream runs all the time**, with silence between transmissions. If the program hangs, Linux stops the stream within 0.1 seconds. We expect the RIM-Lite's missing pulse detector to follow this stream.
+- **The loudspeaker stream runs all the time**, with silence between transmissions. If the program hangs, Linux stops the stream within 0.1 seconds. The USB traffic then ends, which is what the RIM-Lite's missing pulse detector waits for.
 - **At the start of a transmission** the driver collects 3 frames before it plays them, so that small network delays are not heard. The sound leaves the card 130 to 140 ms after PTT. At the end, sound that is still waiting is dropped, because PTT is already released.
 
 **Levels.** The receive and transmit level, 0 to 100 %, set the card's own volume controls. A new radio starts at 50 % and 10 %. The management page shows the received sound, whether the squelch is open or not. A **test transmission** is a 1 kHz tone at half of full scale for 5 seconds. It uses the same heartbeats and keyer as speech, is refused while the radio is in use, ends if somebody talks, and is written in the audit log.
