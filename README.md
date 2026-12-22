@@ -41,8 +41,10 @@ The Android app is built separately. See [android/README.md](android/README.md).
 | `android/` | The Android app |
 | `deploy/control/` | Installing a control node (container) |
 | `deploy/node/` | Installing a radio node (Debian) |
-| `docs/` | Developer documentation |
+| `docs/` | Technical manual, user guides and design documents |
 
+The [technical manual](docs/manual/technical-manual.md) explains how everything
+works inside, with all settings, ports and limits.
 Phone apps and other clients follow the [client interface](docs/client-interface.md).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before making changes.
