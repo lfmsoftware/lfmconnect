@@ -10,6 +10,7 @@
     <string name="signing_in">Signing in…</string>
     <string name="sign_out">Sign out</string>
     <string name="signed_out">You have been signed out. Sign in again to listen.</string>
+    <string name="sign_in_ends">Your sign-in ends on %s. Sign out and in again before that, or the phone stops listening.</string>
     <string name="fill_in">Fill in the address, your name and your password.</string>
 
     <string name="certificate_title">Unknown certificate</string>
