@@ -92,6 +92,9 @@ ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
 
+The control node starts only after the next step. Until then its log repeats
+`unauthorized`, which is expected.
+
 While the LFMconnect repository is private, the server must sign in once to
 fetch the program. Make a GitHub token (classic) with only the `read:packages`
 right, and paste it when asked for the password:

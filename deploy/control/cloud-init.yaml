@@ -138,8 +138,11 @@ write_files:
 
       [Service]
       WorkingDirectory=/etc/lfmconnect
-      ExecStart=/usr/bin/docker compose --env-file control.env up --no-log-prefix --abort-on-container-exit
-      ExecStop=/usr/bin/docker compose --env-file control.env down
+      # "compose up" puts terminal codes in front of every line on Debian 13, and
+      # the system log then hides the text. "compose run" does not.
+      ExecStartPre=-/usr/bin/docker rm --force lfm-control
+      ExecStart=/usr/bin/docker compose --env-file control.env run --rm --no-TTY --name lfm-control control
+      ExecStop=/usr/bin/docker stop lfm-control
       Restart=always
       RestartSec=5
 
