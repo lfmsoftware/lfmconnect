@@ -18,6 +18,9 @@ rules are in [CONTRIBUTING.md](../CONTRIBUTING.md#dependencies-and-licences).
 The packages that these bring along are MIT or BSD too. Checked on 22 December
 2026, for everything that is compiled into the two programs and the Android app.
 
+The control node image has the licence texts in `/licences`, and the radio node
+package in `/usr/share/doc/lfm-node`. `deploy/licences.sh` collects them.
+
 The Android app adds gomobile's connecting code (golang.org/x/mobile,
 BSD-3-Clause) and nothing else. It uses only what is part of Android itself: no
 AndroidX, Jetpack Compose, Kotlin or Google Play services, because those are

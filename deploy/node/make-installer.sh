@@ -1,5 +1,5 @@
 #!/bin/sh
-# SPDX-FileCopyrightText: 2026 Kauto Huopio OH2LFM
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # Makes a USB installer that turns an x86-64 computer into a radio node.
