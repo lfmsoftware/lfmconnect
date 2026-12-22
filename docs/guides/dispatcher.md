@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.6 · 22 December 2026 · Kauto Huopio OH2LFM
 
 As a dispatcher you listen to talkgroups, talk to them and change radio channels. You need only a computer with a web browser and a headset. You can also use an Android phone as a mobile dispatcher terminal.
 
@@ -45,7 +45,7 @@ Do not write the password where others could find it. A password manager is the 
 
 ## Start listening
 
-1. Open the web address of your cluster, for example `https://lfmconnect.example.org`.
+1. Open the web address of your cluster, for example `https://lfmconnect.example.com`.
 2. Sign in with your email or cluster handle and your password. Leave the one-time code empty, unless you use an authenticator app.
 3. Choose **Start listening**.
 4. When the browser asks to use the microphone, allow it. The microphone is sent only while you hold a talk button.
@@ -159,7 +159,7 @@ The app is a mobile dispatcher terminal for phones with Android 8 or newer. It k
 **Sign in**
 
 1. If you have a new invitation, first open its link in a web browser and choose your password. The app cannot do this.
-2. Open the app. Type the web address of your cluster, for example `lfmconnect.example.org`, your email or cluster handle, and your password. Fill in the one-time code only if you use an authenticator app.
+2. Open the app. Type the web address of your cluster, for example `lfmconnect.example.com`, your email or cluster handle, and your password. Fill in the one-time code only if you use an authenticator app.
 3. Choose **Sign in**. Allow the microphone, so that you can talk, and notifications, so that you see if listening stops.
 
 If the app shows **Unknown certificate**, choose **Cancel** and ask the control node admin. Continue only if they confirm the code on the screen.

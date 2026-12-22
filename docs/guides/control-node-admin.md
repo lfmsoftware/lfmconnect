@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
@@ -24,7 +24,7 @@ You need:
 
 - An account with a cloud provider, or your own server. Two processor cores and 4 GB of memory are plenty.
 - An SSH key pair.
-- A domain name whose DNS records you can edit. The examples use `lfmconnect.example.org` for users and `cn1.lfmconnect.example.org` for the control node.
+- A domain name whose DNS records you can edit. The examples use `lfmconnect.example.com` for users and `cn1.lfmconnect.example.com` for the control node.
 - The file `cloud-init.yaml` from the project's `deploy/control` folder.
 - The cluster manager at hand, for the last step.
 
@@ -41,7 +41,7 @@ Copy `cloud-init.yaml` and change the values marked `CHANGE`:
 | SSH public key | Your own public key. Password sign-in is turned off |
 | `LFM_NAME` | The control node's permanent name |
 | `LFM_DOMAINS` | The users' address first, then the control node's own name |
-| `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.org:8444` |
+| `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.com:8444` |
 | `admin4` | The network addresses that may use SSH |
 
 Do not put passwords in the file, because the provider stores it. Keep your copy private and out of the project's repository.
@@ -70,7 +70,7 @@ Point both names to the server: an A record for IPv4, and an AAAA record if the 
 Wait a few minutes, then connect:
 
 ```sh
-ssh lfmadmin@cn1.lfmconnect.example.org
+ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
 
@@ -86,7 +86,7 @@ sudo lfm-update
 The setup page can be reached only from the server itself. Open a tunnel from the computer that the cluster manager will use, and leave it open:
 
 ```sh
-ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.org
+ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.com
 ```
 
 In the same window, find the newest one-time link:

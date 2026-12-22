@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.5 · 22 December 2026 · Kauto Huopio OH2LFM
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
@@ -61,7 +61,7 @@ Then put the three recovery key parts in three different places. Tell someone yo
 
 ## Sign in
 
-1. Open your cluster's web address, for example `https://lfmconnect.example.org`.
+1. Open your cluster's web address, for example `https://lfmconnect.example.com`.
 2. Type your email or cluster handle, your password and the one-time code from your app.
 3. Choose **Start listening**, then **Management**.
 

@@ -1,6 +1,6 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.24 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.25 · 22 Dec 2026 · Kauto Huopio OH2LFM
 
 ## Vision and goals
 
@@ -362,9 +362,9 @@ On the Wyse 3040, the radio node computer considerations document lists the BIOS
 
 **Cloud trust.** A cloud provider can technically access the server and its disk. This is acceptable for tests. Before production, at least one control node should run on hardware the organisation controls, and the provider’s backups should be switched on together with regular exports of the event log.
 
-**Deployment details stay out of the design (decided).** The design documents and the repository describe LFMconnect in general. Anything that belongs to an actual cluster, such as its domain names, node names, chosen providers or addresses, is kept in that cluster’s own deployment configuration. Examples here use example.org.
+**Deployment details stay out of the design (decided).** The design documents and the repository describe LFMconnect in general. Anything that belongs to an actual cluster, such as its domain names, node names, chosen providers or addresses, is kept in that cluster’s own deployment configuration. Examples here use the dummy domain `example.com`.
 
-**Names.** Each cluster chooses its own domain, for example lfmconnect.example.org for users, with numbered control node names under it such as cn1.lfmconnect.example.org. Passkeys are registered with the user domain as the relying party, so the same passkey works on the main address and on every control node’s own name.
+**Names.** Each cluster chooses its own domain, for example lfmconnect.example.com for users, with numbered control node names under it such as cn1.lfmconnect.example.com. Passkeys are registered with the user domain as the relying party, so the same passkey works on the main address and on every control node’s own name.
 
 **A front proxy such as Cloudflare’s free plan (option to consider, not decided).** A proxy in front of the user web address can absorb attacks, but the free plan has limits that shape how it can be used:
 
@@ -372,7 +372,7 @@ On the Wyse 3040, the radio node computer considerations document lists the BIOS
 |---|---|
 | Proxied records carry only HTTP and HTTPS | The web UI and its WebSocket signalling can be proxied. WebRTC audio (UDP), radio node links and links between control nodes cannot, and go direct |
 | UDP proxying needs Spectrum, which is not on the free plan | Audio always goes straight to the control nodes |
-| The free edge certificate covers only first-level subdomains | lfmconnect.example.org is covered when proxied. cn1.lfmconnect.example.org is not, so control node names stay DNS-only with their own certificates |
+| The free edge certificate covers only first-level subdomains | lfmconnect.example.com is covered when proxied. cn1.lfmconnect.example.com is not, so control node names stay DNS-only with their own certificates |
 | The proxy decrypts the traffic it carries | Sign-in and management traffic would be visible to the proxy operator. Management actions stay safe because they are signed by the person’s own key, but the privacy and GDPR review must cover it |
 | The server’s address is still visible through the direct links | The proxy does not hide the control nodes, so their own firewalls and rate limits stay essential |
 | The proxy itself can fail | The apps know every control node’s own name and fall back to them directly, so a proxy outage never stops radio traffic |
