@@ -429,3 +429,50 @@ func TestPhonesStaySignedInForLonger(t *testing.T) {
 		}
 	}
 }
+
+func TestNewTalkgroupDoesNotCutATurn(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	addDispatcher(t, s, "bo")
+	anna, bo := dialDispatcher(t, s, "anna"), dialDispatcher(t, s, "bo")
+	anna.ptt(true)
+	eventually(t, "anna may talk", func() bool { return anna.talkgroup().Mine })
+	err := s.store.Commit("test", store.Change{AddTalkgroup: &store.Talkgroup{ID: "new", Name: "New", Network: store.NetworkRHA68}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	connected := func() int {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return len(s.browsers)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if !anna.talkgroup().Mine || bo.talkgroup().Talker == "" || connected() != 2 {
+		t.Error("the turn was cut")
+	}
+	anna.ptt(false)
+	eventually(t, "both get to connect again", func() bool { return connected() == 0 })
+}
+
+func TestDisablingAUserEndsTheirSignIns(t *testing.T) {
+	s, _ := startServer(t)
+	addDispatcher(t, s, "anna")
+	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
+		ID: "chief", Name: "Chief", Email: "chief@example.com", Phone: "1", Handle: "chief", TOTPSecret: []byte("x"),
+		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightClusterManager}},
+	}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	token := testSession(t, s, "anna")
+	for _, disabled := range []string{"true", "false"} {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"user":"anna","disabled":`+disabled+`}`))
+		s.disableUser(w, r, s.store.State().Users["chief"])
+		if w.Code != http.StatusOK {
+			t.Fatalf("%d %s", w.Code, w.Body)
+		}
+	}
+	if _, ok := s.sessions.Get(token); ok {
+		t.Error("the old sign-in works again after the user was enabled")
+	}
+}

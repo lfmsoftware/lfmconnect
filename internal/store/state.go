@@ -113,10 +113,10 @@ func (s *State) Can(userID string, r Right, talkgroup string) bool {
 	return ok && s.holds(userID, r, tg.Network, scopeTalkgroup+tg.ID)
 }
 
-// CanRadio is like Can, for a radio.
+// CanRadio is like Can, for a radio. Grants on the radio's talkgroup count too.
 func (s *State) CanRadio(userID string, r Right, radio string) bool {
 	rd, ok := s.Radios[radio]
-	return ok && s.holds(userID, r, rd.Network, scopeRadio+rd.ID)
+	return ok && (s.holds(userID, r, rd.Network, scopeRadio+rd.ID) || s.Can(userID, r, rd.Talkgroup))
 }
 
 func (s *State) holds(userID string, r Right, network, scope string) bool {

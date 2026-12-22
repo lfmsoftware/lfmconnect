@@ -56,7 +56,8 @@ From the client:
 | `place` | Text: this terminal's location or role, for example `"Station 2"` or `"Shift leader"` |
 
 The control node closes the connection after 5 seconds without a message. It
-also closes it when the user's talkgroups change. Connect again after a second
+also closes it when the user's talkgroups change: at once when one is taken
+away, and when nobody is talking if one is added. Connect again after a second
 or two in both cases, and check `/api/session` first.
 
 ### State

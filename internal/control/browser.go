@@ -82,6 +82,7 @@ type browser struct {
 	mu     sync.Mutex
 	place  string // typed by the user: a location or a role
 	floors map[string]core.Floor
+	stale  bool // connects again when nobody talks, to get new talkgroups
 	tick   uint64
 	sentAt map[uint64]time.Time
 	talkTo string
@@ -370,6 +371,7 @@ func (b *browser) FloorChanged(talkgroup string, f core.Floor) {
 		b.s.audit(b.user.ID, "stopped talking", b.s.talkgroupName(talkgroup))
 		b.talkTo, b.spurt = "", 0
 	}
+	b.renewIfQuiet()
 	b.mu.Unlock()
 	b.nudge()
 }
@@ -388,11 +390,32 @@ func (b *browser) stateChanged(st *store.State) {
 		b.cancel(errors.New("the user is disabled"))
 	} else if len(u.InviteHash) > 0 {
 		b.cancel(errors.New("the user's password was reset"))
-	} else if !slices.Equal(b.listen, listenable(st, b.user.ID)) {
-		b.cancel(errors.New("the user's talkgroups changed"))
+	} else if now := listenable(st, b.user.ID); !slices.Equal(b.listen, now) {
+		if slices.ContainsFunc(b.listen, func(tg string) bool { return !slices.Contains(now, tg) }) {
+			b.cancel(errTalkgroups) // lost access ends at once
+		}
+		b.mu.Lock()
+		b.stale = true
+		b.renewIfQuiet()
+		b.mu.Unlock()
 	}
 	b.nudge()
 }
+
+// renewIfQuiet closes a stale connection, but never in the middle of a turn.
+// The caller holds b.mu.
+func (b *browser) renewIfQuiet() {
+	for _, f := range b.floors {
+		if f.Spurt != 0 {
+			return
+		}
+	}
+	if b.stale {
+		b.cancel(errTalkgroups)
+	}
+}
+
+var errTalkgroups = errors.New("the user's talkgroups changed")
 
 func (b *browser) send(ctx context.Context, m toBrowser) error {
 	data, err := json.Marshal(m)
