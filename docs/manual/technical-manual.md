@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.8 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.9 · 22 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to each radio and is the only thing that can key its transmitter. This manual explains how they work inside.
 
-**What it describes.** The control node and radio node as they are after release 0.1.3, and Android app 0.1.1. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.1.3. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -436,6 +436,8 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 - **Signed out by a manager.** The app stops the sound and the service, forgets the sign-in and shows a notification.
 - **Certificates.** Only a debug build can accept a control node's own test certificate, and it shows the fingerprint first.
 - **Connecting again** starts after 1 to 2 seconds and backs off to 15 to 30 seconds.
+- **About**, on the sign-in screen and under the talkgroups, shows the version, the copyright, the licence notice, the address of the source code and the licences of everything in the app.
+- **Version.** From the first release after 0.1.3, the app has the same version number as the release.
 
 ## Installation: what is set up
 
@@ -601,7 +603,7 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | Job | Checks |
 | --- | --- |
 | `test` | Tests with the race detector, and builds for both processor types |
-| `android` | Builds the app and runs Android's checks |
+| `android` | Builds the app, runs Android's checks and signs a release build with a throwaway key |
 | `lint` | golangci-lint |
 | `vulnerabilities` | Known security problems in our code and dependencies |
 | `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
@@ -618,10 +620,10 @@ The tests use the simulated radio. They cover the safety rules from end to end: 
 
 All of LFMconnect, this manual included, is under the GNU General Public License, version 2 or any later version, unless a file says otherwise. The Gradle start scripts in `android/` are the work of others, under Apache-2.0. The licence came after release 0.1.3.
 
-- `LICENSE` in the repository holds the full text. The files name the copyright holder and the licence in two lines at their start, and a test (`internal/version/notice_test.go`) fails if they are missing. It does not check documents, pictures and most of the Android app.
+- `LICENSE` in the repository holds the full text. The files name the copyright holder and the licence in two lines at their start, and a test (`internal/version/notice_test.go`) fails if they are missing. It does not check documents and pictures.
 - Every web page has a line at the bottom with the copyright and the licence. It opens to show the full notice and the address of the source code. `-version` prints the same facts.
 - The container has the text in `/LICENSE`. The `lfm-node` package has a notice in `/usr/share/doc/lfm-node/copyright`.
-- `docs/dependencies.md` lists the libraries of others that the programs use. `deploy/licences.sh` collects their licence texts during the build, and a missing text stops it. They are in `/licences` in the container and in `/usr/share/doc/lfm-node/libraries.txt` in the package.
+- `docs/dependencies.md` lists the libraries of others that the programs use. `deploy/licences.sh` collects their licence texts during the build, and a missing text stops it. They are in `/licences` in the container and in `/usr/share/doc/lfm-node/libraries.txt` in the package. The app shows them under About, Licences.
 
 ## Limits and plans
 
