@@ -1,6 +1,6 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.26 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.28 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 ## Vision and goals
 
@@ -79,6 +79,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | Dispatcher UI: each talkgroup is a panel (a dedicated area of the screen) showing its radios and other dispatcher terminals. Dispatcher terminals show a manually entered location or role name to other dispatchers; no GPS position at this stage |
 | 22 Dec 2026 | Phone sign-ins last 30 days for ordinary dispatchers, 12 hours with admin rights. Control node admins can end a user’s sign-in and connection at once |
 | 22 Dec 2026 | Network type TEST for test nets. Parrot test terminal that plays heard audio back into a talkgroup |
+| 22 Dec 2026 | Dispatchers may talk to several talkgroups with one press, also across network types, with the talk right in each. Busy talkgroups are skipped and shown; received sound is silenced while talking to more than one |
 
 ## System architecture
 
@@ -480,7 +481,9 @@ Every radio node and every talkgroup belongs to exactly one **network type**, su
 
 - **User permission bits:** each user account holds a bit per network type (RHA68, HAM, TEST, others later). Cluster managers can change these and other rights of existing users at any time. A user sees and joins only talkgroups of the types they hold.
 
-- **Dispatcher consoles:** a dispatcher with several bits can watch several networks side by side, but each PTT goes into one talkgroup of one type.
+- **Talking to several talkgroups at once (decided):** a dispatcher may talk to several talkgroups with one press, also of different network types. It needs only the talk right in each talkgroup. This is not a cross-connect: only the dispatcher’s own voice goes to all of them, and audio from one talkgroup never reaches another. A busy talkgroup is left out and shown as such. While the dispatcher talks to more than one talkgroup, received sound on their terminal is silenced, so their microphone cannot carry one network into another.
+
+- **Dispatcher consoles:** a dispatcher with several bits can watch several networks side by side, and each PTT goes into the talkgroups the dispatcher has selected. That is usually one, or several as described above, but no audio ever passes from one talkgroup to another.
 
 - **Enforced in three places:** config validation refuses a mixed talkgroup or patch; the mixer checks the type of every member at runtime and drops anything that does not match; and every refusal is logged. A bug in one layer does not open a path.
 
