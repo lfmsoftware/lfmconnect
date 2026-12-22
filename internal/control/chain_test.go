@@ -56,7 +56,7 @@ func startServer(t *testing.T) (*Server, context.CancelFunc) {
 		t.Fatal(err)
 	}
 	boss := store.User{
-		ID: "boss", Name: "Boss", Email: "boss@example.org", Phone: "1", Handle: "boss", RHA68Handle: "R1",
+		ID: "boss", Name: "Boss", Email: "boss@example.com", Phone: "1", Handle: "boss", RHA68Handle: "R1",
 		TOTPSecret: auth.RandomToken(20), Networks: []string{store.NetworkRHA68},
 	}
 	for _, c := range []store.Change{
@@ -345,13 +345,13 @@ func TestEnrolmentRefusesAnImpostor(t *testing.T) {
 
 func TestManagementNeedsSignInAndRights(t *testing.T) {
 	s, _ := startServer(t)
-	plain := store.User{ID: "plain", Name: "P", Email: "p@example.org", Phone: "1", Handle: "plain", Networks: nil}
+	plain := store.User{ID: "plain", Name: "P", Email: "p@example.com", Phone: "1", Handle: "plain", Networks: nil}
 	if err := s.store.Commit("test", store.Change{AddUser: &plain}, nil); err != nil {
 		t.Fatal(err)
 	}
 	h := s.webHandler()
 	call := func(cookie, origin string) int {
-		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "https://example.org/api/admin/talkgroups",
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "https://example.com/api/admin/talkgroups",
 			strings.NewReader(`{"name":"X","network":"RHA68"}`))
 		if cookie != "" {
 			r.AddCookie(&http.Cookie{Name: sessionCookie, Value: cookie}) //nolint:gosec // a request cookie has no attributes

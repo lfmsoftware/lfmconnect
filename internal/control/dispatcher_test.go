@@ -31,7 +31,7 @@ func addDispatcher(t *testing.T, s *Server, handle string) {
 		t.Fatal(err)
 	}
 	u := store.User{
-		ID: handle, Name: handle, Email: handle + "@example.org", Phone: "1", Handle: handle,
+		ID: handle, Name: handle, Email: handle + "@example.com", Phone: "1", Handle: handle,
 		RHA68Handle: "R-" + handle, PasswordHash: hash, Networks: []string{store.NetworkRHA68},
 		Grants: []store.Grant{
 			{Scope: store.ScopeCluster, Right: store.RightListen},
@@ -328,7 +328,7 @@ func TestNewInvitationEndsTheOldPassword(t *testing.T) {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(`{"user":"anna"}`))
 	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
-		ID: "chief", Name: "Chief", Email: "chief@example.org", Phone: "1", Handle: "chief", TOTPSecret: []byte("x"),
+		ID: "chief", Name: "Chief", Email: "chief@example.com", Phone: "1", Handle: "chief", TOTPSecret: []byte("x"),
 		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightClusterManager}},
 	}}, nil); err != nil {
 		t.Fatal(err)
@@ -398,7 +398,7 @@ func TestPhonesStaySignedInForLonger(t *testing.T) {
 	}
 	secret := auth.RandomToken(20)
 	if err := s.store.Commit("test", store.Change{AddUser: &store.User{
-		ID: "chief", Name: "Chief", Email: "chief@example.org", Phone: "1", Handle: "chief", TOTPSecret: secret, PasswordHash: hash,
+		ID: "chief", Name: "Chief", Email: "chief@example.com", Phone: "1", Handle: "chief", TOTPSecret: secret, PasswordHash: hash,
 		Grants: []store.Grant{{Scope: store.ScopeCluster, Right: store.RightRadioNodeManager}},
 	}}, nil); err != nil {
 		t.Fatal(err)

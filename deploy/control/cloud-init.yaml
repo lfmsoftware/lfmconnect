@@ -13,7 +13,7 @@ users:
     sudo: "ALL=(ALL) NOPASSWD:ALL"
     lock_passwd: true
     ssh_authorized_keys:
-      - "ssh-ed25519 AAAA-CHANGE-to-your-public-key admin@example.org" # CHANGE
+      - "ssh-ed25519 AAAA-CHANGE-to-your-public-key admin@example.com" # CHANGE
 
 write_files:
   - path: /etc/lfmconnect/control.env
@@ -21,13 +21,13 @@ write_files:
     content: |
       # This control node's name. It becomes part of user IDs, so never change it later.
       # CHANGE
-      LFM_NAME=cn1.lfmconnect.example.org
+      LFM_NAME=cn1.lfmconnect.example.com
       # Web addresses, separated by commas. The first is the one users open.
       # CHANGE
-      LFM_DOMAINS=lfmconnect.example.org,cn1.lfmconnect.example.org
+      LFM_DOMAINS=lfmconnect.example.com,cn1.lfmconnect.example.com
       # The address and port that radio nodes connect to.
       # CHANGE
-      LFM_NODE_HOST=cn1.lfmconnect.example.org:8444
+      LFM_NODE_HOST=cn1.lfmconnect.example.com:8444
       # The LFMconnect version to run.
       LFM_IMAGE=ghcr.io/khuopio/lfm-control:latest
       LFM_WEB_ADDR=:443

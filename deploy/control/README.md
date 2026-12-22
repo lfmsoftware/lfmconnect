@@ -10,7 +10,7 @@ addresses do not belong here.
 ## You need
 
 - An account with a cloud provider, and an SSH key pair.
-- A domain name whose DNS you can edit. Below it is `lfmconnect.example.org`.
+- A domain name whose DNS you can edit. Below it is `lfmconnect.example.com`.
 - An authenticator app on your phone, and a printer or paper for the recovery
   key.
 
@@ -42,7 +42,7 @@ a web proxy.
 Wait a few minutes for the first start, then connect:
 
 ```sh
-ssh lfmadmin@cn1.lfmconnect.example.org
+ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
 
@@ -61,7 +61,7 @@ The setup wizard can only be reached from the server itself, so open a tunnel
 from your own computer and leave it running:
 
 ```sh
-ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.org
+ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.com
 ```
 
 In that same session, find the one-time link and open it in your browser:
