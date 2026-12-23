@@ -60,6 +60,11 @@
     <string name="radio_timeout">Radio %s PTT timeout</string>
     <string name="radio_ready">ready</string>
     <string name="channel">Channel %d</string>
+    <string name="channel_tactical">%1$s (%2$s)</string>
+    <string name="channel_choice">%1$d: %2$s</string>
+    <string name="channel_simplex">%1$s, %2$s MHz</string>
+    <string name="channel_listen_only">%1$s, %2$s MHz, listening only</string>
+    <string name="channel_duplex">%1$s, receives %2$s, transmits %3$s MHz</string>
     <string name="channel_of">Channel of %s</string>
     <string name="volume">Volume</string>
     <string name="volume_of">Volume of %s</string>
