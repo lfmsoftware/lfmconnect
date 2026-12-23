@@ -4,11 +4,27 @@ Distributed RoIP controller infrastructure: small radio nodes connect radios to
 a control cluster, and people listen, talk and manage from a web browser or an
 Android phone.
 
-**Status:** early development. One control node, simulated radios and the web
-dispatcher work together. The first real radio interface card, the Repeater
-Builder RIM-Lite, has a driver that has not been tried with real hardware yet: see
-[First test with a real radio](docs/first-radio-test.md). Try the rest with
-[the test setup](docs/test-setup.md).
+> [!WARNING]
+> **This is an early test version. Do not rely on it for real radio traffic,
+> least of all in an emergency.**
+>
+> - **No real radio has been tried yet.** The software has been tested only with
+>   simulated radios. The driver for the first real interface card, the Repeater
+>   Builder RIM-Lite, has never been used with a real card. The
+>   [first test with a real radio](docs/first-radio-test.md) must be done on a
+>   dummy load.
+> - **Passkeys are missing.** Everyone signs in with a password, and managers
+>   also with a one-time code.
+> - **You cannot reset a forgotten password yourself.** A cluster manager has to
+>   send a new invitation. There can be only one cluster manager, and nothing
+>   accepts the recovery key yet, so a manager who loses access cannot get back in.
+> - **There is only one control node.** If it stops, everything stops.
+> - **Nobody outside the project has reviewed its security.**
+>
+> The technical manual lists [what is missing](docs/manual/technical-manual.md#limits-and-plans).
+
+You can try it without a radio: follow [the test setup](docs/test-setup.md).
+You are responsible for having the licences that your radios need.
 
 ## Parts
 
