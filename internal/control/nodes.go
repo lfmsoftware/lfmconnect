@@ -48,7 +48,8 @@ func (s *Server) nodeHandler() http.Handler {
 
 func (s *Server) enrolNode(w http.ResponseWriter, r *http.Request) {
 	ip := s.clientIP(r)
-	if !s.limiter.Allow("enrol|"+ip, time.Now()) {
+	try := "enrol|" + networkOf(ip)
+	if !s.limiter.Try(time.Now(), try) {
 		http.Error(w, "too many tries, wait a while", http.StatusTooManyRequests)
 		return
 	}
@@ -74,7 +75,6 @@ func (s *Server) enrolNode(w http.ResponseWriter, r *http.Request) {
 			return nil
 		})
 	if errors.Is(err, errBadEnrolment) {
-		s.limiter.Failed("enrol|"+ip, time.Now())
 		s.log.Warn("refused an enrolment", "node", req.NodeID, "from", ip)
 		http.Error(w, err.Error(), http.StatusForbidden)
 		return
@@ -84,6 +84,7 @@ func (s *Server) enrolNode(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the control node could not save the enrolment", http.StatusInternalServerError)
 		return
 	}
+	s.limiter.Succeeded(try)
 	s.log.Info("radio node enrolled", "node", req.NodeID, "from", ip)
 	writeJSON(w, link.EnrolResponse{Certificate: cert.Raw})
 }
@@ -108,6 +109,7 @@ func (s *Server) nodeCert(w http.ResponseWriter, r *http.Request) (nodeID string
 		http.Error(w, "this radio node is not accepted", http.StatusForbidden)
 		return "", nil, false
 	}
+	s.nodeNetworks.Store(networkOf(s.clientIP(r)), true)
 	return nodeID, keyHash, true
 }
 

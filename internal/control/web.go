@@ -171,34 +171,41 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	}
 	now := time.Now()
 	ip := s.clientIP(r)
-	keys := []string{"login|" + ip + "|" + strings.ToLower(strings.TrimSpace(req.Name)), "login|" + ip}
-	for _, k := range keys {
-		if !s.limiter.Allow(k, now) {
-			fail(w, http.StatusTooManyRequests, "Too many tries. Wait a while and try again.")
-			return
-		}
+	network := networkOf(ip)
+	places := s.signInPlaces
+	if s.knownUser(network) {
+		places = s.knownPlaces
+	}
+	select {
+	case places <- struct{}{}:
+		defer func() { <-places }()
+	default:
+		fail(w, http.StatusServiceUnavailable, "Too many people are signing in right now. Try again in a moment.")
+		return
+	}
+	name := cleanLine(req.Name, maxSignInName)
+	keys := []string{"login|" + network + "|" + strings.ToLower(name), "login|" + network}
+	if !s.limiter.Try(now, keys...) {
+		fail(w, http.StatusTooManyRequests, "Too many tries. Wait a while and try again.")
+		return
 	}
 	u, found := s.store.State().FindUser(req.Name)
 	ok := auth.CheckPassword(req.Password, u.PasswordHash) && found && !u.Disabled
+	why := ""
 	if ok && len(u.TOTPSecret) > 0 {
-		ok = s.totp.Check(u.ID, u.TOTPSecret, req.Code, now)
+		ok, why = s.checkCode(u, req.Code, network, now)
 	}
 	if !ok {
-		for _, k := range keys {
-			s.limiter.Failed(k, now)
-		}
-		s.audit("unknown", "sign-in failed", req.Name+" from "+ip)
+		s.audit("unknown", "sign-in failed", name+" from "+ip+why)
 		fail(w, http.StatusUnauthorized, "The name, password or one-time code is wrong. If you use an authenticator app, wait for a new code.")
 		return
 	}
-	for _, k := range keys {
-		s.limiter.Succeeded(k)
-	}
+	s.limiter.Succeeded(keys...)
 	device := cleanText(req.Device)
 	if device == "" {
 		device = "Web browser"
 	}
-	token, sess, err := s.sessions.Create(u.ID, device, req.Phone)
+	token, sess, err := s.sessions.Create(u.ID, device, network, req.Phone)
 	if err != nil {
 		s.log.Error("could not save a sign-in", "error", err)
 		fail(w, http.StatusInternalServerError, "The sign-in could not be saved.")
@@ -212,6 +219,23 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	})
 	s.audit(u.ID, "signed in", device+" from "+ip)
 	writeJSON(w, map[string]any{"expires": expires})
+}
+
+// checkCode checks a one-time code after the right password, and tells the audit
+// log why it failed. Wrong codes are also counted for the user, whatever network
+// they come from. Only somebody with the password can fill that count, and it
+// does not apply where the user has signed in before, so it cannot keep the real
+// user out there. The answer to the client never tells that the password is right.
+func (s *Server) checkCode(u store.User, code, network string, now time.Time) (ok bool, why string) {
+	key := "code|" + u.ID
+	if !s.sessions.Known(network, u.ID) && !s.limiter.Try(now, key) {
+		return false, ": right password, but too many wrong one-time codes"
+	}
+	if !s.totp.Check(u.ID, u.TOTPSecret, code, now) {
+		return false, ": right password, wrong one-time code"
+	}
+	s.limiter.Succeeded(key)
+	return true, ""
 }
 
 // endSession ends a sign-in and drops its live connections, which also ends a

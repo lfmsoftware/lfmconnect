@@ -27,6 +27,8 @@ type Session struct {
 	Device  string    `json:"device"`
 	Phone   bool      `json:"phone,omitempty"`
 	Created time.Time `json:"created"`
+	// Network is where the user signed in. Older sessions have none.
+	Network string `json:"network,omitempty"`
 }
 
 // Expires says when the session ends. Only the phones of users without
@@ -70,9 +72,12 @@ func NewSessions(disk SessionDisk) (*Sessions, error) {
 }
 
 // Create starts a session and returns its secret token.
-func (s *Sessions) Create(user, device string, phone bool) (string, Session, error) {
+func (s *Sessions) Create(user, device, network string, phone bool) (string, Session, error) {
 	token := RandomToken(32)
-	v := Session{ID: hex.EncodeToString(RandomToken(8)), User: user, Device: device, Phone: phone, Created: time.Now().UTC()}
+	v := Session{
+		ID: hex.EncodeToString(RandomToken(8)), User: user, Device: device, Network: network, Phone: phone,
+		Created: time.Now().UTC(),
+	}
 	b, err := json.Marshal(v)
 	if err != nil {
 		return "", Session{}, err
@@ -125,6 +130,19 @@ func (s *Sessions) Active(id string) bool {
 	return false
 }
 
+// Known reports whether a user has signed in from a network and not signed out
+// again. An empty user means any user.
+func (s *Sessions) Known(network, user string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, v := range s.m {
+		if v.Network == network && network != "" && (user == "" || v.User == user) {
+			return true
+		}
+	}
+	return false
+}
+
 // End ends one session. It reports false if there is no such session.
 func (s *Sessions) End(id string) (bool, error) {
 	n, err := s.end(func(v Session) bool { return v.ID == id })
@@ -160,8 +178,9 @@ func (s *Sessions) end(which func(Session) bool) (int, error) {
 // Limiter slows down password guessing. After a few failures for a key, tries
 // are refused for a time that doubles with each further failure.
 type Limiter struct {
-	mu sync.Mutex
-	m  map[string]failures
+	mu      sync.Mutex
+	m       map[string]failures
+	cleaned time.Time
 }
 
 type failures struct {
@@ -174,39 +193,45 @@ const (
 	maxLockout = 15 * time.Minute
 )
 
-// Allow reports whether a try may go ahead now.
-func (l *Limiter) Allow(key string, now time.Time) bool {
+// Try reports whether a try may go ahead now. It counts as a failure under every
+// key until Succeeded is called, so that simultaneous tries cannot slip through.
+// A refused try is not counted.
+func (l *Limiter) Try(now time.Time, keys ...string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return !now.Before(l.m[key].until)
-}
-
-// Failed records a failed try.
-func (l *Limiter) Failed(key string, now time.Time) {
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	for _, k := range keys {
+		if now.Before(l.m[k].until) {
+			return false
+		}
+	}
 	if l.m == nil {
 		l.m = map[string]failures{}
 	}
-	if len(l.m) > 10_000 {
+	if len(l.m) > 10_000 && now.Sub(l.cleaned) > time.Minute {
+		l.cleaned = now
 		for k, f := range l.m {
 			if now.Sub(f.until) > maxLockout {
 				delete(l.m, k)
 			}
 		}
 	}
-	f := l.m[key]
-	f.count++
-	f.until = now
-	if over := f.count - freeTries; over >= 0 {
-		f.until = now.Add(min(maxLockout, time.Second<<min(over, 10)))
+	for _, k := range keys {
+		f := l.m[k]
+		f.count++
+		f.until = now
+		if over := f.count - freeTries; over >= 0 {
+			f.until = now.Add(min(maxLockout, time.Second<<min(over, 10)))
+		}
+		l.m[k] = f
 	}
-	l.m[key] = f
+	return true
 }
 
 // Succeeded forgets earlier failures.
-func (l *Limiter) Succeeded(key string) {
+func (l *Limiter) Succeeded(keys ...string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	delete(l.m, key)
+	for _, k := range keys {
+		delete(l.m, k)
+	}
 }
