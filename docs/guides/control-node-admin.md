@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.17 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.18 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -210,7 +210,7 @@ sudo lfm-token-check
 
 ### Install the server's newest commands
 
-`lfm-update` replaces only the control node program. Release 0.5.1 brings `lfm-token-check`, and **the release after 0.5.1** brings `lfm-backup`. After you have updated to each of them, install the server's newest commands. Do it on a new server too:
+`lfm-update` replaces only the control node program. Release 0.5.1 brings `lfm-token-check`, and release 0.6.0 brings `lfm-backup`. After you have updated to each of them, install the server's newest commands. Do it on a new server too:
 
 ```sh
 sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
@@ -225,7 +225,7 @@ One command makes a backup and shows the state of all backups:
 sudo lfm-backup
 ```
 
-**Release 0.5.1 and older ones do not have it.** With a newer release, [install the server's newest commands](#install-the-servers-newest-commands) first, if the server does not know it.
+**Release 0.5.1 and older ones do not have it.** With release 0.6.0 or newer, [install the server's newest commands](#install-the-servers-newest-commands) first, if the server does not know it.
 
 - **What is saved:** the LFMconnect program that is running, its settings, and all data, such as users, radios and the cluster's private key. The server's GitHub token is not saved.
 - **The newest 10 backups are kept** in `/var/backups/lfmconnect`. When the eleventh is complete, the oldest is deleted.
