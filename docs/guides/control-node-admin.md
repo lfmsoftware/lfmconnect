@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.16 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.17 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -168,7 +168,7 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 
 ## Update LFMconnect
 
-1. Make a backup with `sudo lfm-backup`.
+1. Make a backup with `sudo lfm-backup`. In release 0.5.1 and older, [make it by hand](#make-a-backup-in-release-051-or-older).
 2. Tell the dispatchers.
 3. Set the wanted version in the `LFM_IMAGE` line of `/etc/lfmconnect/control.env`.
 4. Run `sudo lfm-update`.
@@ -187,7 +187,7 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 
 **You cannot always go back to an older release.** The way back is then the backup from step 1.
 
-- **The release after 0.5.0** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
+- **Release 0.5.1** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
 - **Release 0.4.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.
 - **Release 0.3.0** brings real radio interface cards. Once somebody has added a radio node or changed a radio there, the control node cannot go back to 0.2.0 or older. Afterwards, each radio needs an interface card, so tell the radio node admin before you update.
 - **Release 0.1.2.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
@@ -210,7 +210,7 @@ sudo lfm-token-check
 
 ### Install the server's newest commands
 
-`lfm-update` replaces only the control node program. After you have updated to a release newer than 0.5.0, install the server's newest commands once, also on a new server. This brings `lfm-backup`, and on older servers `lfm-token-check`:
+`lfm-update` replaces only the control node program. Release 0.5.1 brings `lfm-token-check`, and **the release after 0.5.1** brings `lfm-backup`. After you have updated to each of them, install the server's newest commands. Do it on a new server too:
 
 ```sh
 sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
@@ -225,7 +225,7 @@ One command makes a backup and shows the state of all backups:
 sudo lfm-backup
 ```
 
-It comes with releases after 0.5.0. If the server does not know it, [install the server's newest commands](#install-the-servers-newest-commands) first.
+**Release 0.5.1 and older ones do not have it.** With a newer release, [install the server's newest commands](#install-the-servers-newest-commands) first, if the server does not know it.
 
 - **What is saved:** the LFMconnect program that is running, its settings, and all data, such as users, radios and the cluster's private key. The server's GitHub token is not saved.
 - **The newest 10 backups are kept** in `/var/backups/lfmconnect`. When the eleventh is complete, the oldest is deleted.
@@ -242,9 +242,21 @@ ssh lfmadmin@cn1.lfmconnect.example.com "sudo tar c -C /var/backups lfmconnect" 
 
 **Anyone with a copy could pretend to be your cluster**, so never keep one unencrypted. Also keep your filled-in settings file.
 
+### Make a backup in release 0.5.1 or older
+
+This stops the control node for a moment, so tell the dispatchers first:
+
+```sh
+sudo systemctl stop lfm-control
+sudo sh -c 'umask 077; tar czf /root/lfm-backup.tar.gz -C /var/lib lfmconnect'
+sudo systemctl start lfm-control
+```
+
+Move the file to an encrypted disk away from the server. To restore it, stop the control node, move `/var/lib/lfmconnect` aside, run `sudo tar xzpf lfm-backup.tar.gz -C /var/lib` in the folder of the file, and start the control node again with the release that made the backup.
+
 ## Restore
 
-To go back on the same server, start from step 3. The backups are already there.
+These steps are for backups made with `lfm-backup`. To go back on the same server, start from step 3. The backups are already there.
 
 1. Install a new server with the same settings file, so that the control node keeps its name. Make sure the old server is off. Never run two copies of the same control node.
 2. Copy `lfm-backups.tar` to the new server and unpack it:

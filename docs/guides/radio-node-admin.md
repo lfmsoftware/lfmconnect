@@ -1,6 +1,6 @@
 # LFMconnect: radio node admin guide
 
-Version 0.9 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.10 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A radio node is a small computer next to one or more radios. It connects them to
 
 **About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes the release that comes after 0.5.0. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes release 0.5.1. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
