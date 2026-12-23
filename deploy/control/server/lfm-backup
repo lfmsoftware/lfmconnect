@@ -1,0 +1,318 @@
+#!/usr/bin/python3 -I
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Backs up this control node: the program, its settings and its data.
+
+  sudo lfm-backup          make a backup, keep the newest 10, and show them all
+  sudo lfm-backup status   only show them
+
+Each backup is a folder in /var/backups/lfmconnect:
+
+  files.tar.gz   settings and data, with their paths from the top of the disk
+  image.tar.gz   the program, as a container image for "docker load"
+  info.json      when it was made, and of what
+  SHA256SUMS     checksums, for "sha256sum -c"
+
+Backups of the same program share one image.tar.gz on the disk (a hard link).
+"""
+import contextlib
+import fcntl
+import gzip
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+
+STORE = pathlib.Path("/var/backups/lfmconnect")
+ROOT = pathlib.Path("/")
+DATA = "var/lib/lfmconnect"
+SETTINGS = "etc/lfmconnect/control.env"
+# Everything on the server that belongs to LFMconnect, besides the data.
+SYSTEM_FILES = [
+    "etc/lfmconnect",
+    "etc/nftables.conf",
+    "etc/ssh/sshd_config.d/10-lfmconnect.conf",
+    "etc/sysctl.d/60-lfmconnect.conf",
+    "etc/apt/apt.conf.d/20auto-upgrades",
+    "etc/apt/apt.conf.d/52lfmconnect",
+    "etc/systemd/system/lfm-*",
+    "usr/local/sbin/lfm-*",
+]
+CONTAINER = "lfm-control"
+KEEP = 10
+SPARE = 500 * 10**6  # disk space that a backup must leave free
+NAME = re.compile(r"\d{8}-\d{6}-[\w.+-]+")
+CONTENTS = ["files.tar.gz", "image.tar.gz", "info.json"]
+
+
+def docker(*args):
+    result = subprocess.run(["docker", *args], capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"docker {args[0]}: {result.stderr.strip()}")
+    return result.stdout.strip()
+
+
+def container():
+    """Returns the control node's container, or None if there is none."""
+    try:
+        found = json.loads(docker("container", "inspect", CONTAINER))[0]
+    except RuntimeError as e:
+        if "no such container" in str(e).lower():
+            return None
+        raise
+    return found if found["State"]["Running"] else None
+
+
+def configured_image():
+    """Returns the version that control.env asks for."""
+    value = ""
+    for line in (ROOT / SETTINGS).read_text(encoding="utf-8").splitlines():
+        if line.startswith("LFM_IMAGE="):
+            value = line.partition("=")[2].strip().strip("'\"")
+    if not value:
+        raise RuntimeError(f"LFM_IMAGE is missing from {ROOT / SETTINGS}")
+    return value
+
+
+def find_program():
+    """Returns the image to save, its ID, and a warning or None."""
+    wanted = configured_image()
+    running = container()
+    if running is None:
+        return wanted, json.loads(docker("image", "inspect", wanted))[0]["Id"], None
+    name, image_id = running["Config"]["Image"], running["Image"]
+    try:
+        named_id = json.loads(docker("image", "inspect", name))[0]["Id"]
+    except RuntimeError:
+        named_id = None
+    if named_id != image_id:
+        # The name now belongs to another version, so it would save the wrong one.
+        return image_id, image_id, (f"a newer {name} was downloaded but not started. The backup holds the "
+                                    "version that is running, without its name")
+    if name != wanted:
+        return name, image_id, f"control.env asks for {wanted}, but {name} is running and was backed up"
+    return name, image_id, None
+
+
+def program_version(image_id):
+    text = docker("run", "--rm", "--network=none", "--read-only", image_id, "-version")
+    return text.split()[1]  # "lfm-control v0.5.0 (commit ...)"
+
+
+@contextlib.contextmanager
+def held_still():
+    """Pauses the control node, so that its files belong together. Yields a list
+    that receives the length of the pause."""
+    took = []
+    if container() is None:
+        yield took
+        return
+    start = time.monotonic()
+    try:
+        docker("pause", CONTAINER)
+        yield took
+    finally:
+        # Nothing may stop us before the control node runs again.
+        handlers = {s: signal.signal(s, signal.SIG_IGN) for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)}
+        try:
+            for attempt in range(5):
+                now = container()
+                if now is None or not now["State"]["Paused"]:
+                    break
+                try:
+                    docker("unpause", CONTAINER)
+                except RuntimeError as e:
+                    print(e, file=sys.stderr)
+                    time.sleep(1)
+            else:
+                print("WARNING: the control node is still paused. Run: sudo systemctl restart lfm-control",
+                      file=sys.stderr)
+        finally:
+            took.append(time.monotonic() - start)
+            for s, handler in handlers.items():
+                signal.signal(s, handler)
+
+
+def sha256(path):
+    with open(path, "rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def folder_size(path):
+    return sum(p.lstat().st_size for p in path.rglob("*"))
+
+
+def size_text(n):
+    return f"{n / 1e9:.1f} GB" if n >= 1e9 else f"{n / 1e6:.1f} MB"
+
+
+class Backup:
+    def __init__(self, path, sums):
+        """Reads and checks one backup. sums remembers the checksums of files that
+        several backups share."""
+        self.path = path
+        self.made = datetime.strptime(path.name[:15], "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
+        self.info = {}
+        self.fault = None
+        try:
+            expected = {}
+            for line in (path / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+                digest, name = line.split("  ", 1)
+                expected[name] = digest
+            for name in CONTENTS:
+                inode = (path / name).stat().st_ino
+                if inode not in sums:
+                    sums[inode] = sha256(path / name)
+                if sums[inode] != expected.get(name):
+                    raise ValueError(f"{name} has changed")
+            self.info = json.loads((path / "info.json").read_text(encoding="utf-8"))
+        except FileNotFoundError as e:
+            self.fault = f"{pathlib.Path(e.filename).name} is missing"
+        except (OSError, ValueError) as e:
+            self.fault = str(e)
+        self.size = folder_size(path)
+
+
+def read_store():
+    """Returns all backups, oldest first."""
+    sums = {}
+    return [Backup(p, sums) for p in sorted(STORE.iterdir()) if NAME.fullmatch(p.name) and p.is_dir()]
+
+
+def save_image(name, image_id, earlier, target):
+    """Saves the program, or links to an earlier backup's copy of it."""
+    for b in reversed(earlier):
+        if not b.fault and (b.info.get("image"), b.info.get("image_id")) == (name, image_id):
+            os.link(b.path / "image.tar.gz", target)
+            return
+    with subprocess.Popen(["docker", "image", "save", name], stdout=subprocess.PIPE) as save:
+        with gzip.open(target, "wb", compresslevel=1) as f:
+            shutil.copyfileobj(save.stdout, f, 1 << 20)
+    if save.returncode != 0:
+        raise RuntimeError("the program could not be saved")
+
+
+def check_space(name, image_id, earlier):
+    need = 2 * folder_size(ROOT / DATA)  # the copy, and the packed copy
+    if not any(b.info.get("image_id") == image_id and not b.fault for b in earlier):
+        need += json.loads(docker("image", "inspect", name))[0]["Size"]
+    free = shutil.disk_usage(STORE).free
+    if free < need + SPARE:
+        raise RuntimeError(f"not enough disk space: {size_text(free)} is free, and a backup needs up to "
+                           f"{size_text(need)} and must leave {size_text(SPARE)}. Nothing was changed")
+
+
+def make_backup():
+    earlier = read_store()
+    name, image_id, warning = find_program()
+    version = program_version(image_id)
+    check_space(name, image_id, earlier)
+    print(f"Backing up LFMconnect {version} ...", flush=True)
+
+    new = STORE / ".new"
+    new.mkdir(mode=0o700)
+    save_image(name, image_id, earlier, new / "image.tar.gz")
+
+    copy = new / "copy"
+    (copy / DATA).parent.mkdir(parents=True)
+    with held_still() as pause:
+        subprocess.run(["cp", "-a", ROOT / DATA, copy / DATA], check=True)
+    folder = re.sub(r"[^\w.+-]", "_", version)
+    while (final := STORE / f"{(made := datetime.now(timezone.utc)):%Y%m%d-%H%M%S}-{folder}").exists():
+        time.sleep(0.1)  # two backups in one second
+
+    system = sorted({str(p.relative_to(ROOT)) for pattern in SYSTEM_FILES for p in ROOT.glob(pattern)})
+    subprocess.run(["tar", "--numeric-owner", "-czf", new / "files.tar.gz", "-C", copy, DATA, "-C", ROOT, *system],
+                   check=True)
+    shutil.rmtree(copy)
+
+    info = {"made": made.isoformat(timespec="seconds"), "version": version, "image": name, "image_id": image_id}
+    if warning:
+        info["warning"] = warning
+    (new / "info.json").write_text(json.dumps(info, indent=2) + "\n", encoding="utf-8")
+    (new / "SHA256SUMS").write_text("".join(f"{sha256(new / f)}  {f}\n" for f in CONTENTS), encoding="utf-8")
+    os.sync()
+    new.rename(final)
+
+    # Only now, when the new one is complete, may old ones go. The new one stays
+    # even if the clock was set back and it looks old.
+    old = [b.path for b in earlier]
+    for path in old[:max(0, len(old) + 1 - KEEP)]:
+        shutil.rmtree(path)
+        print(f"Deleted the oldest: {path.name}")
+    print(f"Done: {final}")
+    if pause:
+        print(f"The control node was held still for {pause[0]:.2f} seconds.")
+    if warning:
+        print(f"WARNING: {warning}.")
+    print()
+
+
+def report():
+    """Shows the state of the store. Returns whether all is well."""
+    backups = read_store()
+    if not backups:
+        print(f"There are no backups in {STORE}.")
+        return False
+    print(f"{STORE}: {len(backups)} of at most {KEEP} backups")
+    print(f"  {'Made (UTC)':<18}{'Folder':<32}{'Size':>10}  State")
+    for b in backups:
+        print(f"  {b.made:%Y-%m-%d %H:%M}  {b.path.name:<32}{size_text(b.size):>10}  "
+              f"{'DAMAGED: ' + b.fault if b.fault else 'good'}")
+    files = {s.st_ino: s.st_size for s in (p.lstat() for p in STORE.rglob("*"))}
+    free = shutil.disk_usage(STORE).free
+    print(f"Together they use {size_text(sum(files.values()))}, because backups of the same version share the program.")
+    print(f"Free disk space: {size_text(free)}")
+    if free < 2 * SPARE:
+        print("WARNING: the disk is almost full.")
+    damaged = [b.path.name for b in backups if b.fault]
+    if damaged:
+        print(f"WARNING: do not use these backups: {', '.join(damaged)}")
+    print("\nThese backups are lost if this server is lost, so copy them to an encrypted disk elsewhere.\n"
+          "They hold the cluster's private key: anyone with a copy could pretend to be your cluster.")
+    return not damaged
+
+
+def stop(*_):
+    sys.exit("Stopped.")
+
+
+def main():
+    args = sys.argv[1:]
+    if args not in ([], ["status"]):
+        sys.exit("Use: sudo lfm-backup          make a backup and show all backups\n"
+                 "     sudo lfm-backup status   only show them")
+    if os.geteuid() != 0:
+        sys.exit("Run this with sudo.")
+    # Ends through the clean-up below, also when the SSH connection breaks.
+    for s in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(s, stop)
+    os.umask(0o077)
+    STORE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    STORE.chmod(0o700)
+    with open(STORE / ".lock", "w", encoding="utf-8") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit("Another lfm-backup is running.")
+        if not args:
+            shutil.rmtree(STORE / ".new", ignore_errors=True)  # left by a power cut
+            try:
+                make_backup()
+            except (OSError, RuntimeError, ValueError, subprocess.CalledProcessError) as e:
+                sys.exit(f"NO BACKUP WAS MADE: {e}")
+            finally:
+                shutil.rmtree(STORE / ".new", ignore_errors=True)
+        if not report():
+            sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

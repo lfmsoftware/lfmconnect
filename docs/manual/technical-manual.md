@@ -629,6 +629,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
 | Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
 | Token check | `lfm-token-check` runs every day and asks GitHub when the server's download token expires, see [below](#the-download-token) |
+| Backup | `lfm-backup` saves the program, the settings and the data, see [below](#backups). It is not in `cloud-init.yaml`, because some providers accept only 16 KB, and must be installed from the container |
 
 The container holds only the program, the licences and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
 
@@ -644,6 +645,22 @@ While the project is private, the server needs a GitHub token to fetch new versi
 4. The control node reads the file every minute. From 7 days before the date, and after it, it writes a warning in its log and sends `downloadToken` in the state to cluster managers, with `replace` set so that the page shows the steps. From 2 days before the date, everybody else gets it too, and is asked to tell a cluster manager. The web page shows it above the talkgroups and on **Management**. The Android app does not show it.
 
 The commands on the server are not part of the container, so `lfm-update` does not renew them. The container carries the newest ones in `/server`, and its script `install` puts them in place, see `deploy/control/README.md`.
+
+#### Backups
+
+`sudo lfm-backup` runs on the server, outside the container. It makes one backup, deletes the oldest ones so that 10 are left, and shows the state of them all. `sudo lfm-backup status` shows only the state. Each backup is a folder in `/var/backups/lfmconnect`, named after its time in UTC and the version. Only root can open it.
+
+| File | Contents |
+| --- | --- |
+| `files.tar.gz` | `/var/lib/lfmconnect`, `/etc/lfmconnect`, and LFMconnect's firewall, SSH, kernel, update and systemd files and commands. Not the GitHub token |
+| `image.tar.gz` | The container image that is running, for `docker load`. Backups of the same version share it as a hard link, so it takes disk space only once |
+| `info.json` | Time, version, image name and image ID |
+| `SHA256SUMS` | Checksums of the three files |
+
+- **The copy fits together.** The script pauses the container with `docker pause`, copies the data folder and lets it go on, which takes about 0.1 seconds. The database is then as after a sudden power cut, which it is built to survive. If the script is interrupted, it first lets the control node go on.
+- **The running program is saved**, even if `LFM_IMAGE` in `control.env` already names another version. The script then warns about it.
+- **Old backups are deleted last**, when the new one is complete. A backup that fails deletes nothing. Before it starts, the script checks that at least 500 MB of disk space will be left.
+- **The report reads every file again** and compares it with its checksum. The exit status is 1 if a backup is damaged, if there is none, or if no backup could be made.
 
 ### Radio node computer
 
