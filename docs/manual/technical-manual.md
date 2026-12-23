@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.18 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.19 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.5.1. The command for [backups](#backups) and some of the [limits](#times-and-limits) are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.5.1. The command for [backups](#backups), some of the [limits](#times-and-limits) and the channel names in the Android app are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -607,7 +607,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 - **Talking.** While the button is held, the screen confirms it every 150 ms. If that stops for 1 second, the core ends the turn. The microphone is open only while the user talks, and for 120 ms after it.
 - **Sticky PTT**, called **Press once to talk** under **Settings**, is a choice kept on each phone, off at first. One press starts to talk and the next one stops. The screen still confirms the turn every 150 ms, and the talk time limit still ends it. It also ends when the app is no longer on the screen. The phone keeps its screen on during the turn, and ignores presses for 1 second after a cut.
 - **Time left.** During a turn, the talk button shows the time left. When the limit ends the turn, the app says that the talk time ended.
-- **Channels.** The app shows the names and frequencies of each radio's channel. The tactical name comes first, if the channel has one, and the official name follows it. A channel nobody has described shows only its number.
+- **Channels.** The app shows the names and frequencies of each radio's channel. The tactical name comes first, if the channel has one, and the official name follows it. If nobody has described the channel, the app shows only its number, or nothing if the interface card cannot change channel.
 - **Loudspeaker.** The core keeps 3 packets (60 ms) waiting for each talkgroup to even out the network, and up to 12 (240 ms) on a bad network. It covers up to two missing packets in a row and mixes the talkgroups. The loudspeaker is silent while the user talks.
 - **Tones.** They have the same pitch and length as in the web page: one of 880 Hz when the turn starts, two of 660 Hz when the talk time is about to end, and two of 330 Hz when nobody hears the user. Phones can swallow the start of a sound when the loudspeaker has been asleep, so the app plays silence from the press on. The first tone can be turned off under **Settings**, the others cannot. They follow the phone's media volume.
 - **Other apps.** The app asks Android for the sound when radio traffic starts, so music pauses. During a phone call, radio audio is dropped and talking is refused.
