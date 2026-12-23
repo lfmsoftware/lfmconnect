@@ -152,8 +152,8 @@ again, because an expired token can block public downloads too.
 ### Commands on a server that was installed earlier
 
 `lfm-update` replaces only the container. A new version also brings the newest
-`lfm-update` and `lfm-token-check` for the server itself, in the container's folder
-`/server`. After updating, install them with:
+`lfm-update`, `lfm-token-check` and `lfm-backup` for the server itself, in the
+container's folder `/server`. After updating, install them with:
 
 ```sh
 sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
@@ -162,13 +162,40 @@ sudo sh /root/lfm-server/install
 
 ## Backup
 
-Everything is in `/var/lib/lfmconnect`, including the cluster's private key, so
-store copies encrypted. Stop the service while you copy:
+```sh
+sudo lfm-backup
+```
+
+This saves the program that is running, its settings in `/etc/lfmconnect` and the
+other LFMconnect files on the server, and everything in `/var/lib/lfmconnect`. The
+newest 10 backups are kept in `/var/backups/lfmconnect`. The command ends with
+their state: age, size, whether each one is undamaged, and the free disk space.
+`sudo lfm-backup status` shows only that.
+
+The control node keeps running. It is held still for about a tenth of a second
+while its data is copied.
+
+`lfm-backup` is not in `cloud-init.yaml`, because some providers accept only 16 KB
+of user data. Install it on a new server too, as shown
+[above](#commands-on-a-server-that-was-installed-earlier).
+
+The backups hold the cluster's private key, and are lost if the server is lost.
+Copy them to an encrypted disk elsewhere, from your own computer:
 
 ```sh
-sudo systemctl stop lfm-control
-sudo tar czf - -C /var/lib lfmconnect > backup.tar.gz
-sudo systemctl start lfm-control
+ssh lfmadmin@cn1.lfmconnect.example.com 'sudo tar c -C /var/backups lfmconnect' > lfm-backups.tar
+```
+
+To restore one, open a root shell with `sudo -i`, go to the backup's folder and
+check it. Then put it in place:
+
+```sh
+sha256sum -c SHA256SUMS
+systemctl stop lfm-control
+mv /var/lib/lfmconnect /var/lib/lfmconnect.old
+tar xzpf files.tar.gz -C / --numeric-owner var/lib/lfmconnect etc/lfmconnect
+docker load -i image.tar.gz
+systemctl start lfm-control
 ```
 
 ## Without cloud-init
