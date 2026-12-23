@@ -602,12 +602,15 @@ func (b *browser) read(ctx context.Context) error {
 }
 
 // cleanText makes typed text safe to show on one line.
-func cleanText(text string) string {
+func cleanText(text string) string { return cleanLine(text, maxText) }
+
+// cleanLine is cleanText with another limit, in characters.
+func cleanLine(text string, limit int) string {
 	text = strings.Join(strings.FieldsFunc(text, func(r rune) bool {
 		return unicode.IsSpace(r) || !unicode.IsPrint(r)
 	}), " ")
-	if r := []rune(text); len(r) > maxText {
-		text = strings.TrimSpace(string(r[:maxText]))
+	if r := []rune(text); len(r) > limit {
+		text = strings.TrimSpace(string(r[:limit]))
 	}
 	return text
 }

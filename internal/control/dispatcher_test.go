@@ -48,7 +48,7 @@ func addDispatcher(t *testing.T, s *Server, handle string) {
 
 func testSession(t *testing.T, s *Server, user string) string {
 	t.Helper()
-	token, _, err := s.sessions.Create(user, "test", false)
+	token, _, err := s.sessions.Create(user, "test", "", false)
 	if err != nil {
 		t.Fatal(err)
 	}

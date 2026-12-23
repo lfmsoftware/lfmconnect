@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.16 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.17 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -206,7 +206,7 @@ Under **Dispatcher terminals** you see who is connected to the talkgroup right n
 
 ## Change a radio's channel
 
-The talkgroup panel shows the name and frequency of the channel that each radio is on, if a manager has written them down.
+The talkgroup panel shows the name and frequency of the channel that each radio is on, if a manager has written them down. If the channel has a tactical name, it comes first and the official name follows in brackets: **SAR OPS 1 (RHA CH12), 71.625 MHz**. A tactical name belongs to one radio, so **use the official name** when you talk to people who use another radio.
 
 ![The channel list of the radio Hilltop](images/dispatcher-channel.png)
 

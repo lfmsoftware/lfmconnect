@@ -6,7 +6,7 @@
 # when a server is new, and lfm-update changes only the container.
 set -eu
 cd "$(dirname "$0")"
-install -m 0755 lfm-update lfm-token-check /usr/local/sbin/
+install -m 0755 lfm-update lfm-token-check lfm-backup /usr/local/sbin/
 install -m 0644 lfm-token-check.service lfm-token-check.timer /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now lfm-token-check.timer

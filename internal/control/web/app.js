@@ -293,16 +293,25 @@ function toggle(id) {
   render();
 }
 
-const typing = (e) => e.closest?.('input, select, textarea');
+// The space bar talks, except in a field that uses it. A slider does not.
+const typing = (e) => e.closest?.('input:not([type=range]), select, textarea');
 addEventListener('keydown', (ev) => {
   if (ev.code !== 'Space' || $('talk').hidden || typing(ev.target)) return;
   ev.preventDefault();
   if (!ev.repeat) press();
 });
 addEventListener('keyup', (ev) => {
-  if (ev.code !== 'Space' || $('talk').hidden || typing(ev.target)) return;
-  ev.preventDefault();
-  letGo();
+  if (ev.code !== 'Space' || $('talk').hidden) return;
+  if (!typing(ev.target)) ev.preventDefault();
+  letGo(); // also when the user went to a field while talking
+});
+// A tick box or list keeps the focus after a mouse click, and would then take
+// the space bar. Somebody who uses the keyboard still needs the focus there.
+let byPointer = false;
+addEventListener('pointerdown', () => { byPointer = true; }, true);
+addEventListener('keydown', () => { byPointer = false; }, true);
+$('talk').addEventListener('change', (ev) => {
+  if (byPointer && ev.target.matches('input[type=checkbox], select')) ev.target.blur();
 });
 // A key or button release is not reported to a page in the background. A sticky
 // call goes on while the user works in another window, but not out of sight.
@@ -354,7 +363,7 @@ function makeTile(tg) {
     el('h3', {}, 'Dispatcher terminals'), t.people, t.audio);
   t.root.setAttribute('aria-labelledby', t.name.id);
   t.root.addEventListener('click', (ev) => {
-    if (ev.target === t.pick || ((ev.ctrlKey || ev.metaKey) && !typing(ev.target))) toggle(tg.id);
+    if (ev.target === t.pick || ((ev.ctrlKey || ev.metaKey) && !ev.target.closest('input, select'))) toggle(tg.id);
     else if (!ev.target.closest('button, input, select, label')) selectOnly(tg.id);
   });
   return t;

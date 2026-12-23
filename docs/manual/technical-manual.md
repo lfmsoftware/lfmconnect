@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.15 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.17 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.5.0. [Radio details and channels](#radio-details-and-channels) and the check of [the download token](#the-download-token) are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.5.1. The command for [backups](#backups) is newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -163,7 +163,7 @@ Each change is checked again at the moment it is saved, under a lock. A manager 
 
 The audit log answers who did what. It keeps the newest 100,000 entries, and **Management** shows the newest 100. Its entries are not signed. It records:
 
-- signing in, failed sign-ins and sign-ins ended by a manager
+- signing in, failed sign-ins with at most 254 characters of the typed name, and sign-ins ended by a manager
 - starting and stopping to talk, and refused tries to talk without the right
 - channel changes, transmissions cut by a radio node's time-out timer, and radios muted because they received for too long
 - management changes, and refused management requests
@@ -174,10 +174,12 @@ It does not record sign-outs, accepted invitations, enrolments or calls received
 
 ### Passwords and one-time codes
 
-- **Passwords** have at least 12 characters and are stored as Argon2id hashes, with 64 MB of memory and 3 rounds each. At most four are checked at the same time. A sign-in with an unknown name takes as long as one with a wrong password, so timing does not reveal who has an account.
+- **Passwords** have at least 12 characters and are stored as Argon2id hashes, with 64 MB of memory and 3 rounds each. They are checked one at a time, so that sign-ins do not take the processor from the audio. At most 8 sign-ins wait for that, and 8 more from networks where somebody has signed in before. A sign-in with an unknown name takes as long as one with a wrong password, so timing does not reveal who has an account.
 - **One-time codes** are ordinary TOTP: 6 digits, 30 seconds. The code before and after the current one also work, to allow for clocks that differ. Each code works once.
 - Only the first cluster manager has a one-time code. Users who are invited sign in with a password only.
-- **Guessing** is slowed down per address and name together, and per address alone. The fifth failure in a row locks for 1 second, and each further one doubles the time, up to 15 minutes. A successful sign-in clears both counters. People behind the same address share the second one.
+- **Guessing** is slowed down per network and name together, and per network alone. A network is one IPv4 address, or the 2^64 IPv6 addresses that share their first 64 bits. The fifth failure in a row locks for 1 second, and each further one doubles the time, up to 15 minutes. A try counts as a failure until it has succeeded, so simultaneous tries count too. A successful sign-in clears both counters. People behind the same address share the second one.
+- **Wrong one-time codes after the right password** are also counted per user, from all networks together, with the same waiting times. This count does not apply on a network where the user has a sign-in that has not been ended, so nobody can lock the user out there. The page gives the same answer as for a wrong password. The audit log tells the real reason. Restarting the control node clears all these counters.
+- Wrong passwords from other networks never lock a user out.
 
 ### Sign-ins
 
@@ -245,7 +247,9 @@ All checks happen on the control node. The page hides what a user may not do, bu
 - A strict content security policy allows only the page's own scripts, and no other site can put the page in a frame.
 - Location and camera are switched off for the page. The microphone is allowed.
 - Browsers are told to use only HTTPS with this address for a year.
-- Request bodies are limited to 64 KB, and fields that the control node does not know are refused.
+- Request bodies are limited to 64 KB and must arrive within 10 seconds.
+- One network can have 200 connections to the web port and 200 to the radio node port. Each port takes 2,000 in all. Above that, only networks that a signed-in user or an accepted radio node has used can connect. Trusted reverse proxies are not limited.
+- Fields that the control node does not know are refused.
 - `X-Forwarded-For` is believed only from the networks in `LFM_TRUSTED_PROXIES`.
 
 ## The live connection
@@ -630,6 +634,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
 | Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
 | Token check | `lfm-token-check` runs every day and asks GitHub when the server's download token expires, see [below](#the-download-token) |
+| Backup | `lfm-backup` saves the program, the settings and the data, see [below](#backups). It is not in `cloud-init.yaml`, because some providers accept only 16 KB, and must be installed from the container |
 
 The container holds only the program, the licences and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
 
@@ -645,6 +650,22 @@ While the project is private, the server needs a GitHub token to fetch new versi
 4. The control node reads the file every minute. From 7 days before the date, and after it, it writes a warning in its log and sends `downloadToken` in the state to cluster managers, with `replace` set so that the page shows the steps. From 2 days before the date, everybody else gets it too, and is asked to tell a cluster manager. The web page shows it above the talkgroups and on **Management**. The Android app does not show it.
 
 The commands on the server are not part of the container, so `lfm-update` does not renew them. The container carries the newest ones in `/server`, and its script `install` puts them in place, see `deploy/control/README.md`.
+
+#### Backups
+
+`sudo lfm-backup` runs on the server, outside the container. It makes one backup, deletes the oldest ones so that 10 are left, and shows the state of them all. `sudo lfm-backup status` shows only the state. Each backup is a folder in `/var/backups/lfmconnect`, named after its time in UTC and the version. Only root can open it.
+
+| File | Contents |
+| --- | --- |
+| `files.tar.gz` | `/var/lib/lfmconnect`, `/etc/lfmconnect`, and LFMconnect's firewall, SSH, kernel, update and systemd files and commands. Not the GitHub token |
+| `image.tar.gz` | The container image that is running, for `docker load`. Backups of the same version share it as a hard link, so it takes disk space only once |
+| `info.json` | Time, version, image name and image ID |
+| `SHA256SUMS` | Checksums of the three files |
+
+- **The copy fits together.** The script pauses the container with `docker pause`, copies the data folder and lets it go on, which takes about 0.1 seconds. The database is then as after a sudden power cut, which it is built to survive. If the script is interrupted, it first lets the control node go on.
+- **The running program is saved**, even if `LFM_IMAGE` in `control.env` already names another version. The script then warns about it.
+- **Old backups are deleted last**, when the new one is complete. A backup that fails deletes nothing. Before it starts, the script checks that at least 500 MB of disk space will be left.
+- **The report reads every file again** and compares it with its checksum. The exit status is 1 if a backup is damaged, if there is none, or if no backup could be made.
 
 ### Radio node computer
 
@@ -704,7 +725,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.5.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.5.1`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
@@ -798,6 +819,11 @@ These values are part of the code and cannot be set. The last column is the exac
 | Sign-in on a phone | 30 days | `internal/auth/session.go` | `PhoneSessionLife = 30 * 24 * time.Hour` |
 | Tries before a lock starts | 5 | `internal/auth/session.go` | `freeTries = 5` |
 | Longest lock | 15 min | `internal/auth/session.go` | `maxLockout = 15 * time.Minute` |
+| Sign-ins that wait at once | 8 | `internal/control/limits.go` | `maxSignIns = 8` |
+| Saved part of a name in a failed sign-in | 254 characters | `internal/control/limits.go` | `maxSignInName = 254` |
+| Time for a request's body | 10 s | `internal/control/limits.go` | `bodyTime = 10 * time.Second` |
+| Connections from one network, per port | 200 | `internal/control/limits.go` | `maxNetworkConns = 200` |
+| Connections per port | 2,000 | `internal/control/limits.go` | `maxConns = 2000` |
 | Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
 | Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
 | Warning before the download token expires | 7 days | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |

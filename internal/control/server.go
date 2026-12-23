@@ -71,9 +71,15 @@ type Server struct {
 	media    *webrtc.API
 	sessions *auth.Sessions
 	limiter  auth.Limiter
-	totp     auth.TOTP
-	audits   chan [3]string
-	refresh  chan struct{}
+	// signInPlaces and knownPlaces limit how many sign-ins are checked or wait for
+	// it. Users who signed in from the same network before have their own
+	// places, so that a flood from elsewhere cannot keep them out.
+	signInPlaces, knownPlaces chan struct{}
+	// nodeNetworks are where accepted radio nodes have connected from.
+	nodeNetworks sync.Map
+	totp         auth.TOTP
+	audits       chan [3]string
+	refresh      chan struct{}
 
 	mu       sync.Mutex
 	radios   map[string]*radioLink
@@ -124,6 +130,8 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 		browsers: map[*browser]struct{}{},
 		parrots:  map[string]*parrot{},
 		founded:  make(chan struct{}),
+
+		signInPlaces: make(chan struct{}, maxSignIns), knownPlaces: make(chan struct{}, maxSignIns),
 	}
 	if s.media, err = newMedia(cfg.MediaPort, cfg.PublicIP); err != nil {
 		_ = st.Close()
@@ -193,8 +201,8 @@ func (s *Server) Run(ctx context.Context) error {
 		_ = web.Close()
 		return err
 	}
-	serve("web", &http.Server{Handler: s.webHandler()}, tls.NewListener(web, webTLS))                 //nolint:gosec // serve sets the time-outs
-	serve("radio nodes", &http.Server{Handler: s.nodeHandler()}, tls.NewListener(nodes, s.nodeTLS())) //nolint:gosec // serve sets the time-outs
+	serve("web", &http.Server{Handler: limitTime(s.webHandler())}, tls.NewListener(s.limitConns(web, s.knownUser), webTLS))                 //nolint:gosec // serve sets the time-outs
+	serve("radio nodes", &http.Server{Handler: limitTime(s.nodeHandler())}, tls.NewListener(s.limitConns(nodes, s.knownNode), s.nodeTLS())) //nolint:gosec // serve sets the time-outs
 	s.log.Info("control node running", "web", s.cfg.WebAddr, "radioNodes", s.cfg.NodeAddr, "audioPort", s.cfg.MediaPort)
 
 	<-ctx.Done()
