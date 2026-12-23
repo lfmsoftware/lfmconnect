@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.14 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.15 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -185,9 +185,35 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 
 **You cannot always go back to an older release.** The way back is then the backup from step 1.
 
+- **The release after 0.5.0** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
 - **Release 0.4.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.
 - **Release 0.3.0** brings real radio interface cards. Once somebody has added a radio node or changed a radio there, the control node cannot go back to 0.2.0 or older. Afterwards, each radio needs an interface card, so tell the radio node admin before you update.
 - **Release 0.1.2.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
+
+### When the GitHub token expires
+
+GitHub gives the token an end date. After it, the control node keeps running, but `lfm-update` cannot fetch new versions. The server asks GitHub for the date every day. From 7 days before it, the cluster managers see a warning on the web page, and `lfm-update` shows it too. From 2 days before it, all other users of the web page are asked to tell a cluster manager. The token itself never reaches the control node.
+
+To replace the token:
+
+1. On GitHub, make a new token (classic) with only the `read:packages` right.
+2. On the server, sign in with it and check again:
+
+```sh
+sudo docker login ghcr.io -u YOUR-GITHUB-NAME
+sudo lfm-token-check
+```
+
+`sudo lfm-token-check` also tells the date at any time. There is no warning if the token has no end date or the server has no token. When the program can be downloaded without a token, run `sudo docker logout ghcr.io` instead of signing in again, because an expired token can block public downloads too.
+
+### Commands on a server that was installed earlier
+
+`lfm-update` replaces only the control node program. A server that was installed with release 0.5.0 or older does not have `lfm-token-check`, so nobody is warned. After you have updated to a newer release, install the server's newest commands once:
+
+```sh
+sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
+sudo sh /root/lfm-server/install
+```
 
 ## Back up
 
