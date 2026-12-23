@@ -1,6 +1,6 @@
 # LFMconnect: technical manual
 
-Version 0.15 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.16 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
