@@ -195,6 +195,17 @@ type viewRadio struct {
 	link.Status
 	Channels   int  `json:"channels"`
 	CanChannel bool `json:"canChannel"`
+	// Current is the channel in use, if it has been described. List holds the
+	// described channels that can be chosen.
+	Current *viewChannel  `json:"current,omitempty"`
+	List    []viewChannel `json:"channelList,omitempty"`
+}
+
+type viewChannel struct {
+	Number int    `json:"number"`
+	Name   string `json:"name"`
+	RX     int64  `json:"rx"`           // hertz
+	TX     int64  `json:"tx,omitempty"` // missing on a channel that is only for listening
 }
 
 // allowed returns the talkgroups where a user has a right, in a stable order.
@@ -771,6 +782,16 @@ func (b *browser) view() *viewState {
 			if l != nil {
 				hello, status := l.snapshot()
 				vr.Online, vr.Status, vr.Channels = true, status, hello.Capabilities.Channels
+				inUse := channelInUse(r.Details, hello, status)
+				for _, c := range r.Details.Channels {
+					vc := viewChannel{Number: c.Number, Name: c.Name, RX: c.RX, TX: c.TX}
+					if c.Number == inUse {
+						vr.Current = &vc
+					}
+					if vr.Channels > 1 && c.Number <= vr.Channels {
+						vr.List = append(vr.List, vc)
+					}
+				}
 			}
 			vt.Radios = append(vt.Radios, vr)
 		}

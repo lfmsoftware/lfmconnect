@@ -129,6 +129,9 @@ type Radio struct {
 	// TalkLimit is the longest turn of a user that this radio transmits, in
 	// seconds. 0 means that the radio has no limit of its own.
 	TalkLimit int `json:"talkLimit,omitempty"`
+	// Details say what the radio is and which channels it has. They never
+	// decide where audio goes: that depends on the talkgroup alone.
+	Details radio.Details `json:"details,omitzero"`
 }
 
 // State is the cluster's configuration. A State is never modified once it is
@@ -234,6 +237,7 @@ type Change struct {
 
 	SetTalkgroupLimit *TalkLimit `json:"setTalkgroupLimit,omitempty"`
 	SetRadioLimit     *TalkLimit `json:"setRadioLimit,omitempty"`
+	SetDetails        *Details   `json:"setDetails,omitempty"`
 }
 
 // Founded creates the cluster and its first manager.
@@ -310,6 +314,12 @@ type Interface struct {
 	Settings radio.Settings `json:"settings"`
 }
 
+// Details replaces what is written down about a radio and its channels.
+type Details struct {
+	Radio   string        `json:"radio"`
+	Details radio.Details `json:"details"`
+}
+
 // Remove names the node or radio to remove. IDs are never used again.
 type Remove struct {
 	ID string `json:"id"`
@@ -384,6 +394,14 @@ func (s *State) apply(c Change) (*State, error) {
 		r.TalkLimit = c.SetRadioLimit.Seconds
 		n.Radios[r.ID] = r
 		return n, c.SetRadioLimit.validate()
+	case c.SetDetails != nil:
+		r, ok := n.Radios[c.SetDetails.Radio]
+		if !ok {
+			return nil, errors.New("no such radio")
+		}
+		r.Details = c.SetDetails.Details
+		n.Radios[r.ID] = r
+		return n, r.Details.Validate()
 	case c.AddRadio != nil:
 		return n, n.addRadio(*c.AddRadio)
 	case c.AddNode != nil:
@@ -590,6 +608,9 @@ func (s *State) addRadio(r Radio) error {
 		if err := s.checkInterface(r); err != nil {
 			return err
 		}
+	}
+	if err := r.Details.Validate(); err != nil {
+		return err
 	}
 	s.Radios[r.ID] = r
 	return nil

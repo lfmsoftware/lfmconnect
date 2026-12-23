@@ -71,7 +71,12 @@ or two in both cases, and check `/api/session` first.
     "radios": [{
       "id": "0a1b2c3d4e5f", "name": "Hilltop", "online": true,
       "receiving": false, "transmitting": true, "deviceOk": true,
-      "channel": 1, "channels": 7, "canChannel": false
+      "channel": 1, "channels": 7, "canChannel": false,
+      "current": {"number": 1, "name": "Rescue", "rx": 68425000, "tx": 68425000},
+      "channelList": [
+        {"number": 1, "name": "Rescue", "rx": 68425000, "tx": 68425000},
+        {"number": 2, "name": "Road service", "rx": 68100000}
+      ]
     }],
     "terminals": [
       {"id": "7a6b5c4d3e2f", "name": "anna (Bravo 2)", "place": "Station 2", "canTalk": true, "self": true},
@@ -101,6 +106,15 @@ or two in both cases, and check `/api/session` first.
   longer than `talkLimit`. It goes away when the radio's channel clears. Show
   "Radio NAME PTT timeout" in the talkgroup while nobody talks there. `receiving`
   stays true and `talker` is missing.
+- `current` of a radio is the channel in use, if a manager has described it.
+  `rx` and `tx` are in hertz. `tx` is missing on a channel that is only for
+  listening, where the radio does not transmit. When `channels` is 1, the radio
+  stays on the channel set on it by hand: show `current`, not `channel`, and offer
+  no choice.
+- `channelList` holds the described channels that can be chosen. If it is there,
+  offer only these, because the control node refuses others. It is missing when
+  nothing has been described or the card cannot change channel. Then offer 1 to
+  `channels`.
 - `terminals` lists the dispatcher terminals connected to the talkgroup now,
   phone apps included. `self` marks this connection. `place`, `talking` and
   `self` are missing when they are empty or false.

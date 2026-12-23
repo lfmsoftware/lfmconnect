@@ -31,6 +31,9 @@ export async function api(method, path, body, headers = {}) {
   return data;
 }
 
+// mhz writes a frequency in hertz as MHz, with 3 to 6 decimals.
+export const mhz = (hz) => (hz / 1e6).toFixed(6).replace(/0{1,3}$/, '');
+
 export function say(text) {
   $('message').textContent = text || '';
   $('message').hidden = !text;
