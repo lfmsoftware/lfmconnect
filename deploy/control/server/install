@@ -1,0 +1,13 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Brings the server's own commands up to date. cloud-init.yaml writes them only
+# when a server is new, and lfm-update changes only the container.
+set -eu
+cd "$(dirname "$0")"
+install -m 0755 lfm-update lfm-token-check /usr/local/sbin/
+install -m 0644 lfm-token-check.service lfm-token-check.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now lfm-token-check.timer
+lfm-token-check

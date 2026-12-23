@@ -87,6 +87,11 @@ or two in both cases, and check `/api/session` first.
 ```
 
 - `node` and `version` are the control node's name and its software version.
+- `downloadToken` is sent when the server's GitHub token for downloading updates
+  must be replaced: to cluster managers from 7 days before `expires`, and to
+  everyone from 2 days before it. `replace` is true for a cluster manager, who can
+  be shown what to do. Ask others to tell one. `expired` is false until the date. `expires` is missing if
+  GitHub refuses the token without a known date.
 - `talker` is the talker's cluster handle, with their RHA68 handle or callsign
   if they have one. It is missing when nobody talks.
 - `mine` is true when this connection is talking. The same user on another
