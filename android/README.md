@@ -101,7 +101,22 @@ neither may be sent in a message or put in this repository.
 
 ### Give the key to GitHub
 
-GitHub keeps the key as a secret. Its value can be replaced but not read again.
+GitHub keeps the key as a secret of the environment `release`. Its value can be
+replaced but not read again. Only the release workflow's signing jobs use the
+environment, and they wait until the owner approves them on the run's page.
+
+If the environment does not exist yet, make it first:
+
+1. Open [Environments](https://github.com/lfmsoftware/lfmconnect/settings/environments),
+   choose **New environment** and type the name `release`.
+2. Tick **Required reviewers**, add yourself and save. Leave **Prevent
+   self-review** off if you start the releases yourself.
+3. Under **Deployment branches and tags**, choose **Selected branches and tags**.
+   Add the branch `main` and the tag `v*`.
+
+On GitHub's free plan this works only in a public repository.
+
+Then add the key:
 
 1. In the same window, copy the key:
 
@@ -109,8 +124,9 @@ GitHub keeps the key as a secret. Its value can be replaced but not read again.
    Set-Clipboard ([Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\LFMconnect signing key\lfmconnect-app.pfx")))
    ```
 
-2. Open [New repository secret](https://github.com/lfmsoftware/lfmconnect/settings/secrets/actions/new).
-   Type the name `ANDROID_KEY`, paste into **Secret** and choose **Add secret**.
+2. Open [Environments](https://github.com/lfmsoftware/lfmconnect/settings/environments),
+   `release`, and choose **Add environment secret**. Type the name `ANDROID_KEY`,
+   paste into **Value** and choose **Add secret**.
 3. Copy the password:
 
    ```powershell
