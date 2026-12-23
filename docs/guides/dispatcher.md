@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.18 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.19 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes release 0.5.1. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes the release that comes after 0.5.1. In release 0.5.1, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -236,7 +236,7 @@ This has been checked in a phone-sized browser window, but not yet on real phone
 
 The app is a mobile dispatcher terminal for phones with Android 8 or newer. It keeps playing your talkgroups when the screen is off.
 
-**The app is in early testing.** It has been tried mostly on a simulated Android phone, and only briefly on a real one. How the tones sound on a real phone has not been checked. Changing channels, volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
+**The app is in early testing.** It has been tried mostly on a simulated Android phone, and only briefly on a real one. How the tones sound on a real phone has not been checked. Volume, location or role, and the one-time code are in the app but have not been tried even there. Do not rely on it for real operations.
 
 **Install the app**
 
@@ -267,7 +267,13 @@ If the app shows **Unknown certificate**, choose **Cancel** and ask the control 
 
 Two short tones warn you 10 seconds before the time runs out, or closer to the end if the limit is under 30 seconds. Two low tones mean that nobody hears you. The tones follow the phone's media volume.
 
-Tap **Set your location or role** to tell others where you are or what you do. Tap a radio's channel to change it. The app shows only the channels' numbers, not their names, frequencies or "listening only".
+Tap **Set your location or role** to tell others where you are or what you do.
+
+Each radio's channel is on a line of its own, with the same names, frequency and "listening only" as in the browser. **To change the channel, tap that line** and choose from the list. You cannot change it if the line is grey.
+
+![Changing a channel in the Android app](images/android-channel.png)
+
+*Left: tap the channel of the radio Hilltop. Right: choose the new one. Nobody has written down the channels of Harbour, so it shows a number. The names and the frequency are examples.*
 
 **Settings**
 
@@ -331,6 +337,7 @@ The control node needs this token to get new versions. If nobody has replaced it
 | Your call stays on after you release the button | **Sticky talk button** is ticked, or **Press once to talk** is on in the Android app. Press again to stop |
 | No tones in the Android app | Turn up the phone's media volume. Check **Beep when I can talk** under **Settings** |
 | "Offline, reconnecting…" | Check your internet connection. LFMconnect keeps trying by itself |
+| "Too many people are signing in right now" | Wait a moment and try again |
 | "Too many tries" when signing in | Wait. The wait gets longer with each wrong try, up to 15 minutes |
 | "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |
 | "You have no talkgroups yet" | Ask a cluster manager for access |
