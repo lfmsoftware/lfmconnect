@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.15 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.16 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -159,6 +159,8 @@ To try LFMconnect on one computer without a server, follow `docs/test-setup.md` 
 | Follow the log | `sudo journalctl -fu lfm-control` |
 | Restart | `sudo systemctl restart lfm-control` |
 | Check disk space | `df -h` |
+| Make a backup | `sudo lfm-backup` |
+| See the state of the backups | `sudo lfm-backup status` |
 
 A restart cuts all audio for a moment. People stay signed in, and their pages connect again by themselves. Agree on a time with the dispatchers.
 
@@ -166,7 +168,7 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 
 ## Update LFMconnect
 
-1. Make a backup.
+1. Make a backup with `sudo lfm-backup`.
 2. Tell the dispatchers.
 3. Set the wanted version in the `LFM_IMAGE` line of `/etc/lfmconnect/control.env`.
 4. Run `sudo lfm-update`.
@@ -206,9 +208,9 @@ sudo lfm-token-check
 
 `sudo lfm-token-check` also tells the date at any time. There is no warning if the token has no end date or the server has no token. When the program can be downloaded without a token, run `sudo docker logout ghcr.io` instead of signing in again, because an expired token can block public downloads too.
 
-### Commands on a server that was installed earlier
+### Install the server's newest commands
 
-`lfm-update` replaces only the control node program. A server that was installed with release 0.5.0 or older does not have `lfm-token-check`, so nobody is warned. After you have updated to a newer release, install the server's newest commands once:
+`lfm-update` replaces only the control node program. After you have updated to a release newer than 0.5.0, install the server's newest commands once, also on a new server. This brings `lfm-backup`, and on older servers `lfm-token-check`:
 
 ```sh
 sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
@@ -217,39 +219,73 @@ sudo sh /root/lfm-server/install
 
 ## Back up
 
-Everything is in the folder `/var/lib/lfmconnect`, including the cluster's private key and users' details. **Anyone with a copy could pretend to be your cluster**, so keep copies encrypted.
-
-1. Stop the control node, copy the folder and start again:
+One command makes a backup and shows the state of all backups:
 
 ```sh
-sudo systemctl stop lfm-control
-sudo sh -c 'umask 077; tar czf /root/lfm-backup.tar.gz -C /var/lib lfmconnect'
-sudo systemctl start lfm-control
+sudo lfm-backup
 ```
 
-2. Move the file to an encrypted disk or another encrypted store away from the server.
-3. Delete the copy on the server.
+It comes with releases after 0.5.0. If the server does not know it, [install the server's newest commands](#install-the-servers-newest-commands) first.
 
-Also keep your filled-in settings file. Make a backup before each update and after larger changes to users or radio nodes.
+- **What is saved:** the LFMconnect program that is running, its settings, and all data, such as users, radios and the cluster's private key. The server's GitHub token is not saved.
+- **The newest 10 backups are kept** in `/var/backups/lfmconnect`. When the eleventh is complete, the oldest is deleted.
+- **Sound is held for about a tenth of a second.** Nobody is disconnected, so you can make a backup at any time.
+- **The state** shows when each backup was made, its folder, its size and whether it is good or damaged, and then the free disk space. `sudo lfm-backup status` shows this without making a backup.
+
+Make a backup before each update and after larger changes to users or radio nodes.
+
+**Copy the backups away from the server.** They are lost if the server is lost. Run this on your own computer, in Linux, macOS or the Windows Command Prompt (not PowerShell, which can damage the file), and save the file on an encrypted disk:
+
+```sh
+ssh lfmadmin@cn1.lfmconnect.example.com "sudo tar c -C /var/backups lfmconnect" > lfm-backups.tar
+```
+
+**Anyone with a copy could pretend to be your cluster**, so never keep one unencrypted. Also keep your filled-in settings file.
 
 ## Restore
 
-1. Install a new server with the same settings file, so that the control node keeps its name.
-2. Make sure the old server is off. Never run two copies of the same control node.
-3. Stop the new control node and put the backup in place:
+To go back on the same server, start from step 3. The backups are already there.
+
+1. Install a new server with the same settings file, so that the control node keeps its name. Make sure the old server is off. Never run two copies of the same control node.
+2. Copy `lfm-backups.tar` to the new server and unpack it:
 
 ```sh
-sudo systemctl stop lfm-control
-sudo mv /var/lib/lfmconnect /var/lib/lfmconnect.empty
-sudo tar xzpf lfm-backup.tar.gz -C /var/lib
-sudo systemctl start lfm-control
+scp lfm-backups.tar lfmadmin@cn1.lfmconnect.example.com:
+ssh lfmadmin@cn1.lfmconnect.example.com
+sudo tar xpf lfm-backups.tar -C /var/backups
+rm lfm-backups.tar
 ```
 
-4. Point the DNS records to the new server.
+3. Become root, list the backups and go to the folder of the one you want. The name here is an example:
+
+```sh
+sudo -i
+ls /var/backups/lfmconnect
+cd /var/backups/lfmconnect/20261223-064833-v0.5.0
+```
+
+4. Check the backup. Go on only if every line says `OK`:
+
+```sh
+sha256sum -c SHA256SUMS
+```
+
+5. Stop the control node, put the backup in place and start again:
+
+```sh
+systemctl stop lfm-control
+mv /var/lib/lfmconnect /var/lib/lfmconnect.old
+tar xzpf files.tar.gz -C / --numeric-owner var/lib/lfmconnect etc/lfmconnect
+docker load -i image.tar.gz
+systemctl start lfm-control
+```
+
+6. On a new server, point the DNS records to it, and sign in to GitHub's registry as in step 4 of the installation.
+7. When everything works, delete `/var/lib/lfmconnect.old`. It holds a private key too.
 
 Changes made after the backup are lost. That includes disabled users, so check with the cluster manager that nobody has got their access back.
 
-Starting the control node from a copied data folder has been tested. The full restore on a new server has not, so practise it before you need it.
+Restoring the program, settings and data from a copied backup has been tested in a test environment. The full restore on a new cloud server has not, so practise it before you need it.
 
 ## If something goes wrong
 
