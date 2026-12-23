@@ -143,6 +143,7 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `removeNode` | Removes a radio node that has no radios left |
 | `addRadio` | Adds a radio to a talkgroup, on a node, with its interface card and settings |
 | `setInterface` | Changes a radio's interface card and its settings. Refused if another radio uses the card |
+| `setDetails` | Replaces what is written down about a radio and its channels |
 | `removeRadio` | Removes a radio, and every right that was given for it alone |
 | `offerEnrolment` | Makes an enrolment code, and ends the current computer's access |
 | `enrolRadio` | Ties a node to the key of its computer. The name dates from when each node had one radio |
@@ -151,7 +152,7 @@ Users and talkgroups cannot be removed, and nothing can be renamed or moved to a
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, and releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, and releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, and releases up to 0.5.0 do not know `setDetails`. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -511,6 +512,24 @@ Audio travels as binary messages: 8 bytes of spurt number and then the Opus pack
 
 A channel change is refused while the radio transmits, both by the control node and by the radio node. The page shows the new channel only when the radio node reports it.
 
+### Radio details and channels
+
+A radio node manager writes down what each radio is and how it has been programmed: **Details** on the management page. `internal/radio/details.go` holds the fields, the checks and the choices.
+
+| Belongs to | Details |
+| --- | --- |
+| The radio | Type, how it can change channel (by hand, channel lines or data commands), and the channel it is on now if the card cannot tell |
+| Each channel, up to 128 | Number, name, receive and transmit frequency, receive and transmit CTCSS tone, modulation, transmit power |
+
+- **Nothing here programs the radio.** The control node keeps the details and does not send them to the radio node. Changing them does not restart or disconnect the radio.
+- **They never decide where audio goes.** Only the talkgroup and its network type do. Two radios with the same frequency are not connected to each other.
+- **Which channel is in use.** If the card can choose between several channels, it is the one that the radio node reports. Otherwise it is the one that the manager has set under **The radio is now on channel**. If somebody turns the knob on the radio, the page does not notice.
+- **A channel only for listening** has no transmit frequency. While the radio is on it, the control node sends beats without a spurt, so the radio node does not key the radio. Test transmissions are refused. This relies on the details being right.
+- **Changing channel.** Once a radio has a channel list, a channel that is not in it is refused. Without a list, any channel of the card can be chosen, as before.
+- **RHA68 channels** can be added from a list of 26, taken from Traficom regulation 15 AW/2026 M, section 11.3. It is offered only for radios of the network type RHA68. The regulation limits the radiated power (ERP), which depends on the antenna too, so the page leaves the transmit power empty.
+
+Dispatchers see the number, name and frequencies of the channel in use, but not its tones, modulation or power.
+
 ### The keyer
 
 The keyer (`internal/node/keyer.go`) is the only code that keys the transmitter, and no message, setting or driver can override its three rules: transmit only while fresh beats arrive, only while the interface card delivers audio, and never longer than the time-out timer allows. Each radio has its own keyer. It checks the rules every 20 ms. When it should not be transmitting but the PTT line is on, it releases it again.
@@ -721,6 +740,7 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `GET /api/admin/nodes/report` | Radio node manager | A report for finding faults |
 | `POST /api/admin/radios` | Radio node manager | Adds a radio to a node |
 | `POST /api/admin/radios/interface` | Radio node manager | Changes a radio's card and settings |
+| `POST /api/admin/radios/details` | Radio node manager | Changes what is written down about a radio and its channels |
 | `POST /api/admin/radios/remove` | Radio node manager | Removes a radio |
 | `POST /api/admin/radios/test` | Radio node manager | Transmits a tone for 5 seconds |
 

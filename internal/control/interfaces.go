@@ -166,6 +166,11 @@ type adminRadio struct {
 	Online    bool            `json:"online"`
 	Interface *radio.Settings `json:"interface"`
 	TalkLimit int             `json:"talkLimit"` // seconds; 0 means none of its own
+	Details   radio.Details   `json:"details"`
+	// Selectable is how many channels can be chosen from here now. Channel is
+	// the number of the channel in use, or 0 if it is not known.
+	Selectable int `json:"selectable"`
+	Channel    int `json:"channel"`
 }
 
 func (s *Server) adminNodes(st *store.State) []adminNode {
@@ -194,10 +199,19 @@ func (s *Server) adminNodes(st *store.State) []adminNode {
 				hello, _ := rl.snapshot()
 				an.Online, an.Version = true, hello.Version
 			}
-			an.Radios = append(an.Radios, adminRadio{
+			ar := adminRadio{
 				ID: r.ID, Name: r.Name, Network: r.Network, Talkgroup: st.Talkgroups[r.Talkgroup].Name,
 				Online: rl != nil, Interface: r.Interface, TalkLimit: r.TalkLimit,
-			})
+				Details: r.Details, Channel: r.Details.Current,
+			}
+			if rl != nil {
+				hello, status := rl.snapshot()
+				ar.Channel = channelInUse(r.Details, hello, status)
+				if hello.Capabilities.Channels > 1 {
+					ar.Selectable = hello.Capabilities.Channels
+				}
+			}
+			an.Radios = append(an.Radios, ar)
 		}
 		slices.SortFunc(an.Radios, func(a, b adminRadio) int { return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.ID, b.ID)) })
 		nodes = append(nodes, an)
@@ -315,6 +329,22 @@ func (s *Server) setRadioLimit(w http.ResponseWriter, r *http.Request, u store.U
 	}
 }
 
+func (s *Server) setDetails(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req store.Details
+	if !readJSON(w, r, &req) {
+		return
+	}
+	req.Details.Model = strings.TrimSpace(req.Details.Model)
+	for i := range req.Details.Channels {
+		req.Details.Channels[i].Name = strings.TrimSpace(req.Details.Channels[i].Name)
+	}
+	slices.SortFunc(req.Details.Channels, func(a, b radio.Channel) int { return cmp.Compare(a.Number, b.Number) })
+	name := s.store.State().Radios[req.Radio].Name
+	if s.commit(w, u, store.RightRadioNodeManager, store.Change{SetDetails: &req}, "changed radio details", name) {
+		writeJSON(w, struct{}{})
+	}
+}
+
 func (s *Server) removeRadio(w http.ResponseWriter, r *http.Request, u store.User) {
 	var req struct {
 		Radio string `json:"radio"`
@@ -410,6 +440,10 @@ func (s *Server) testRadio(w http.ResponseWriter, r *http.Request, u store.User)
 	s.mu.Unlock()
 	if l == nil {
 		fail(w, http.StatusConflict, "The radio is not connected.")
+		return
+	}
+	if l.listenOnly() {
+		fail(w, http.StatusConflict, "The radio is on a channel that is only for listening.")
 		return
 	}
 	l.mu.Lock()
