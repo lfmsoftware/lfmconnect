@@ -1,6 +1,6 @@
 # LFMconnect: radio node admin guide
 
-Version 0.8 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.9 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -135,20 +135,21 @@ Then test it with a dispatcher:
 
 ### Write down the radio's details
 
-Choose **Details** beside the radio and write down how it has been programmed. Dispatchers then see the name and frequency of its channel. **This does not program the radio** or change its frequency or power, so copy the values from the radio's own programming.
+Choose **Details** beside the radio and write down how it has been programmed. Dispatchers then see the names and frequency of its channel. **This does not program the radio** or change its frequency or power, so copy the values from the radio's own programming.
 
 ![The details of the radio Hilltop](images/radio-details.png)
 
 *This card can change channel. The names and powers are examples.*
 
 1. Type the **type of radio**, and choose how it can change channel.
-2. Add the channels. For an RHA68 radio, choose them from **Add an RHA68 channel**, which fills in the frequency. For others, choose **Add a channel**.
+2. Add the channels. For an RHA68 radio, choose them from **Add an RHA68 channel**, which fills in the official name, such as RHA CH12, and the frequency. For others, choose **Add a channel**.
 3. Check each channel:
 
 | Field | What to write |
 | --- | --- |
 | Number | The channel's number in the radio. A card that can change channel uses it to choose the channel, so it must be right |
-| Name | What dispatchers see |
+| Official name | The channel's name everywhere, such as RHA CH12 |
+| Tactical name, if any | What this radio's users call the channel for now, such as SAR OPS 1. It belongs to this radio only. Dispatchers see both names: SAR OPS 1 (RHA CH12) |
 | Receive and transmit | The frequencies in MHz. Leave **Transmit** empty if it is the same |
 | Modulation, power and CTCSS | As programmed in the radio. Only managers see them |
 | Only for listening, never transmits | Tick it if nobody may transmit on the channel. The control node then does not key the radio there |
