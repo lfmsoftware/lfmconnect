@@ -398,7 +398,8 @@ function terminalRow(x) {
     el('span', { className: 'dim' }, notes.join(', ')));
 }
 
-// showToken warns a cluster manager about the token for downloading updates.
+// showToken warns about the token for downloading updates. Only a cluster manager
+// gets the steps to replace it.
 function showToken(t) {
   $('token').hidden = !t;
   if (!t) return;
@@ -407,7 +408,8 @@ function showToken(t) {
     : when ? `The GitHub token of ${state.node} expired on ${when}.` : `GitHub no longer accepts the token of ${state.node}.`;
   // Screen readers read this out whenever it is set, so only when it is new.
   if ($('token-text').textContent !== text) $('token-text').textContent = text;
-  $('token-effect').textContent = `${t.expired ? 'Everything' : 'After that, everything'} keeps working, but the control node cannot be updated until the token is replaced.`;
+  $('token-effect').textContent = `${t.expired ? 'Everything' : 'After that, everything'} keeps working, but the control node cannot be updated until the token is replaced.${t.replace ? '' : ' Please tell a cluster manager.'}`;
+  $('token-steps').hidden = !t.replace;
 }
 
 function render() {

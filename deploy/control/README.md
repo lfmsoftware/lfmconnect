@@ -133,8 +133,9 @@ people stay signed in.
 GitHub gives the token an end date. After it, the control node keeps running, but
 `lfm-update` cannot fetch new versions. The server asks GitHub for the date every
 day. From 7 days before it, the warning is shown to cluster managers on the web
-page, by `lfm-update`, and in the log of `lfm-token-check`. Only the date reaches
-the control node, never the token.
+page, by `lfm-update`, and in the log of `lfm-token-check`. From 2 days before it,
+every dispatcher sees it on the web page and is asked to tell a cluster manager.
+Only the date reaches the control node, never the token.
 
 To replace the token, make a new one, sign in with it and check again:
 

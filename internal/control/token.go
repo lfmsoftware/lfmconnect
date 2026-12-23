@@ -17,6 +17,8 @@ const (
 	// tokenWarning is how long before the expiry the warning starts. The server's
 	// own lfm-token-check has the same value.
 	tokenWarning = 7 * 24 * time.Hour
+	// tokenWarnAll is when the warning also goes to every dispatcher.
+	tokenWarnAll = 2 * 24 * time.Hour
 	tokenRecheck = time.Minute
 	// tokenFile is written by lfm-token-check, which runs on the server outside
 	// the container. The token itself never comes here.
@@ -30,20 +32,37 @@ type tokenStatus struct {
 	Expires *time.Time `json:"expires"` // nil if it never does
 }
 
-// tokenProblem is a warning for the cluster managers.
+// tokenProblem is a warning for the cluster managers, and near the end for
+// every dispatcher.
 type tokenProblem struct {
 	Expired bool       `json:"expired"` // or removed
 	Expires *time.Time `json:"expires,omitempty"`
+	// Replace is true for a cluster manager, who gets the steps to replace it.
+	Replace bool `json:"replace"`
+
+	everyone bool
+}
+
+// forUser returns what one user gets to see, if anything.
+func (p *tokenProblem) forUser(manager bool) *tokenProblem {
+	if p == nil || !manager && !p.everyone {
+		return nil
+	}
+	view := *p
+	view.Replace = manager
+	return &view
 }
 
 func (t tokenStatus) problem(now time.Time) *tokenProblem {
 	switch {
 	case t.Refused:
-		return &tokenProblem{Expired: true}
+		return &tokenProblem{Expired: true, everyone: true}
 	case t.Expires == nil || t.Expires.Sub(now) > tokenWarning:
 		return nil
 	default:
-		return &tokenProblem{Expired: !now.Before(*t.Expires), Expires: t.Expires}
+		return &tokenProblem{
+			Expired: !now.Before(*t.Expires), Expires: t.Expires, everyone: t.Expires.Sub(now) <= tokenWarnAll,
+		}
 	}
 }
 
@@ -95,5 +114,5 @@ func (p tokenProblem) same(q tokenProblem) bool {
 	if p.Expires == nil || q.Expires == nil {
 		return p == q
 	}
-	return p.Expired == q.Expired && p.Expires.Equal(*q.Expires)
+	return p.Expired == q.Expired && p.everyone == q.everyone && p.Expires.Equal(*q.Expires)
 }

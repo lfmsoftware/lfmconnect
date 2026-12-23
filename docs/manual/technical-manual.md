@@ -639,7 +639,7 @@ While the project is private, the server needs a GitHub token to fetch new versi
 1. `lfm-token-check` runs on the server, outside the container: once a day from a systemd timer, and at the end of `lfm-update`. It reads the token that `docker login` saved in `/root/.docker/config.json`, and then gives up root.
 2. It sends `GET https://api.github.com/rate_limit` with the token, and reads the header `GitHub-Authentication-Token-Expiration`. Status 401 means that the token has expired or was removed.
 3. It writes only the answer to `/var/lib/lfmconnect/download-token.json`: `{"expires": ...}`, `{"refused": true}`, or `{}` for a token without an end date. If the server has no token, it deletes the file. If GitHub cannot be reached, the earlier answer stays. **The token itself never reaches the control node.**
-4. The control node reads the file every minute. From 7 days before the date, and after it, it writes a warning in its log and sends `downloadToken` in the state to cluster managers. The web page shows it above the talkgroups and on **Management**. The Android app does not show it.
+4. The control node reads the file every minute. From 7 days before the date, and after it, it writes a warning in its log and sends `downloadToken` in the state to cluster managers, with `replace` set so that the page shows the steps. From 2 days before the date, everybody else gets it too, and is asked to tell a cluster manager. The web page shows it above the talkgroups and on **Management**. The Android app does not show it.
 
 The commands on the server are not part of the container, so `lfm-update` does not renew them. The container carries the newest ones in `/server`, and its script `install` puts them in place, see `deploy/control/README.md`.
 
@@ -798,6 +798,7 @@ These values are part of the code and cannot be set. The last column is the exac
 | Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
 | Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
 | Warning before the download token expires | 7 days | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |
+| Before it expires, when every dispatcher is warned | 2 days | `internal/control/token.go` | `tokenWarnAll = 2 * 24 * time.Hour` |
 | Time between looks at the token's date | 1 min | `internal/control/token.go` | `tokenRecheck = time.Minute` |
 | Life of an enrolment code | 7 days | `internal/control/admin.go` | `enrolLife = 7 * 24 * time.Hour` |
 | Life of the cluster's CA | 20 years | `internal/control/pki.go` | `caLife = 20 * 365 * 24 * time.Hour` |
