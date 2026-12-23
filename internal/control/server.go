@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/webrtc/v4"
@@ -79,6 +80,8 @@ type Server struct {
 	nodes    map[string]*nodeLink
 	updates  map[string]nodeUpdate // by platform; never changes
 	browsers map[*browser]struct{}
+
+	token atomic.Pointer[tokenProblem] // nil means none
 
 	// parrots is used only by syncHub, which never runs twice at once.
 	parrots map[string]*parrot
@@ -150,6 +153,7 @@ func (s *Server) Run(ctx context.Context) error {
 	wg.Go(func() { s.writeAudits(ctx) })
 	wg.Go(func() { s.housekeeping(ctx) })
 	wg.Go(func() { s.runUpdates(ctx) })
+	wg.Go(func() { s.watchToken(ctx) })
 	serve := func(name string, srv *http.Server, l net.Listener) {
 		srv.ReadHeaderTimeout = 10 * time.Second
 		srv.IdleTimeout = 2 * time.Minute

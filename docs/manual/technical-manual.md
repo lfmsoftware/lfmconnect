@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.13 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.15 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.4.0. The next release is planned as 0.5.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.5.0. [Radio details and channels](#radio-details-and-channels) and the check of [the download token](#the-download-token) are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -116,6 +116,7 @@ Nothing is saved before step 3 has succeeded. Then the cluster and its manager a
 | `ca.pem` | The certificate of the cluster's CA |
 | `lfmconnect.db` | The database, one bbolt file |
 | `certificates/` | Let's Encrypt account and certificates, if `LFM_DOMAINS` is set |
+| `download-token.json` | When the server's GitHub token expires, written by `lfm-token-check`. Never the token itself |
 
 The folder has mode 0700 and the files 0600. On a server installed with cloud-init it is `/var/lib/lfmconnect`, which the container sees as `/data`. Only one process can have the database open.
 
@@ -152,7 +153,7 @@ Users and talkgroups cannot be removed, and nothing can be renamed or moved to a
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, and releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, and releases up to 0.5.0 do not know `setDetails`. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, and releases up to 0.5.0 do not know `setDetails`. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -519,16 +520,17 @@ A radio node manager writes down what each radio is and how it has been programm
 | Belongs to | Details |
 | --- | --- |
 | The radio | Type, how it can change channel (by hand, channel lines or data commands), and the channel it is on now if the card cannot tell |
-| Each channel, up to 128 | Number, name, receive and transmit frequency, receive and transmit CTCSS tone, modulation, transmit power |
+| Each channel, up to 128 | Number, official name, tactical name, receive and transmit frequency, receive and transmit CTCSS tone, modulation, transmit power |
 
 - **Nothing here programs the radio.** The control node keeps the details and does not send them to the radio node. Changing them does not restart or disconnect the radio.
 - **They never decide where audio goes.** Only the talkgroup and its network type do. Two radios with the same frequency are not connected to each other.
+- **Names.** The official name, such as RHA CH12, is the same wherever the channel is used. The tactical name, such as SAR OPS 1, is optional and belongs to one radio, so the same channel can have different tactical names on different radio nodes. The page shows both: SAR OPS 1 (RHA CH12).
 - **Which channel is in use.** If the card can choose between several channels, it is the one that the radio node reports. Otherwise it is the one that the manager has set under **The radio is now on channel**. If somebody turns the knob on the radio, the page does not notice.
-- **A channel only for listening** has no transmit frequency. While the radio is on it, the control node sends beats without a spurt, so the radio node does not key the radio. Test transmissions are refused. This relies on the details being right.
+- **A channel only for listening** has no transmit frequency. While the radio is on it, the control node sends beats without a spurt, so the radio node does not key the radio. Test transmissions are refused. The same holds while a radio with several channels has not yet reported which one it is on. This relies on the details being right.
 - **Changing channel.** Once a radio has a channel list, a channel that is not in it is refused. Without a list, any channel of the card can be chosen, as before.
 - **RHA68 channels** can be added from a list of 26, taken from Traficom regulation 15 AW/2026 M, section 11.3. It is offered only for radios of the network type RHA68. The regulation limits the radiated power (ERP), which depends on the antenna too, so the page leaves the transmit power empty.
 
-Dispatchers see the number, name and frequencies of the channel in use, but not its tones, modulation or power.
+Dispatchers see the number, both names and the frequencies of the channel in use, but not its tones, modulation or power.
 
 ### The keyer
 
@@ -627,10 +629,22 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Updates | Debian's security updates install themselves, with a restart at 03:30 server time when needed |
 | Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
 | Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
+| Token check | `lfm-token-check` runs every day and asks GitHub when the server's download token expires, see [below](#the-download-token) |
 
 The container holds only the program, the licences and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
 
 The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a port in `control.env`, change it there too.
+
+#### The download token
+
+While the project is private, the server needs a GitHub token to fetch new versions. When it expires, everything keeps running, but updates stop. This is how the warning works:
+
+1. `lfm-token-check` runs on the server, outside the container: once a day from a systemd timer, and at the end of `lfm-update`. It reads the token that `docker login` saved in `/root/.docker/config.json`, and then gives up root.
+2. It sends `GET https://api.github.com/rate_limit` with the token, and reads the header `GitHub-Authentication-Token-Expiration`. Status 401 means that the token has expired or was removed.
+3. It writes only the answer to `/var/lib/lfmconnect/download-token.json`: `{"expires": ...}`, `{"refused": true}`, or `{}` for a token without an end date. If the server has no token, it deletes the file. If GitHub cannot be reached, the earlier answer stays. **The token itself never reaches the control node.**
+4. The control node reads the file every minute. From 7 days before the date, and after it, it writes a warning in its log and sends `downloadToken` in the state to cluster managers, with `replace` set so that the page shows the steps. From 2 days before the date, everybody else gets it too, and is asked to tell a cluster manager. The web page shows it above the talkgroups and on **Management**. The Android app does not show it.
+
+The commands on the server are not part of the container, so `lfm-update` does not renew them. The container carries the newest ones in `/server`, and its script `install` puts them in place, see `deploy/control/README.md`.
 
 ### Radio node computer
 
@@ -786,6 +800,9 @@ These values are part of the code and cannot be set. The last column is the exac
 | Longest lock | 15 min | `internal/auth/session.go` | `maxLockout = 15 * time.Minute` |
 | Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
 | Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
+| Warning before the download token expires | 7 days | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |
+| Before it expires, when every dispatcher is warned | 2 days | `internal/control/token.go` | `tokenWarnAll = 2 * 24 * time.Hour` |
+| Time between looks at the token's date | 1 min | `internal/control/token.go` | `tokenRecheck = time.Minute` |
 | Life of an enrolment code | 7 days | `internal/control/admin.go` | `enrolLife = 7 * 24 * time.Hour` |
 | Life of the cluster's CA | 20 years | `internal/control/pki.go` | `caLife = 20 * 365 * 24 * time.Hour` |
 | Life of a radio node's certificate | 2 years | `internal/control/pki.go` | `nodeLife = 2 * 365 * 24 * time.Hour` |

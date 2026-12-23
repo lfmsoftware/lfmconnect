@@ -72,10 +72,10 @@ or two in both cases, and check `/api/session` first.
       "id": "0a1b2c3d4e5f", "name": "Hilltop", "online": true,
       "receiving": false, "transmitting": true, "deviceOk": true,
       "channel": 1, "channels": 7, "canChannel": false,
-      "current": {"number": 1, "name": "Rescue", "rx": 68425000, "tx": 68425000},
+      "current": {"number": 1, "name": "RHA CH3", "tacticalName": "SAR OPS 1", "rx": 68425000, "tx": 68425000},
       "channelList": [
-        {"number": 1, "name": "Rescue", "rx": 68425000, "tx": 68425000},
-        {"number": 2, "name": "Road service", "rx": 68100000}
+        {"number": 1, "name": "RHA CH3", "tacticalName": "SAR OPS 1", "rx": 68425000, "tx": 68425000},
+        {"number": 2, "name": "RHA CH1", "rx": 68100000}
       ]
     }],
     "terminals": [
@@ -87,6 +87,11 @@ or two in both cases, and check `/api/session` first.
 ```
 
 - `node` and `version` are the control node's name and its software version.
+- `downloadToken` is sent when the server's GitHub token for downloading updates
+  must be replaced: to cluster managers from 7 days before `expires`, and to
+  everyone from 2 days before it. `replace` is true for a cluster manager, who can
+  be shown what to do. Ask others to tell one. `expired` is false until the date. `expires` is missing if
+  GitHub refuses the token without a known date.
 - `talker` is the talker's cluster handle, with their RHA68 handle or callsign
   if they have one. It is missing when nobody talks.
 - `mine` is true when this connection is talking. The same user on another
@@ -107,6 +112,9 @@ or two in both cases, and check `/api/session` first.
   listening, where the radio does not transmit. When `channels` is 1, the radio
   stays on the channel set on it by hand: show `current`, not `channel`, and offer
   no choice.
+- `name` of a channel is its official name. `tacticalName` is what it is called on
+  this radio for now, and is missing when it has none. Show the tactical name
+  first and always the official one too: "SAR OPS 1 (RHA CH3)".
 - `channelList` holds the described channels that can be chosen. If it is there,
   offer only these, because the control node refuses others. It is missing when
   nothing has been described or the card cannot change channel. Then offer 1 to

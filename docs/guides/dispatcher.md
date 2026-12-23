@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.15 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.16 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes the release that comes after 0.4.0. In release 0.4.0, the web page is the same, but the Android app does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes the release that comes after 0.5.0. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -206,12 +206,17 @@ Under **Dispatcher terminals** you see who is connected to the talkgroup right n
 
 ## Change a radio's channel
 
+The talkgroup panel shows the name and frequency of the channel that each radio is on, if a manager has written them down.
+
+![The channel list of the radio Hilltop](images/dispatcher-channel.png)
+
 1. Find the radio in its talkgroup panel.
 2. Choose the new channel from the list.
 
-The list shows the new channel once the radio has changed. You cannot change the channel while the radio is transmitting. If you see the channel number but no list, you do not have the right to change it.
+The panel shows the new channel once the radio has changed. You cannot change the channel while the radio is transmitting. The list has only the channels that a manager has written down. If nobody has written any, it shows plain numbers.
 
-Some radios stay on the channel that was set on them by hand. Their list has only **Channel 1**, whatever that channel is.
+- **A radio without a list** stays on the channel that somebody has set on it by hand, or you do not have the right to change it. The page does not notice if somebody turns the knob on the radio, so ask if you are not sure.
+- **"Listening only"** means that the radio does not transmit on this channel. If you talk, the other dispatchers hear you, but nobody hears you over that radio. The panel still says **You are talking**.
 
 The change affects everyone who uses that radio, so tell the others first.
 
@@ -262,7 +267,7 @@ If the app shows **Unknown certificate**, choose **Cancel** and ask the control 
 
 Two short tones warn you 10 seconds before the time runs out, or closer to the end if the limit is under 30 seconds. Two low tones mean that nobody hears you. The tones follow the phone's media volume.
 
-Tap **Set your location or role** to tell others where you are or what you do. Tap a radio's channel to change it.
+Tap **Set your location or role** to tell others where you are or what you do. Tap a radio's channel to change it. The app shows only the channels' numbers, not their names, frequencies or "listening only".
 
 **Settings**
 
@@ -301,6 +306,14 @@ Choose **Sign out**, especially on a shared computer. In the Android app it is u
 After an update, an open page says **The control node has been updated**. Choose **Reload** when nobody needs you, and then **Start listening**. You hear nothing between the two.
 
 ![The message after an update](images/page-updated.png)
+
+### If the page warns about a GitHub token
+
+The control node needs this token to get new versions. If nobody has replaced it 2 days before it expires, the web page shows a warning above the talkgroups. **Tell a cluster manager, and carry on as usual.** Everything keeps working, also after the date. The Android app does not show the warning.
+
+![The warning that dispatchers see about the GitHub token](images/token-warning-dispatcher.png)
+
+*In this example, the control node is called "test".*
 
 ## If something goes wrong
 

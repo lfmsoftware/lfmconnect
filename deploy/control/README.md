@@ -128,6 +128,38 @@ Set the wanted version in `LFM_IMAGE` in `/etc/lfmconnect/control.env`, then run
 `sudo lfm-update`. An update cuts all audio for a moment, but
 people stay signed in.
 
+### When the GitHub token expires
+
+GitHub gives the token an end date. After it, the control node keeps running, but
+`lfm-update` cannot fetch new versions. The server asks GitHub for the date every
+day. From 7 days before it, the warning is shown to cluster managers on the web
+page, by `lfm-update`, and in the log of `lfm-token-check`. From 2 days before it,
+every dispatcher sees it on the web page and is asked to tell a cluster manager.
+Only the date reaches the control node, never the token.
+
+To replace the token, make a new one, sign in with it and check again:
+
+```sh
+sudo docker login ghcr.io -u YOUR-GITHUB-NAME
+sudo lfm-token-check
+```
+
+`sudo lfm-token-check` also tells the date at any time. If the token has no end
+date, or the server has no token, there is no warning. When the program can be
+downloaded without a token, run `sudo docker logout ghcr.io` instead of signing in
+again, because an expired token can block public downloads too.
+
+### Commands on a server that was installed earlier
+
+`lfm-update` replaces only the container. A new version also brings the newest
+`lfm-update` and `lfm-token-check` for the server itself, in the container's folder
+`/server`. After updating, install them with:
+
+```sh
+sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
+sudo sh /root/lfm-server/install
+```
+
 ## Backup
 
 Everything is in `/var/lib/lfmconnect`, including the cluster's private key, so

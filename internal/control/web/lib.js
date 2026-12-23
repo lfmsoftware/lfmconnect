@@ -34,6 +34,10 @@ export async function api(method, path, body, headers = {}) {
 // mhz writes a frequency in hertz as MHz, with 3 to 6 decimals.
 export const mhz = (hz) => (hz / 1e6).toFixed(6).replace(/0{1,3}$/, '');
 
+// channelName puts the tactical name of a channel first, if it has one, and
+// always tells the official name.
+export const channelName = (c) => (c.tacticalName ? `${c.tacticalName} (${c.name})` : c.name);
+
 export function say(text) {
   $('message').textContent = text || '';
   $('message').hidden = !text;

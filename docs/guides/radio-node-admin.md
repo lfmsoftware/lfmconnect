@@ -1,6 +1,6 @@
 # LFMconnect: radio node admin guide
 
-Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.8 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A radio node is a small computer next to one or more radios. It connects them to
 
 **About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes release 0.4.0. Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes the release that comes after 0.5.0. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
@@ -133,7 +133,33 @@ Then test it with a dispatcher:
 2. Talk to the talkgroup. The radio should show **transmitting**, and stop when you release.
 3. Let somebody call on another radio. The panel should show **receiving**, and you should hear the call.
 
-With the RIM-Lite, the radio stays on the channel that was set on it by hand.
+### Write down the radio's details
+
+Choose **Details** beside the radio and write down how it has been programmed. Dispatchers then see the name and frequency of its channel. **This does not program the radio** or change its frequency or power, so copy the values from the radio's own programming.
+
+![The details of the radio Hilltop](images/radio-details.png)
+
+*This card can change channel. The names and powers are examples.*
+
+1. Type the **type of radio**, and choose how it can change channel.
+2. Add the channels. For an RHA68 radio, choose them from **Add an RHA68 channel**, which fills in the frequency. For others, choose **Add a channel**.
+3. Check each channel:
+
+| Field | What to write |
+| --- | --- |
+| Number | The channel's number in the radio. A card that can change channel uses it to choose the channel, so it must be right |
+| Name | What dispatchers see |
+| Receive and transmit | The frequencies in MHz. Leave **Transmit** empty if it is the same |
+| Modulation, power and CTCSS | As programmed in the radio. Only managers see them |
+| Only for listening, never transmits | Tick it if nobody may transmit on the channel. The control node then does not key the radio there |
+
+4. If the card cannot change channel, as with the RIM-Lite, choose **The radio is now on channel**. The page cannot see what is set on the radio, so correct this each time somebody turns its knob.
+5. Choose **Save**. The radio stays connected.
+
+- **Once there is a list, dispatchers can choose only its channels.** List every channel that they need.
+- **"Only for listening" is only as right as your list.** If the radio is on another channel than the page says, it may transmit there. If nobody may ever transmit on a channel, block transmitting in the radio's own programming too.
+- **The list of RHA68 channels** comes from Traficom regulation 15 AW/2026 M, section 11.3. Check there who may use a channel, where and with what power.
+- **Ask the control node admin for a backup before you save details for the first time.** After that, the control node cannot go back to release 0.5.0 or older.
 
 ### Set the talk time limit
 
@@ -150,7 +176,7 @@ The node's own timer then stops the transmitter 2 seconds after the radio's own 
 
 ### Practise without a card
 
-This works only on a node where you installed the program on Debian or Raspberry Pi OS yourself. There, set `LFM_OPTIONS=-sim-parrot` in `/etc/lfmconnect/node.env` and restart the node. It then offers one simulated card and does not use real ones. The simulated radio plays every call back, so you hear your own words. It has 7 channels, so you can also practise changing them. Empty the setting and restart to use real cards again.
+This works only on a node where you installed the program on Debian or Raspberry Pi OS yourself. There, set `LFM_OPTIONS=-sim-parrot` in `/etc/lfmconnect/node.env` and restart the node. It then offers one simulated card and does not use real ones. The simulated radio plays every call back, so you hear your own words. It has 7 channels, so you can also practise changing them and writing down their details. Empty the setting and restart to use real cards again.
 
 ## Remove a radio or a node
 
@@ -225,6 +251,8 @@ An image node lets nobody in over the network, and nobody can sign in at its key
 | No interface card to choose | Connect the card and choose **Refresh**. `lfm-node -cards` on the node shows the cards and why one cannot be used |
 | **Not set up** beside a radio | Choose **Set up** and an interface card |
 | "The radio is in use, or its interface card is missing" | Wait until nobody talks. If it does not help, check the card and the squelch setting |
+| "The radio is on a channel that is only for listening" | Change the channel, or correct it under **Details** |
+| "Not possible: that channel is not in the radio's channel list" | Add the channel under **Details** |
 | "PTT timeout" in the talkgroup panel | The radio has received for too long. See [Set the talk time limit](#set-the-talk-time-limit) |
 | The radio transmits when it should not | Turn off its power at once, and tell the project what happened |
 | Every node is offline | Contact the control node admin |
