@@ -202,10 +202,11 @@ type viewRadio struct {
 }
 
 type viewChannel struct {
-	Number int    `json:"number"`
-	Name   string `json:"name"`
-	RX     int64  `json:"rx"`           // hertz
-	TX     int64  `json:"tx,omitempty"` // missing on a channel that is only for listening
+	Number   int    `json:"number"`
+	Name     string `json:"name"` // the official one
+	Tactical string `json:"tacticalName,omitempty"`
+	RX       int64  `json:"rx"`           // hertz
+	TX       int64  `json:"tx,omitempty"` // missing on a channel that is only for listening
 }
 
 // allowed returns the talkgroups where a user has a right, in a stable order.
@@ -782,7 +783,7 @@ func (b *browser) view() *viewState {
 				vr.Online, vr.Status, vr.Channels = true, status, hello.Capabilities.Channels
 				inUse := channelInUse(r.Details, hello, status)
 				for _, c := range r.Details.Channels {
-					vc := viewChannel{Number: c.Number, Name: c.Name, RX: c.RX, TX: c.TX}
+					vc := viewChannel{Number: c.Number, Name: c.Name, Tactical: c.Tactical, RX: c.RX, TX: c.TX}
 					if c.Number == inUse {
 						vr.Current = &vc
 					}

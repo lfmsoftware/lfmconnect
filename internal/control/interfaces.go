@@ -336,7 +336,8 @@ func (s *Server) setDetails(w http.ResponseWriter, r *http.Request, u store.User
 	}
 	req.Details.Model = strings.TrimSpace(req.Details.Model)
 	for i := range req.Details.Channels {
-		req.Details.Channels[i].Name = strings.TrimSpace(req.Details.Channels[i].Name)
+		c := &req.Details.Channels[i]
+		c.Name, c.Tactical = strings.TrimSpace(c.Name), strings.TrimSpace(c.Tactical)
 	}
 	slices.SortFunc(req.Details.Channels, func(a, b radio.Channel) int { return cmp.Compare(a.Number, b.Number) })
 	name := s.store.State().Radios[req.Radio].Name

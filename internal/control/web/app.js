@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { $, el, api, say, onSubmit, mhz } from './lib.js';
+import { $, el, api, say, onSubmit, mhz, channelName } from './lib.js';
 import { showAdmin } from './admin.js';
 import { addPlayer, micReady, micTrack, removePlayer, setQuiet, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
 
@@ -363,7 +363,7 @@ function makeTile(tg) {
 // channelText names a radio's channel, with its frequency or frequency pair.
 function channelText(c) {
   const f = !c.tx ? `${mhz(c.rx)} MHz, listening only` : c.tx === c.rx ? `${mhz(c.rx)} MHz` : `receives ${mhz(c.rx)}, transmits ${mhz(c.tx)} MHz`;
-  return `${c.name} (${f})`;
+  return `${channelName(c)}, ${f}`;
 }
 
 function makeRadio(r) {
@@ -479,7 +479,7 @@ function render() {
       const choose = r.online && r.canChannel && r.channels > 1;
       if (r.online && r.current) x.text.textContent += choose ? `, ${channelText(r.current)}` : `, channel ${r.current.number}: ${channelText(r.current)}`;
       else if (r.online && r.channels > 1 && !choose) x.text.textContent += `, channel ${r.channel}`;
-      const list = r.channelList?.map((c) => [c.number, `${c.number}: ${c.name}`])
+      const list = r.channelList?.map((c) => [c.number, `${c.number}: ${channelName(c)}`])
         ?? Array.from({ length: r.channels }, (_, i) => [i + 1, `Channel ${i + 1}`]);
       if (!list.some(([n]) => n === r.channel)) list.unshift([r.channel, `Channel ${r.channel}, not described`]);
       if (x.channels !== JSON.stringify(list)) {

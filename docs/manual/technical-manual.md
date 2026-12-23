@@ -519,16 +519,17 @@ A radio node manager writes down what each radio is and how it has been programm
 | Belongs to | Details |
 | --- | --- |
 | The radio | Type, how it can change channel (by hand, channel lines or data commands), and the channel it is on now if the card cannot tell |
-| Each channel, up to 128 | Number, name, receive and transmit frequency, receive and transmit CTCSS tone, modulation, transmit power |
+| Each channel, up to 128 | Number, official name, tactical name, receive and transmit frequency, receive and transmit CTCSS tone, modulation, transmit power |
 
 - **Nothing here programs the radio.** The control node keeps the details and does not send them to the radio node. Changing them does not restart or disconnect the radio.
 - **They never decide where audio goes.** Only the talkgroup and its network type do. Two radios with the same frequency are not connected to each other.
+- **Names.** The official name, such as RHA CH12, is the same wherever the channel is used. The tactical name, such as SAR OPS 1, is optional and belongs to one radio, so the same channel can have different tactical names on different radio nodes. The page shows both: SAR OPS 1 (RHA CH12).
 - **Which channel is in use.** If the card can choose between several channels, it is the one that the radio node reports. Otherwise it is the one that the manager has set under **The radio is now on channel**. If somebody turns the knob on the radio, the page does not notice.
 - **A channel only for listening** has no transmit frequency. While the radio is on it, the control node sends beats without a spurt, so the radio node does not key the radio. Test transmissions are refused. The same holds while a radio with several channels has not yet reported which one it is on. This relies on the details being right.
 - **Changing channel.** Once a radio has a channel list, a channel that is not in it is refused. Without a list, any channel of the card can be chosen, as before.
 - **RHA68 channels** can be added from a list of 26, taken from Traficom regulation 15 AW/2026 M, section 11.3. It is offered only for radios of the network type RHA68. The regulation limits the radiated power (ERP), which depends on the antenna too, so the page leaves the transmit power empty.
 
-Dispatchers see the number, name and frequencies of the channel in use, but not its tones, modulation or power.
+Dispatchers see the number, both names and the frequencies of the channel in use, but not its tones, modulation or power.
 
 ### The keyer
 

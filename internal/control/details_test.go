@@ -24,7 +24,7 @@ func addRadioManager(t *testing.T, s *Server) {
 // details has a normal channel 1 and a channel 2 that is only for listening.
 func details(current int) radio.Details {
 	return radio.Details{Model: "Example", Current: current, Channels: []radio.Channel{
-		{Number: 1, Name: "Rescue", RX: 68_425_000, TX: 68_425_000, Modulation: "fm-25"},
+		{Number: 1, Name: "Rescue", Tactical: " SAR OPS 1 ", RX: 68_425_000, TX: 68_425_000, Modulation: "fm-25"},
 		{Number: 2, Name: "Listen", RX: 68_100_000, Modulation: "fm-25"},
 	}}
 }
@@ -51,7 +51,7 @@ func TestDispatchersSeeTheChannelInUse(t *testing.T) {
 	// The simulated radio has 7 channels and is on channel 1.
 	eventually(t, "the channel's name is shown", func() bool {
 		r := anna.in("tg").Radios
-		return len(r) == 1 && r[0].Current != nil && r[0].Current.Name == "Rescue" && len(r[0].List) == 2
+		return len(r) == 1 && r[0].Current != nil && r[0].Current.Name == "Rescue" && r[0].Current.Tactical == "SAR OPS 1" && len(r[0].List) == 2
 	})
 	if err := s.setChannel(t.Context(), "r1", 3); err == nil {
 		t.Error("changed to a channel that is not in the list")
@@ -99,6 +99,19 @@ func TestARadioOnAListeningChannelNeverTransmits(t *testing.T) {
 	}
 	if c, _ := adminCall(t, s, "POST", "/api/admin/radios/test", `{"radio":"r1"}`); c != http.StatusConflict {
 		t.Errorf("a test transmission got %d", c)
+	}
+}
+
+// The same channel can have another tactical name on each radio.
+func TestTacticalNamesBelongToOneRadio(t *testing.T) {
+	s, _ := twoRadios(t)
+	a, b := details(1), details(1)
+	a.Channels[0].Tactical, b.Channels[0].Tactical = "SAR OPS 1", "SAR OPS 2"
+	s.describe(t, "ra", a)
+	s.describe(t, "rb", b)
+	radios := s.store.State().Radios
+	if radios["ra"].Details.Channels[0].Tactical != "SAR OPS 1" || radios["rb"].Details.Channels[0].Tactical != "SAR OPS 2" {
+		t.Error("one radio changed the other's tactical name")
 	}
 }
 
