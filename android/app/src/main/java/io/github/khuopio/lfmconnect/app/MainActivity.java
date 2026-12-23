@@ -42,6 +42,7 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -552,10 +553,12 @@ public final class MainActivity extends Activity implements ServiceConnection {
             setText(row.findViewById(R.id.radio_text),
                     getString(R.string.radio_line, r.optString("name"), getString(text)));
             Button channel = row.findViewById(R.id.radio_channel);
-            int channels = r.optInt("channels");
-            channel.setVisibility(online && channels > 0 ? View.VISIBLE : View.GONE);
-            setText(channel, getString(R.string.channel, r.optInt("channel")));
-            boolean canChange = r.optBoolean("canChannel") && !r.optBoolean("transmitting");
+            JSONObject current = r.optJSONObject("current");
+            // A radio with one channel here stays on the one set on it by hand.
+            boolean several = r.optInt("channels") > 1;
+            channel.setVisibility(online && (several || current != null) ? View.VISIBLE : View.GONE);
+            setText(channel, current != null ? channelText(current) : getString(R.string.channel, r.optInt("channel")));
+            boolean canChange = several && r.optBoolean("canChannel") && !r.optBoolean("transmitting");
             channel.setEnabled(canChange);
             channel.setTextColor(getColor(canChange ? R.color.accent : R.color.dim));
             channel.setOnClickListener(v -> chooseChannel(r));
@@ -618,14 +621,47 @@ public final class MainActivity extends Activity implements ServiceConnection {
                 .show();
     }
 
+    /** A channel's tactical name, if it has one, and always its official name. */
+    private String channelName(JSONObject channel) {
+        String name = channel.optString("name");
+        String tactical = channel.optString("tacticalName");
+        return tactical.isEmpty() ? name : getString(R.string.channel_tactical, tactical, name);
+    }
+
+    /** A channel's names, with its frequency or frequency pair. */
+    private String channelText(JSONObject channel) {
+        String name = channelName(channel);
+        long rx = channel.optLong("rx");
+        long tx = channel.optLong("tx");
+        if (tx == 0) return getString(R.string.channel_listen_only, name, mhz(rx));
+        if (tx == rx) return getString(R.string.channel_simplex, name, mhz(rx));
+        return getString(R.string.channel_duplex, name, mhz(rx), mhz(tx));
+    }
+
+    /** At least three decimals, and more only when the frequency needs them. */
+    private static String mhz(long hertz) {
+        BigDecimal f = BigDecimal.valueOf(hertz, 6).stripTrailingZeros();
+        return (f.scale() < 3 ? f.setScale(3) : f).toPlainString();
+    }
+
     private void chooseChannel(JSONObject radio) {
-        int channels = radio.optInt("channels");
-        String[] names = new String[channels];
-        for (int i = 0; i < channels; i++) names[i] = getString(R.string.channel, i + 1);
+        // The control node refuses channels that are missing from the list.
+        JSONArray described = radio.optJSONArray("channelList");
+        int n = described != null ? described.length() : radio.optInt("channels");
+        String[] names = new String[n];
+        int[] numbers = new int[n];
+        int now = -1;
+        for (int i = 0; i < n; i++) {
+            JSONObject c = described == null ? null : described.optJSONObject(i);
+            numbers[i] = c == null ? i + 1 : c.optInt("number");
+            names[i] = c == null ? getString(R.string.channel, i + 1)
+                    : getString(R.string.channel_choice, numbers[i], channelName(c));
+            if (numbers[i] == radio.optInt("channel")) now = i;
+        }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.channel_of, radio.optString("name")))
-                .setSingleChoiceItems(names, radio.optInt("channel") - 1, (d, which) -> {
-                    if (service != null) service.setChannel(radio.optString("id"), which + 1);
+                .setSingleChoiceItems(names, now, (d, which) -> {
+                    if (service != null) service.setChannel(radio.optString("id"), numbers[which]);
                     d.dismiss();
                 })
                 .setNegativeButton(R.string.cancel, null)
