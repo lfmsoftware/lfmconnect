@@ -36,6 +36,7 @@ jobs:
   android:
     runs-on: ubuntu-24.04 # comes with the Android SDK and NDK
     timeout-minutes: 20
+    environment: release # holds the signing keys, see android/README.md
     permissions:
       contents: read
     outputs:
@@ -90,6 +91,7 @@ jobs:
           - { platform: rpi, arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
+    environment: release
     permissions:
       contents: read
     outputs:
