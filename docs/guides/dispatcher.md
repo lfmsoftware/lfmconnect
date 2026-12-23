@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.19 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.20 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes the release that comes after 0.5.1. In release 0.5.1, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes release 0.7.0. Release 0.6.0 works in the same way. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -327,7 +327,7 @@ The control node needs this token to get new versions. If nobody has replaced it
 | --- | --- |
 | No sound | Check that the talkgroup is not muted. Then open **Sound settings**, check the speaker and the volume, and choose **Test speaker**. Check the computer's own volume too |
 | The talk button is grey | The browser cannot use a microphone. Connect one, or allow it in the browser's settings for this page. Then choose it under **Sound settings** |
-| The space bar does not talk after you ticked a box or chose from a list | Click an empty part of the talkgroup panel. Releases after 0.5.1 do not have this fault |
+| The space bar does not talk after you ticked a box or chose from a list | Click an empty part of the talkgroup panel. Releases from 0.6.0 on do not have this fault |
 | Others hear you badly | Open **Sound settings**. Check that the right microphone is chosen, set its level and use **Test microphone** |
 | "The microphone you chose is not available" | Your headset is disconnected, so the default microphone is used. Connect the headset again or choose another |
 | "Someone else is talking" | Wait until they have finished |
