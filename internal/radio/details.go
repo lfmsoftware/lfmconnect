@@ -31,8 +31,12 @@ type Details struct {
 type Channel struct {
 	// Number is the channel's place in the radio, counted from 1. A card that
 	// can change channel selects it by this number.
-	Number int    `json:"number"`
-	Name   string `json:"name"`
+	Number int `json:"number"`
+	// Name is the channel's official name, such as "RHA CH12".
+	Name string `json:"name"`
+	// Tactical is what the channel is called on this radio for now, such as
+	// "SAR OPS 1". It may be empty.
+	Tactical string `json:"tacticalName,omitempty"`
 	// RX and TX are the frequencies in hertz. TX is 0 on a channel that is
 	// only for listening, and the radio then never transmits.
 	RX int64 `json:"rx"`
@@ -131,7 +135,9 @@ func (c Channel) validate() error {
 	case c.Number < 1 || c.Number > maxChannelNumber:
 		return fmt.Errorf("the number must be from 1 to %d", maxChannelNumber)
 	case strings.TrimSpace(c.Name) == "" || utf8.RuneCountInString(c.Name) > maxText:
-		return fmt.Errorf("give a name of up to %d characters", maxText)
+		return fmt.Errorf("give an official name of up to %d characters", maxText)
+	case utf8.RuneCountInString(c.Tactical) > maxText:
+		return fmt.Errorf("a tactical name can have %d characters", maxText)
 	case !inRange(c.RX) || c.TX != 0 && !inRange(c.TX):
 		return errors.New("a frequency must be from 0.1 to 6000 MHz")
 	case i < 0:

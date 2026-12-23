@@ -3,7 +3,10 @@
 
 package radio
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestDetailsAreChecked(t *testing.T) {
 	good := func() Details {
@@ -24,6 +27,7 @@ func TestDetailsAreChecked(t *testing.T) {
 		"the same number twice":            func(d *Details) { d.Channels[1].Number = 1 },
 		"number 0":                         func(d *Details) { d.Channels[0].Number = 0 },
 		"no name":                          func(d *Details) { d.Channels[0].Name = " " },
+		"a long tactical name":             func(d *Details) { d.Channels[0].Tactical = strings.Repeat("å", maxText+1) },
 		"no receive frequency":             func(d *Details) { d.Channels[0].RX = 0 },
 		"MHz instead of Hz":                func(d *Details) { d.Channels[1].TX = 145 },
 		"an unknown modulation":            func(d *Details) { d.Channels[0].Modulation = "" },

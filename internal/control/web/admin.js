@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { $, el, api, say, onSubmit, mhz } from './lib.js';
+import { $, el, api, say, onSubmit, mhz, channelName } from './lib.js';
 
 const option = (label, value) => new Option(label, value);
 const field = (label, props) => el('label', {}, `${label} `, el('input', props));
@@ -168,7 +168,7 @@ function nodeCard(d, n) {
     const now = r.details.channels?.find((c) => c.number === r.channel);
     return [r.details.model ? el('span', {}, r.name, el('br'), el('span', { className: 'dim' }, r.details.model)) : r.name,
       `${r.talkgroup} (${r.network})`, r.online ? 'Connected' : 'Not connected', what,
-      now ? `${now.number}: ${now.name}` : r.channel ? `Channel ${r.channel}` : 'Not known',
+      now ? `${now.number}: ${channelName(now)}` : r.channel ? `Channel ${r.channel}` : 'Not known',
       d.radioManager ? limitSelect(`Talk time limit of ${r.name}`, r.talkLimit, 'As the talkgroup', async (seconds) => {
         await api('POST', '/api/admin/radios/limit', { radio: r.id, seconds });
       }) : r.talkLimit ? `${r.talkLimit} seconds` : 'As the talkgroup',
@@ -312,7 +312,9 @@ function showDetails(d, r) {
   const showCurrent = () => {
     const was = current.value;
     current.replaceChildren(option('Not known', 0), ...cards().filter(number)
-      .map((c) => option(`${number(c)}: ${c.querySelector('[name=channelName]').value}`, number(c))));
+      .map((c) => option(`${number(c)}: ${channelName({
+        name: c.querySelector('[name=channelName]').value, tacticalName: c.querySelector('[name=tacticalName]').value,
+      })}`, number(c))));
     current.value = was;
     if (current.selectedIndex < 0) current.value = 0;
   };
@@ -332,7 +334,8 @@ function showDetails(d, r) {
     const remove = el('button', { type: 'button' }, 'Remove channel');
     const root = el('fieldset', {}, el('legend', {}, 'Channel'),
       field('Number', { name: 'number', type: 'number', min: 1, max: 9999, required: true, value: c.number }),
-      field('Name', { name: 'channelName', required: true, maxLength: 40, value: c.name ?? '' }),
+      field('Official name', { name: 'channelName', required: true, maxLength: 40, value: c.name ?? '' }),
+      field('Tactical name, if any', { name: 'tacticalName', maxLength: 40, placeholder: 'Like SAR OPS 1', value: c.tacticalName ?? '' }),
       receive, transmit, el('label', {}, 'Modulation ', kind), power,
       el('label', {}, 'Receive CTCSS ', rxTone), el('label', {}, 'Transmit CTCSS ', txTone), only, remove);
     // Fields that mean nothing for this channel cannot be filled in.
@@ -368,7 +371,7 @@ function showDetails(d, r) {
   fromPlan?.addEventListener('change', () => {
     const p = plan.find((x) => x.number === Number(fromPlan.value));
     fromPlan.value = '';
-    if (p) append({ number: next(), name: `${r.network} ${p.number}`, rx: p.frequency, tx: p.frequency, modulation: 'fm-25' });
+    if (p) append({ number: next(), name: `RHA CH${p.number}`, rx: p.frequency, tx: p.frequency, modulation: 'fm-25' });
   });
   const close = el('button', { type: 'button', onclick: () => { form.remove(); $('result').hidden = true; } }, 'Close');
   const form = el('form', {}, el('h2', {}, `Details of ${r.name}`),
@@ -379,7 +382,8 @@ function showDetails(d, r) {
     el('p', { className: 'dim' }, r.selectable ? `This interface card can choose channels 1 to ${r.selectable}. Dispatchers can choose only the ones listed here, if there are any.`
       : r.online ? 'This interface card cannot change channel, so the radio stays on the channel set on it by hand.'
         : 'The radio is not connected, so it is not known whether its interface card can change channel.'),
-    el('h3', {}, 'Channels'), list,
+    el('h3', {}, 'Channels'),
+    el('p', { className: 'dim' }, 'The official name stays the same everywhere. The tactical name belongs to this radio only, and dispatchers see both.'), list,
     el('div', { className: 'buttons' }, add, fromPlan),
     plan.length ? el('p', { className: 'dim' }, 'The RHA68 frequencies come from Traficom regulation 15 AW/2026 M, section 11.3. Check there who may use a channel, with what power and where.') : null,
     r.selectable ? null : el('label', {}, 'The radio is now on channel ', current),
@@ -393,7 +397,7 @@ function showDetails(d, r) {
       const watts = on('power').replace(',', '.');
       if (watts && !/^\d+(\.\d+)?$/.test(watts)) throw new Error(`Channel ${n}: write the power in watts, for example 10.`);
       return {
-        number: n, name: v('channelName').value, rx,
+        number: n, name: v('channelName').value, tacticalName: v('tacticalName').value, rx,
         tx: v('listenOnly').checked ? 0 : on('tx') ? hertz(on('tx'), `Channel ${n}`) : rx,
         rxTone: Number(on('rxTone')), txTone: Number(on('txTone')), modulation: v('modulation').value, power: Math.round(Number(watts) * 1000),
       };
