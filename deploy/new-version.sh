@@ -16,7 +16,7 @@ fail() {
 }
 
 step=$1
-summary=${GITHUB_STEP_SUMMARY:-/dev/null}
+summary=${GITHUB_STEP_SUMMARY:-/dev/stdout}
 output=${GITHUB_OUTPUT:-/dev/null}
 commit=$(git rev-parse HEAD)
 
@@ -43,6 +43,8 @@ changes=$(git log --first-parent --format='- %s%n%b' "$last..$commit" | awk '
 [ -n "$changes" ] || fail "main has nothing new since $last."
 waiting=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" --jq '.[] | "- #\(.number) \(.title)"')
 
+# Titles are free text, so they go only to the summary page. GitHub reads
+# commands from the log.
 {
   echo "## $next"
   echo
@@ -54,7 +56,8 @@ waiting=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=1
   echo
   echo "${waiting:-None}"
   echo
-} | tee -a "$summary"
+} >>"$summary"
+echo "The next version is $next. The summary of this run lists what it contains."
 
 # The checks of this exact commit must pass. Wait for them if they still run.
 tries=0
@@ -72,5 +75,5 @@ while :; do
   sleep "${WAIT:-30}"
 done
 
-echo "The checks of main have passed." | tee -a "$summary"
+echo "The checks of main have passed." >>"$summary"
 echo "version=$next" >>"$output"
