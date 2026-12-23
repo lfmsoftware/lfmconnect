@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.19 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.20 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.5.1. The command for [backups](#backups), some of the [limits](#times-and-limits) and the channel names in the Android app are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.7.0. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -642,7 +642,7 @@ The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a p
 
 #### The download token
 
-While the project is private, the server needs a GitHub token to fetch new versions. When it expires, everything keeps running, but updates stop. This is how the warning works:
+The project is public since 23 December 2026, so a server needs no GitHub token to fetch new versions. A server that was given one earlier uses it until `sudo docker logout ghcr.io && sudo lfm-token-check` removes it. When such a token expires, everything keeps running, but updates stop. This is how the warning works:
 
 1. `lfm-token-check` runs on the server, outside the container: once a day from a systemd timer, and at the end of `lfm-update`. It reads the token that `docker login` saved in `/root/.docker/config.json`, and then gives up root.
 2. It sends `GET https://api.github.com/rate_limit` with the token, and reads the header `GitHub-Authentication-Token-Expiration`. Status 401 means that the token has expired or was removed.
@@ -725,7 +725,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.5.1`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.7.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
