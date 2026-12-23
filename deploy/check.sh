@@ -11,6 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 shellcheck licences.sh control/server/install control/server/lfm-update
 python3 -I control/test-token-check.py
+python3 -I control/test-backup.py
 cloud-init schema --config-file control/cloud-init.yaml
 
 # GitHub shows a workflow that it cannot read only as a failed run without jobs.
