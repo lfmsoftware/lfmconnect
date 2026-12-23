@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.14 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.15 · 23 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.5.0. [Radio details and channels](#radio-details-and-channels) are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are after release 0.5.0. [Radio details and channels](#radio-details-and-channels) and the check of [the download token](#the-download-token) are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -116,6 +116,7 @@ Nothing is saved before step 3 has succeeded. Then the cluster and its manager a
 | `ca.pem` | The certificate of the cluster's CA |
 | `lfmconnect.db` | The database, one bbolt file |
 | `certificates/` | Let's Encrypt account and certificates, if `LFM_DOMAINS` is set |
+| `download-token.json` | When the server's GitHub token expires, written by `lfm-token-check`. Never the token itself |
 
 The folder has mode 0700 and the files 0600. On a server installed with cloud-init it is `/var/lib/lfmconnect`, which the container sees as `/data`. Only one process can have the database open.
 
