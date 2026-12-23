@@ -9,12 +9,14 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -28,22 +30,31 @@ import (
 	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
+var lastPort atomic.Int32
+
+// freePort returns a port that nothing uses. It stays below the ports that the
+// system gives to outgoing connections (from 32768 on Linux), because a
+// connection of another test could take one of those before the server does.
 func freePort(t *testing.T, network string) int {
 	t.Helper()
-	if network == "udp" {
-		c, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero})
-		if err != nil {
-			t.Fatal(err)
+	const first, count = 20000, 10000
+	lastPort.CompareAndSwap(0, rand.Int32N(count)+1) //nolint:gosec // not a secret
+	for range count {
+		port := first + int(lastPort.Add(1))%count
+		var c io.Closer
+		var err error
+		if network == "udp" {
+			c, err = net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4zero, Port: port})
+		} else {
+			c, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port)) //nolint:noctx // closed at once
 		}
-		defer func() { _ = c.Close() }()
-		return c.LocalAddr().(*net.UDPAddr).Port
+		if err == nil {
+			_ = c.Close()
+			return port
+		}
 	}
-	l, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // closed at once
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = l.Close() }()
-	return l.Addr().(*net.TCPAddr).Port
+	t.Fatal("found no free port")
+	return 0
 }
 
 // startServer runs a control node with a founded cluster and one talkgroup.
