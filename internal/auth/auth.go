@@ -34,9 +34,9 @@ const (
 // MinPassword is the shortest password allowed.
 const MinPassword = 12
 
-// hashing limits how many password checks run at once, because each one uses
-// 64 MB of memory.
-var hashing = make(chan struct{}, 4)
+// hashing lets one password check run at a time. Each one uses 64 MB of memory
+// and several processors, which the audio needs too.
+var hashing = make(chan struct{}, 1)
 
 // RandomToken returns n random bytes.
 func RandomToken(n int) []byte {

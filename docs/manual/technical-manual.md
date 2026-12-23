@@ -163,7 +163,7 @@ Each change is checked again at the moment it is saved, under a lock. A manager 
 
 The audit log answers who did what. It keeps the newest 100,000 entries, and **Management** shows the newest 100. Its entries are not signed. It records:
 
-- signing in, failed sign-ins and sign-ins ended by a manager
+- signing in, failed sign-ins with at most 254 characters of the typed name, and sign-ins ended by a manager
 - starting and stopping to talk, and refused tries to talk without the right
 - channel changes, transmissions cut by a radio node's time-out timer, and radios muted because they received for too long
 - management changes, and refused management requests
@@ -174,10 +174,12 @@ It does not record sign-outs, accepted invitations, enrolments or calls received
 
 ### Passwords and one-time codes
 
-- **Passwords** have at least 12 characters and are stored as Argon2id hashes, with 64 MB of memory and 3 rounds each. At most four are checked at the same time. A sign-in with an unknown name takes as long as one with a wrong password, so timing does not reveal who has an account.
+- **Passwords** have at least 12 characters and are stored as Argon2id hashes, with 64 MB of memory and 3 rounds each. They are checked one at a time, so that sign-ins do not take the processor from the audio. At most 8 sign-ins wait for that, and 8 more from networks where somebody has signed in before. A sign-in with an unknown name takes as long as one with a wrong password, so timing does not reveal who has an account.
 - **One-time codes** are ordinary TOTP: 6 digits, 30 seconds. The code before and after the current one also work, to allow for clocks that differ. Each code works once.
 - Only the first cluster manager has a one-time code. Users who are invited sign in with a password only.
-- **Guessing** is slowed down per address and name together, and per address alone. The fifth failure in a row locks for 1 second, and each further one doubles the time, up to 15 minutes. A successful sign-in clears both counters. People behind the same address share the second one.
+- **Guessing** is slowed down per network and name together, and per network alone. A network is one IPv4 address, or the 2^64 IPv6 addresses that share their first 64 bits. The fifth failure in a row locks for 1 second, and each further one doubles the time, up to 15 minutes. A try counts as a failure until it has succeeded, so simultaneous tries count too. A successful sign-in clears both counters. People behind the same address share the second one.
+- **Wrong one-time codes after the right password** are also counted per user, from all networks together, with the same waiting times. This count does not apply on a network where the user has a sign-in that has not been ended, so nobody can lock the user out there. The page gives the same answer as for a wrong password. The audit log tells the real reason. Restarting the control node clears all these counters.
+- Wrong passwords from other networks never lock a user out.
 
 ### Sign-ins
 
@@ -245,7 +247,9 @@ All checks happen on the control node. The page hides what a user may not do, bu
 - A strict content security policy allows only the page's own scripts, and no other site can put the page in a frame.
 - Location and camera are switched off for the page. The microphone is allowed.
 - Browsers are told to use only HTTPS with this address for a year.
-- Request bodies are limited to 64 KB, and fields that the control node does not know are refused.
+- Request bodies are limited to 64 KB and must arrive within 10 seconds.
+- One network can have 200 connections to the web port and 200 to the radio node port. Each port takes 2,000 in all. Above that, only networks that a signed-in user or an accepted radio node has used can connect. Trusted reverse proxies are not limited.
+- Fields that the control node does not know are refused.
 - `X-Forwarded-For` is believed only from the networks in `LFM_TRUSTED_PROXIES`.
 
 ## The live connection
@@ -814,6 +818,11 @@ These values are part of the code and cannot be set. The last column is the exac
 | Sign-in on a phone | 30 days | `internal/auth/session.go` | `PhoneSessionLife = 30 * 24 * time.Hour` |
 | Tries before a lock starts | 5 | `internal/auth/session.go` | `freeTries = 5` |
 | Longest lock | 15 min | `internal/auth/session.go` | `maxLockout = 15 * time.Minute` |
+| Sign-ins that wait at once | 8 | `internal/control/limits.go` | `maxSignIns = 8` |
+| Saved part of a name in a failed sign-in | 254 characters | `internal/control/limits.go` | `maxSignInName = 254` |
+| Time for a request's body | 10 s | `internal/control/limits.go` | `bodyTime = 10 * time.Second` |
+| Connections from one network, per port | 200 | `internal/control/limits.go` | `maxNetworkConns = 200` |
+| Connections per port | 2,000 | `internal/control/limits.go` | `maxConns = 2000` |
 | Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
 | Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
 | Warning before the download token expires | 7 days | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |

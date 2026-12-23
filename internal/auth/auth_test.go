@@ -54,20 +54,26 @@ func TestTOTPCodeWorksOnce(t *testing.T) {
 func TestLimiterSlowsGuessing(t *testing.T) {
 	var l Limiter
 	now := time.Now()
-	for i := range freeTries {
-		if !l.Allow("k", now) {
-			t.Fatalf("locked after %d tries", i)
+	for range freeTries {
+		if !l.Try(now, "k", "shared") {
+			t.Fatal("locked too early")
 		}
-		l.Failed("k", now)
 	}
-	if l.Allow("k", now) {
+	if l.Try(now, "k") || l.Try(now, "new", "shared") {
 		t.Error("not locked after repeated failures")
 	}
-	if !l.Allow("other", now) {
+	if !l.Try(now, "other") {
 		t.Error("another key was locked too")
 	}
-	if !l.Allow("k", now.Add(maxLockout)) {
+	if l.m["new"].count != 0 {
+		t.Error("a refused try was counted")
+	}
+	if !l.Try(now.Add(maxLockout), "k") {
 		t.Error("still locked after the longest lockout")
+	}
+	l.Succeeded("k", "shared")
+	if !l.Try(now, "k", "shared") {
+		t.Error("locked after a success")
 	}
 }
 
@@ -92,11 +98,11 @@ func TestSessionsSurviveARestartUntilTheyEnd(t *testing.T) {
 		return s
 	}
 	s := open()
-	token, made, err := s.Create("u", "Phone", true)
+	token, made, err := s.Create("u", "Phone", "192.0.2.1", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, _, err := s.Create("u", "Browser", false)
+	other, _, err := s.Create("u", "Browser", "192.0.2.2", false)
 	if err != nil {
 		t.Fatal(err)
 	}

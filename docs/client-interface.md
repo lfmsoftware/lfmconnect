@@ -28,7 +28,8 @@ message that can be shown to the user. Requests with unknown fields are refused.
   they have been signed out, and not connect again until the user signs in. A
   request that fails for another reason, such as no network, does not mean that
   the user is signed out.
-- Status 401 from `/api/login` means wrong details, and 429 means too many tries.
+- Status 401 from `/api/login` means wrong details, 429 means too many
+  tries, and 503 means that too many people are signing in right now.
 - A client that is not a web page should not send an `Origin` header.
 
 ## The live connection
