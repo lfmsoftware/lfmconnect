@@ -1,14 +1,14 @@
 # LFMconnect: radio node admin guide
 
-Version 0.13 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.14 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A radio node is a small computer next to one or more radios. It connects them to LFMconnect over the internet. As a radio node admin you add radio nodes and radios, help get them installed, and replace them when they break.
 
-**About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. In the test version, only the first cluster manager has the radio node admin's rights.
+**About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. The Raspberry Pi Zero 2 W and Wi-Fi have been tried only in an emulator, not with a real Zero 2 W or a real Wi-Fi network. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes release 0.8.0. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection). Otherwise they work in the same way. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes the first release after 0.10.0. Releases 0.8.0 to 0.10.0 do not have Wi-Fi or support for the Raspberry Pi Zero 2 W. Otherwise they work in the same way. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection) either. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
@@ -39,7 +39,7 @@ Each release from 0.4.0 on has two ready-made images on the [releases page](http
 | File | For |
 | --- | --- |
 | `lfmconnect-node-pc_VERSION.img.xz` | A USB stick that installs small computers with an x86-64 processor and UEFI, such as the Dell Wyse 3040 and 5070 and the Fujitsu Futro S740. The disk needs at least 8 GB |
-| `lfmconnect-node-rpi_VERSION.img.xz` | A memory card of at least 8 GB for the Raspberry Pi 4 or 5 |
+| `lfmconnect-node-rpi_VERSION.img.xz` | A memory card of at least 8 GB for the Raspberry Pi 4, 5 or [Zero 2 W](#raspberry-pi-zero-2-w) |
 
 A node installed from an image [updates itself](#updates).
 
@@ -50,13 +50,43 @@ You can do this on Windows, Mac or Linux.
 1. Install [Raspberry Pi Imager](https://www.raspberrypi.com/software/). It writes both images. Do not unpack the file.
 2. Choose **Use custom** as the operating system, and then the image file. Choose the stick or the card. **Everything on it is erased.** If Imager offers to change settings, answer **No**.
 3. Take the stick or card out and put it back in. A small drive named **LFMCONNECT** appears. If Windows wants to format another part, answer **Cancel**.
-4. Copy the enrolment code `lfmconnect-enrol.txt` to the drive LFMCONNECT, and eject it.
+4. Copy the enrolment code `lfmconnect-enrol.txt` to the drive LFMCONNECT.
+5. If a Raspberry Pi will use Wi-Fi, [fill in the Wi-Fi settings](#use-wi-fi-on-a-raspberry-pi) on the same drive.
+6. Eject the drive.
 
 Keep the stick or card as safe as the code until it has been used. The node deletes the code when it has taken it over. You can use a USB stick again for the next node, with a new code.
 
+### Use Wi-Fi on a Raspberry Pi
+
+**A cable is more reliable than Wi-Fi,** so use one where you can. Otherwise:
+
+1. Open the file `lfmconnect-wifi.txt` on the drive LFMCONNECT in a text editor, such as Notepad.
+2. Fill in the three lines and save the file. `country` is the two-letter code of the country where the node is:
+
+```
+name=My network
+password=the password of the network
+country=FI
+```
+
+- The node joins networks with a WPA2 password, also when they allow both WPA2 and WPA3.
+- It cannot join open networks, networks that allow only WPA3, or networks that ask for a user name or show a sign-in page.
+- When the cable and the Wi-Fi both work, the node uses the cable.
+
+The node deletes the file when it has taken the settings over. To change them later, put the card in a computer, write a new `lfmconnect-wifi.txt` with the same three lines on the drive LFMCONNECT, and start the node with the card again.
+
+### Raspberry Pi Zero 2 W
+
+It is small and cheap, and suits a test node or an indoor site with good Wi-Fi. **Choose a Raspberry Pi 4 or 5 for a node that others depend on.** The older Zero and Zero W do not work.
+
+- It joins only **2.4 GHz** Wi-Fi networks.
+- Connect the interface card to the micro-USB socket marked **USB**, with an adapter from micro-USB (OTG) to an ordinary USB socket. The other socket, **PWR IN**, is for the power supply.
+- To use a network cable, connect a USB hub with an Ethernet port, and the interface card to the same hub.
+- Keep the end of the board that has its antenna away from metal and from the radio's antenna.
+
 ### Start a Raspberry Pi
 
-Put the card in, connect the network cable, and then the power. The network must give addresses automatically (DHCP). The node should be **Online** after a few minutes. A screen shows how it is doing, but you do not need one.
+Put the card in, connect the network cable if you use one, and then the power. The network must give addresses automatically (DHCP). The node should be **Online** after a few minutes. A screen shows how it is doing, but you do not need one.
 
 **If a Raspberry Pi 4 does not start**, the start program on its board may be older than 25 November 2022. Update it once: in Raspberry Pi Imager, choose **Misc utility images**, **Bootloader**, **SD Card Boot**, and write that to another card. Start the Pi with it and wait until the green light blinks evenly. Then put the radio node's card back.
 
@@ -268,6 +298,7 @@ An image node lets nobody in over the network, and nobody can sign in at its key
 | Problem | What to do |
 | --- | --- |
 | The node stays at "Waiting for enrolment" | Check the network cable and internet connection. A screen connected to an image node tells what is wrong. If the code has expired, make a new one |
+| A Raspberry Pi does not join the Wi-Fi network | Its screen says "No connection to the Wi-Fi network". Check that the network is of a [kind that works](#use-wi-fi-on-a-raspberry-pi), and with a Zero 2 W that it is a 2.4 GHz one. Then write a new `lfmconnect-wifi.txt` with the right name and password on the card, or use a cable |
 | The node is offline | Ask the site to check power and network. The node reconnects by itself |
 | "Radio interface missing" in the talkgroup panel, or **Card not found** | Check the USB cable, and that the card is in the same port as before. If it was moved, choose it again under **Set up** |
 | No interface card to choose | Connect the card and choose **Refresh**. `lfm-node -cards` on the node shows the cards and why one cannot be used |
