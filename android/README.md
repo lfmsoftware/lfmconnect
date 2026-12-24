@@ -27,6 +27,12 @@ large talk button for the chosen talkgroup.
 | `Vault.java` | Keeps the sign-in, encrypted |
 | `Sound.java` | Loudspeaker, microphone, tones and sharing the sound with other apps |
 
+The app is in English and Finnish. It follows the phone's language until the user
+chooses one on the sign-in screen or under **Settings**. The English texts are in
+`res/values/strings.xml` and the Finnish ones in `res/values-fi/strings.xml`. The
+build fails if one is missing. Messages that come from the Go code are translated in
+`internal/lang`.
+
 **About** shows the copyright, the GPL notice and the address of the source code,
 and the licences of everything in the app. `licences.sh` collects those when the
 app is built.

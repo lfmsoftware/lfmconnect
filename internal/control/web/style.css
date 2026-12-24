@@ -50,7 +50,7 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .ptt { min-height: 6.5rem; font-size: 1.35rem; font-weight: 700; border-radius: .75rem; touch-action: none; user-select: none; -webkit-user-select: none; }
 .transmitting .ptt { background: var(--tx); border-color: var(--tx); color: #220301; }
 .tile .volume { display: flex; align-items: center; gap: .6rem; margin: 0; }
-.tile .volume label { flex: 1; display: flex; align-items: center; gap: .6rem; margin: 0; }
+.tile .volume label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .6rem; margin: 0; }
 .tile .volume input { flex: 1; min-width: 0; padding: 0; }
 .mute { padding: .3rem .7rem; } .mute[aria-pressed=true] { background: var(--busy); border-color: var(--busy); color: #241a02; }
 #sound { margin: 0 0 1rem; } summary { cursor: pointer; padding: .3rem 0; }

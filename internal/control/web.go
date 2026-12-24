@@ -18,6 +18,7 @@ import (
 	"rsc.io/qr"
 
 	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/lang"
 	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
@@ -84,6 +85,9 @@ func secureHeaders(next http.Handler) http.Handler {
 		if r.TLS != nil {
 			h.Set("Strict-Transport-Security", "max-age=31536000")
 		}
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Content-Language", string(lang.Choose(r.Header.Get("Accept-Language"))))
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -94,11 +98,17 @@ func writeJSON(w http.ResponseWriter, v any) {
 	_ = json.NewEncoder(w).Encode(v) // fails only when the client is gone
 }
 
-// fail sends an error message that the page shows to the user.
+// answerLanguage returns the language that secureHeaders chose for the answer.
+func answerLanguage(w http.ResponseWriter) lang.Language {
+	return lang.Language(w.Header().Get("Content-Language"))
+}
+
+// fail sends an error message that the page shows to the user, in the user's
+// language. The message itself is in English.
 func fail(w http.ResponseWriter, status int, message string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(map[string]string{"error": message})
+	_ = json.NewEncoder(w).Encode(map[string]string{"error": answerLanguage(w).Text(message)})
 }
 
 func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
@@ -184,7 +194,8 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"error":              "You must use an authenticator app. Sign in on the web page of your cluster to set it up.",
+			"error": answerLanguage(w).Text(
+				"You must use an authenticator app. Sign in on the web page of your cluster to set it up."),
 			"setUpAuthenticator": true,
 		})
 		return
@@ -225,7 +236,7 @@ func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, typed, pa
 		ok, why = second(u, network, now)
 	}
 	if !ok {
-		s.audit("unknown", "sign-in failed", name+" from "+ip+why)
+		s.audit(nobody, "sign-in failed", name+" from "+ip+why)
 		fail(w, http.StatusUnauthorized, "The name, password or one-time code is wrong. If you use an authenticator app, wait for a new code.")
 		return store.User{}, false
 	}
@@ -233,12 +244,18 @@ func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, typed, pa
 	return u, true
 }
 
+// nobody is the audit log's name for somebody who has not signed in.
+const nobody = "unknown"
+
+// webDevice is the name of a device that has not told its own.
+const webDevice = "Web browser"
+
 // startSession signs a user in after every check.
 func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, device string, phone bool) {
 	ip := s.clientIP(r)
 	device = cleanText(device)
 	if device == "" {
-		device = "Web browser"
+		device = webDevice
 	}
 	token, sess, err := s.sessions.Create(u.ID, device, networkOf(ip), phone)
 	if err != nil {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/lang"
 	"github.com/lfmsoftware/lfmconnect/internal/radio"
 	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
@@ -179,8 +180,30 @@ type radioChoices struct {
 	Plans map[string][]radio.PlanChannel `json:"plans"`
 }
 
+// translated returns the choices with their names in another language.
+func (c radioChoices) translated(l lang.Language) radioChoices {
+	options := func(list []radio.Option) []radio.Option {
+		list = slices.Clone(list) // the lists belong to the radio package
+		for i := range list {
+			list[i].Name = l.Text(list[i].Name)
+		}
+		return list
+	}
+	c.ChannelChanges, c.Modulations = options(c.ChannelChanges), options(c.Modulations)
+	plans := map[string][]radio.PlanChannel{}
+	for network, plan := range c.Plans {
+		plan = slices.Clone(plan)
+		for i := range plan {
+			plan[i].Use = l.Text(plan[i].Use)
+		}
+		plans[network] = plan
+	}
+	c.Plans = plans
+	return c
+}
+
 func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.User) {
-	st := s.store.State()
+	st, language := s.store.State(), answerLanguage(w)
 	out := struct {
 		ClusterManager bool               `json:"clusterManager"`
 		RadioManager   bool               `json:"radioManager"`
@@ -197,12 +220,19 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		RadioManager:   st.Manages(u.ID, store.RightRadioNodeManager),
 		Networks:       store.Networks,
 		Nodes:          s.adminNodes(st),
-		Profiles:       radio.Profiles,
+		Profiles:       slices.Clone(radio.Profiles),
 		Choices: radioChoices{
 			ChannelChanges: radio.ChannelChanges, Modulations: radio.Modulations, Tones: radio.Tones,
 			Plans: map[string][]radio.PlanChannel{store.NetworkRHA68: radio.RHA68Plan},
-		},
+		}.translated(language),
 		Talkgroups: []store.Talkgroup{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
+	}
+	for i := range out.Profiles {
+		out.Profiles[i].Name = language.Text(out.Profiles[i].Name)
+	}
+	for i, n := range out.Nodes {
+		out.Nodes[i].Computer = language.Text(n.Computer) // it can be unknown
+		translateCards(n.Cards, language)
 	}
 	for _, t := range st.Talkgroups {
 		out.Talkgroups = append(out.Talkgroups, t)
@@ -210,6 +240,11 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 	slices.SortFunc(out.Talkgroups, func(a, b store.Talkgroup) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
 	if out.ClusterManager {
 		out.Sessions = s.signIns(r)
+		for i, x := range out.Sessions {
+			if x.Device == webDevice {
+				out.Sessions[i].Device = language.Text(webDevice)
+			}
+		}
 		for _, x := range st.Users {
 			out.Users = append(out.Users, adminUser{
 				ID: x.ID, Name: x.Name, Email: x.Email, Phone: x.Phone, Handle: x.Handle,
@@ -232,7 +267,10 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 				entries[i].Actor = st.Radios[id].Name
 			} else if id, ok := strings.CutPrefix(e.Actor, "node:"); ok {
 				entries[i].Actor = st.Nodes[id].Name
+			} else if e.Actor == nobody {
+				entries[i].Actor = language.Text(nobody)
 			}
+			entries[i].Action, entries[i].Detail = language.Event(e.Action, e.Detail)
 		}
 		out.Audit = entries
 	}

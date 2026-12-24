@@ -23,6 +23,11 @@ android {
         } ?: 1
         versionName = appVersion
     }
+    bundle {
+        language {
+            enableSplit = false // the user can change the language in the app
+        }
+    }
     buildFeatures {
         buildConfig = true
     }
