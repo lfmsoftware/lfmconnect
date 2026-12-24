@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.15 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.16 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A cluster manager, also called the cluster master, has the highest authority in 
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
 
-**Which release.** The guide describes release 0.7.0. Release 0.6.0 works in the same way. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
+**Which release.** The guide describes release 0.7.2. Releases 0.6.0 to 0.7.1 work in the same way. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -190,13 +190,13 @@ The person is signed out at once. Do this as soon as someone leaves. **Enable** 
 
 ## Pass on the warning about the GitHub token
 
-While the project is private, the server uses a GitHub token to fetch new versions. From 7 days before the token expires, cluster managers see a warning above the talkgroups and under **Management**. From 2 days before that date, all other users see a shorter warning on the web page, which asks them to tell a cluster manager. **Dispatchers may therefore contact you.** The Android app does not show the warning.
+Servers that were installed before 23 December 2026 may have a GitHub token, which they then needed to fetch new versions. The token is no longer needed. From 7 days before it expires, cluster managers see a warning above the talkgroups and under **Management**. From 2 days before that date, all other users see a shorter warning on the web page, which asks them to tell a cluster manager. **Dispatchers may therefore contact you.** The Android app does not show the warning.
 
 ![The warning about the GitHub token](images/token-warning.png)
 
 *In this example, the control node is called "test".*
 
-**Tell the control node admin.** The steps to replace the token are under **How to replace it** in the warning. After the date everything keeps working, but the control node cannot be updated, so it misses security fixes.
+**Tell the control node admin.** They can remove the token instead of replacing it, as their guide tells. If nobody does, everything keeps working after the date, but updates can fail, so the control node misses security fixes.
 
 ## Protect people's information
 

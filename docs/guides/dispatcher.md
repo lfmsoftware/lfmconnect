@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.20 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.21 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes release 0.7.0. Release 0.6.0 works in the same way. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes release 0.7.2. Releases 0.6.0 to 0.7.1 work in the same way. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -241,7 +241,7 @@ The app is a mobile dispatcher terminal for phones with Android 8 or newer. It k
 **Install the app**
 
 1. If you have an earlier test build of the app, uninstall it first.
-2. On the phone, open the project's [releases page](https://github.com/lfmsoftware/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it. If you do not have access, ask the person who runs your cluster for the file.
+2. On the phone, open the project's [releases page](https://github.com/lfmsoftware/lfmconnect/releases).
 3. Under the newest release, download `lfmconnect-android_` with the version number and `.apk` at the end. Do not install the app from anywhere else.
 4. Open the file. Android asks if it may install apps from this source. Allow it, and choose to install.
 
@@ -315,7 +315,7 @@ After an update, an open page says **The control node has been updated**. Choose
 
 ### If the page warns about a GitHub token
 
-The control node needs this token to get new versions. If nobody has replaced it 2 days before it expires, the web page shows a warning above the talkgroups. **Tell a cluster manager, and carry on as usual.** Everything keeps working, also after the date. The Android app does not show the warning.
+Some servers still have a token that they once needed to get new versions. If it is still there 2 days before it expires, the web page shows a warning above the talkgroups. **Tell a cluster manager, and carry on as usual.** Everything keeps working, also after the date. The Android app does not show the warning.
 
 ![The warning that dispatchers see about the GitHub token](images/token-warning-dispatcher.png)
 
