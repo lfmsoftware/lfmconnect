@@ -2,13 +2,13 @@
 
 # LFMconnect: technical manual
 
-Version 0.26 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.27 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.12.0. The [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and [the Finnish language](#languages), are newer than that release. There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.13.0. That release is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -359,7 +359,7 @@ When the radio node's timer cuts a turn, the turn ends for the whole talkgroup.
 
 The time-out timer protects the transmitter from overheating, so it keeps running if one talker follows another without PTT being released between them. After a cut, the same spurt can never key the radio again, also when the radio's settings change.
 
-A faulty control node, or one that is taken over, could still begin a new spurt after each cut. So the radio node also counts all the time on the air. Each minute off the air takes one minute away again, down to zero, and ordinary traffic never gets near the limit. When the count reaches 20 minutes, the node cuts the transmission and does not key the radio until the count is back at 19 minutes. For that time nobody can talk through the radio, but it still receives.
+A faulty control node, or one that is taken over, could still begin a new spurt after each cut. So, since release 0.13.0, the radio node also counts all the time on the air. Each minute off the air takes one minute away again, down to zero, and ordinary traffic never gets near the limit. When the count reaches 20 minutes, the node cuts the transmission and does not key the radio until the count is back at 19 minutes. For that time nobody can talk through the radio, but it still receives.
 
 A radio whose own call was cut must be quiet for 0.3 seconds before it can take the floor again. Otherwise a stuck squelch would key the other radios again at once.
 
@@ -688,7 +688,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 
 ## Languages
 
-The web page, with **Management** and the setup wizard, and the Android app are in English and Finnish. They follow the language of the browser or phone, and use English if it is neither. A button changes the language: on every web page, on the app's sign-in screen, and under **Settings** in the app. The choice is kept in that browser or phone, and the sound goes on while the language changes.
+The web page, with **Management** and the setup wizard, and the Android app are in English and Finnish. Releases before 0.13.0 are in English only. They follow the language of the browser or phone, and use English if it is neither. A button changes the language: on every web page, on the app's sign-in screen, and under **Settings** in the app. The choice is kept in that browser or phone, and the sound goes on while the language changes.
 
 - **English is the original.** The code, the settings, the logs, the change log, the audit log as it is saved, the command line programs and the installers are in English only.
 - **The web page** has its English texts in the code. `fi.js` has the Finnish text for each. `lang.js` puts them in place.
@@ -816,7 +816,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.12.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.13.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
