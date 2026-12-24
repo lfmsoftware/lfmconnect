@@ -158,6 +158,9 @@ type viewState struct {
 	Handle     string          `json:"handle"`
 	Manager    bool            `json:"manager"`
 	Talkgroups []viewTalkgroup `json:"talkgroups"`
+	// NoAuthenticator is set while the user signs in with a password only, so
+	// that the page can recommend an authenticator app.
+	NoAuthenticator bool `json:"noAuthenticator,omitempty"`
 	// Token is a warning about the token for downloading updates. Cluster
 	// managers get it first, and the others when it is urgent.
 	Token *tokenProblem `json:"downloadToken,omitempty"`
@@ -474,6 +477,8 @@ func (b *browser) stateChanged(st *store.State) {
 		b.cancel(errors.New("the user is disabled"))
 	} else if len(u.InviteHash) > 0 {
 		b.cancel(errors.New("the user's password was reset"))
+	} else if u.LacksAuthenticator() {
+		b.cancel(errors.New("the user must set up an authenticator app"))
 	} else {
 		listen, talk := allowed(st, u.ID, store.RightListen), allowed(st, u.ID, store.RightTalk)
 		if lacks(listen, b.listen) || lacks(talk, b.talk) {
@@ -758,7 +763,8 @@ func (b *browser) view() *viewState {
 		Cluster: st.Cluster.Name, Node: b.s.cfg.Name, Version: version.Version, Handle: b.user.Handle,
 		Manager: st.Manages(b.user.ID, store.RightClusterManager) ||
 			st.Manages(b.user.ID, store.RightRadioNodeManager),
-		Talkgroups: []viewTalkgroup{},
+		Talkgroups:      []viewTalkgroup{},
+		NoAuthenticator: len(st.Users[b.user.ID].TOTPSecret) == 0,
 	}
 	v.Token = b.s.token.Load().forUser(st.Manages(b.user.ID, store.RightClusterManager))
 	b.mu.Lock()

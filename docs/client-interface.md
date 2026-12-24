@@ -16,7 +16,8 @@ message that can be shown to the user. Requests with unknown fields are refused.
 | `GET /api/session` | | `{"signedIn": true, "api": 1, "expires": "2027-01-21T10:00:00Z"}`. `api` is the interface version. `expires` is missing when not signed in |
 | `POST /api/login` | `{"name", "password", "code", "device", "phone"}` | `name` is the email or cluster handle. `code` is the one-time code, or empty for a user without one. `device` (optional, 40 characters) names the device in the list of sign-ins, for example `"Pixel 8"`. `phone` (optional) is `true` in a phone app. Sets the session cookie and answers `{"expires"}` |
 | `POST /api/logout` | `{}` | |
-| `POST /api/invite` | `{"token", "password"}` | Uses an invitation. The link is `https://HOST/#invite=TOKEN` |
+| `POST /api/invite` | `{"token", "password"}` | Uses an invitation. The link is `https://HOST/#invite=TOKEN`. Answers `{"handle", "mustUseAuthenticator"}` |
+| `POST /api/authenticator` | `{"name", "password", "code", "device"}` | Sets up an authenticator app for a user without one. Without `code` it answers `{"qr", "secret"}`: a picture as a data address, and the same key as text. With the first code from the app it saves the key, and signs in like `/api/login` unless the request came with a sign-in of the same user |
 
 - The session is the cookie `__Host-lfmconnect`. It lasts 12 hours, or 30 days
   with `"phone": true` for a user without management rights. It survives a
@@ -30,6 +31,10 @@ message that can be shown to the user. Requests with unknown fields are refused.
   the user is signed out.
 - Status 401 from `/api/login` means wrong details, 429 means too many
   tries, and 503 means that too many people are signing in right now.
+- Status 403 from `/api/login`, with `"setUpAuthenticator": true`, means that the
+  password is right, but the user must set up an authenticator app first. Do that
+  with `/api/authenticator`, or show the message, which sends the user to the web
+  page.
 - A client that is not a web page should not send an `Origin` header.
 
 ## The live connection
@@ -88,6 +93,8 @@ or two in both cases, and check `/api/session` first.
 ```
 
 - `node` and `version` are the control node's name and its software version.
+- `noAuthenticator` is true while the user signs in with a password only. Recommend
+  an authenticator app to them. It is missing otherwise.
 - `downloadToken` is sent when the server's GitHub token for downloading updates
   must be replaced: to cluster managers from 7 days before `expires`, and to
   everyone from 2 days before it. `replace` is true for a cluster manager, who can

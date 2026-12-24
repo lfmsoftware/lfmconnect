@@ -81,6 +81,7 @@ type Server struct {
 	// its path ID.
 	paths   sync.Map
 	totp    auth.TOTP
+	setups  authenticatorSetups
 	audits  chan [3]string
 	refresh chan struct{}
 

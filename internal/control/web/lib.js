@@ -27,7 +27,7 @@ export async function api(method, path, body, headers = {}) {
     throw new Error('The control node cannot be reached. Check your connection.');
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Try again.'), { data });
   return data;
 }
 

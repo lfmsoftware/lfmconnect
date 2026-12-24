@@ -5,12 +5,12 @@ import { $, el, api, say, onSubmit, mhz, channelName } from './lib.js';
 import { showAdmin } from './admin.js';
 import { addPlayer, micReady, micTrack, removePlayer, setQuiet, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
 
-const views = ['login', 'invite', 'start', 'talk', 'admin'];
+const views = ['login', 'invite', 'authenticator', 'start', 'talk', 'admin'];
 function show(view) {
   for (const v of views) $(v).hidden = v !== view;
   $('to-admin').hidden = !(view === 'talk' && state?.manager);
   $('to-talk').hidden = view !== 'admin';
-  $('logout').hidden = view === 'login' || view === 'invite';
+  $('logout').hidden = ['login', 'invite', 'authenticator'].includes(view);
 }
 
 let state = null; // the newest state from the control node
@@ -107,6 +107,7 @@ async function receive(m) {
     pageVersion ??= state.version;
     $('updated').hidden = state.version === pageVersion;
     showToken(state.downloadToken);
+    $('recommend').hidden = !state.noAuthenticator || later;
     if (pressed) {
       if (!pressed.granted && state.talkgroups.some((t) => t.mine)) {
         const mine = state.talkgroups.filter((t) => t.mine);
@@ -509,19 +510,94 @@ function render() {
 // ---- Signing in ----
 
 onSubmit($('login'), async (v, form) => {
-  await api('POST', '/api/login', v);
+  try {
+    await api('POST', '/api/login', v);
+  } catch (e) {
+    if (!e.data?.setUpAuthenticator) throw e;
+    form.reset();
+    await showAuthenticator({ name: v.name, password: v.password, must: true });
+    return;
+  }
   form.reset();
+  later = false;
   show('start');
+});
+
+// ---- Authenticator app ----
+
+let later = false; // the user has put it off until the next sign-in
+let setup = null; // whose app is being set up: name, password, must
+
+// showAuthenticator asks for the password only if the page does not have it.
+async function showAuthenticator(who) {
+  setup = who;
+  $('authenticator-why').textContent = who.must
+    ? 'Your cluster manager requires you to use an authenticator app on your phone. Then nobody can sign in as you with only your password.'
+    : 'We strongly recommend an authenticator app on your phone. Then nobody can sign in as you with only your password.';
+  $('authenticator-later').hidden = who.must;
+  $('authenticator-password').hidden = Boolean(who.password);
+  $('authenticator-code').hidden = true;
+  show('authenticator');
+  if (who.password) await showSecret();
+}
+
+async function showSecret() {
+  let r;
+  try {
+    r = await api('POST', '/api/authenticator', { name: setup.name, password: setup.password });
+  } catch (e) {
+    // The password may have been typed wrong, or too many people are signing in.
+    setup.password = '';
+    $('authenticator-password').hidden = false;
+    throw e;
+  }
+  $('authenticator-qr').src = r.qr;
+  $('authenticator-secret').textContent = r.secret;
+  $('authenticator-password').hidden = true;
+  $('authenticator-code').hidden = false;
+  $('authenticator-code').elements.code.focus();
+}
+
+// endAuthenticator forgets the password and the key, and goes on.
+function endAuthenticator(view) {
+  setup = null;
+  $('authenticator-password').reset();
+  $('authenticator-code').reset();
+  $('authenticator-qr').removeAttribute('src');
+  $('authenticator-secret').textContent = '';
+  show(running ? 'talk' : view);
+}
+
+onSubmit($('authenticator-password'), async (v) => {
+  setup.password = v.password;
+  await showSecret();
+});
+onSubmit($('authenticator-code'), async (v) => {
+  await api('POST', '/api/authenticator', { name: setup.name, password: setup.password, code: v.code });
+  endAuthenticator('start');
+  say('Your authenticator app is ready. You need a new code from it the next time you sign in.');
+});
+$('authenticator-later').addEventListener('click', () => {
+  say('');
+  later = true;
+  endAuthenticator('login');
+  $('recommend').hidden = true;
+  if (!running) say('Your password is saved. Sign in with your email or cluster handle.');
+});
+$('recommend-later').addEventListener('click', () => { later = true; $('recommend').hidden = true; });
+$('recommend-setup').addEventListener('click', () => {
+  release();
+  say('');
+  showAuthenticator({ name: state.handle, password: '', must: false });
 });
 
 const inviteToken = location.hash.startsWith('#invite=') ? location.hash.slice(8) : '';
 onSubmit($('invite'), async (v, form) => {
   if (v.password !== v.again) throw new Error('The passwords are not the same.');
-  await api('POST', '/api/invite', { token: inviteToken, password: v.password });
+  const r = await api('POST', '/api/invite', { token: inviteToken, password: v.password });
   form.reset();
   history.replaceState(null, '', '/');
-  show('login');
-  say('Your password is saved. Sign in with your email or cluster handle.');
+  await showAuthenticator({ name: r.handle, password: v.password, must: r.mustUseAuthenticator });
 });
 
 $('place').value = localStorage.getItem('place') ?? '';

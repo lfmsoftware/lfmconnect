@@ -134,8 +134,9 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `addUser` | Adds a user with rights and an invitation |
 | `acceptInvite` | Saves the password that the user chose |
 | `setDisabled` | Disables or enables a user |
-| `setAccess` | Replaces a user's network types, RHA68 handle, callsign, and rights to listen, talk and change channel. It keeps management rights as they are, and is refused if it tries to give one |
-| `reinvite` | Removes the password and makes a new invitation |
+| `setAccess` | Replaces a user's network types, RHA68 handle, callsign, and rights to listen, talk and change channel. It can also set whether the user must use an authenticator app. It keeps management rights as they are, and is refused if it tries to give one |
+| `setAuthenticator` | Saves the secret of the user's authenticator app. Refused if there is one already |
+| `reinvite` | Removes the password and the authenticator app's secret, and makes a new invitation |
 | `addTalkgroup` | Adds a talkgroup |
 | `setParrot` | Adds a parrot to a talkgroup or removes it. Refused outside the network type TEST |
 | `setTalkgroupLimit` | Sets a talkgroup's talk time limit, 10 to 180 seconds |
@@ -153,17 +154,17 @@ Users and talkgroups cannot be removed, and nothing can be renamed or moved to a
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, and releases up to 0.5.0 do not know `setDetails`. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, and releases up to 0.8.0 do not know `setAuthenticator`. Those also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
-**The log holds secrets.** It contains password hashes, the manager's authenticator secret and all users' contact details. Old password hashes stay in it for good. Protect the database and its backups like the key.
+**The log holds secrets.** It contains password hashes, all users' authenticator secrets and all users' contact details. Old password hashes stay in it for good. Protect the database and its backups like the key.
 
 ### The audit log
 
 The audit log answers who did what. It keeps the newest 100,000 entries, and **Management** shows the newest 100. Its entries are not signed. It records:
 
-- signing in, failed sign-ins with at most 254 characters of the typed name, and sign-ins ended by a manager
+- signing in, sign-ins stopped because the authenticator app is not set up, authenticator apps set up, failed sign-ins with at most 254 characters of the typed name, and sign-ins ended by a manager
 - starting and stopping to talk, and refused tries to talk without the right
 - channel changes, transmissions cut by a radio node's time-out timer, and radios muted because they received for too long
 - management changes, and refused management requests
@@ -176,7 +177,10 @@ It does not record sign-outs, accepted invitations, enrolments or calls received
 
 - **Passwords** have at least 12 characters and are stored as Argon2id hashes, with 64 MB of memory and 3 rounds each. They are checked one at a time, so that sign-ins do not take the processor from the audio. At most 8 sign-ins wait for that, and 8 more from networks where somebody has signed in before. A sign-in with an unknown name takes as long as one with a wrong password, so timing does not reveal who has an account.
 - **One-time codes** are ordinary TOTP: 6 digits, 30 seconds. The code before and after the current one also work, to allow for clocks that differ. Each code works once.
-- Only the first cluster manager has a one-time code. Users who are invited sign in with a password only.
+- **Who needs one-time codes.** Users with management rights always do. For everyone else, with any role, a cluster manager decides with **Must use an authenticator app to sign in** when adding the user or changing their access. The control node checks this rule at each sign-in and for each request, not only on the page. Users without the rule can still set up an app, and their page recommends it at each sign-in.
+- **Setting up the app** happens on the web page: after an invitation, at the next sign-in if the rule applies, or from the recommendation. The page sends the name and password to `POST /api/authenticator`, gets a new 20-byte secret as a QR code and text, and sends the first code from the app. Only then is the secret saved. An unconfirmed secret is kept in memory for 30 minutes, and a new one replaces it. The password is always needed, so an unattended page is not enough.
+- **When the rule is set for a user without an app**, their sign-ins are deleted and their connections close at once. Until the app is set up, the password alone allows only that. The Android app cannot set it up, and tells the user to use the web page.
+- **Replacing the app** needs a new invitation, which removes both the password and the secret. The rule stays.
 - **Guessing** is slowed down per network and name together, and per network alone. A network is one IPv4 address, or the 2^64 IPv6 addresses that share their first 64 bits. The fifth failure in a row locks for 1 second, and each further one doubles the time, up to 15 minutes. A try counts as a failure until it has succeeded, so simultaneous tries count too. A successful sign-in clears both counters. People behind the same address share the second one.
 - **Wrong one-time codes after the right password** are also counted per user, from all networks together, with the same waiting times. This count does not apply on a network where the user has a sign-in that has not been ended, so nobody can lock the user out there. The page gives the same answer as for a wrong password. The audit log tells the real reason. Restarting the control node clears all these counters.
 - Wrong passwords from other networks never lock a user out.
@@ -196,6 +200,8 @@ The time counts from signing in and is not extended by use. The live connection 
 | Event | Effect on sign-ins |
 | --- | --- |
 | Sign out, or a manager ends the sign-in | Deleted. Its live connection closes at once, which ends a turn |
+| A manager requires an authenticator app, and the user has none | All of the user's sign-ins are deleted and connections close at once |
+| The user sets up an authenticator app | They stay |
 | New invitation | All of the user's sign-ins are deleted and connections close |
 | User disabled | All of the user's sign-ins are deleted and connections close at once. Enabling the user again does not bring them back. In release 0.1.0, a sign-in that had not run out worked again |
 | Control node restarts | They stay |
@@ -797,6 +803,7 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `POST /api/login` | Anyone | Signs in |
 | `POST /api/logout` | Signed in | Signs out |
 | `POST /api/invite` | Holder of an invitation | Sets the password |
+| `POST /api/authenticator` | Holder of a password, without an authenticator app | Makes a secret for the app, then saves it when the code is right |
 | `GET /ws` | Signed in | The live connection |
 | `GET /api/admin` | Either manager | Everything that the management page shows. Users, sign-ins and the audit log only for a cluster manager |
 | `POST /api/admin/talkgroups` | Cluster manager | Adds a talkgroup |
@@ -872,6 +879,7 @@ These values are part of the code and cannot be set. The last column is the exac
 | Connections from one network, per port | 200 | `internal/control/limits.go` | `maxNetworkConns = 200` |
 | Connections per port | 2,000 | `internal/control/limits.go` | `maxConns = 2000` |
 | Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
+| Time to confirm a new authenticator secret | 30 min | `internal/control/authenticator.go` | `authenticatorSetupLife = 30 * time.Minute` |
 | Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
 | Warning before the download token expires | 7 days | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |
 | Before it expires, when every dispatcher is warned | 2 days | `internal/control/token.go` | `tokenWarnAll = 2 * 24 * time.Hour` |
