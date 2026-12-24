@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# A fixed name for the Wi-Fi on the Raspberry Pi's own board.
+[Match]
+Driver=brcmfmac
+
+[Link]
+Name=wifi0

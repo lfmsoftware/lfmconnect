@@ -2,5 +2,14 @@
 # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# "tryboot" starts the other partition, for one start only.
+# Starts the other system, for one start only: autoboot.txt still names this one.
+set -eu
+case $(tr -d '\0' </proc/device-tree/model) in
+"Raspberry Pi Zero 2"*)
+	# "tryboot" has been seen not to work on this model. Naming the partition
+	# itself does. Any other restart, and a power cut, forget it.
+	case $(sed -n 's/.*rauc\.slot=\([AB]\).*/\1/p' /proc/cmdline) in A) partition=3 ;; B) partition=2 ;; *) exit 2 ;; esac
+	exec systemctl reboot --reboot-argument=$partition
+	;;
+esac
 exec systemctl reboot --reboot-argument="0 tryboot"

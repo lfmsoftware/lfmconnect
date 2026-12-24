@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+[Unit]
+Description=Join the Wi-Fi network
+Wants=lfm-setup.service
+After=lfm-setup.service sys-subsystem-net-devices-wifi0.device
+BindsTo=sys-subsystem-net-devices-wifi0.device
+Before=network.target
+ConditionPathExists=/data/system/wifi.conf
+
+[Service]
+# Power saving makes the chip sleep between packets, which breaks up speech.
+ExecStartPre=-/usr/sbin/iw dev wifi0 set power_save off
+ExecStart=/usr/sbin/wpa_supplicant -Dnl80211 -iwifi0 -c/data/system/wifi.conf
+SyslogIdentifier=wifi
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=sys-subsystem-net-devices-wifi0.device

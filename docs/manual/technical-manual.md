@@ -733,11 +733,12 @@ The Debian package `lfm-node` installs the program, the service and its settings
 - It restarts 5 seconds after stopping, for as long as it takes.
 - If the computer has a hardware watchdog, systemd uses it to restart a computer that hangs for 30 seconds.
 
-**The ready-made images** are the usual way to install a node. One is for a USB stick that installs small x86-64 computers with UEFI, and one is a memory card for the Raspberry Pi 4 and 5. One image fits every node, and it holds no code, password or name of any network.
+**The ready-made images** are the usual way to install a node. One is for a USB stick that installs small x86-64 computers with UEFI, and one is a memory card for the Raspberry Pi 4, 5 and Zero 2 W. One image fits every node, and it holds no code, password or name of any network.
 
 - The system is Debian 13 with the `lfm-node` package, in a read-only file system. The Raspberry Pi image uses Raspberry Pi's own kernel and firmware.
 - There are two system partitions, A and B, so that a new version never overwrites the one that runs. What must stay is in the partition `/data`: the node's key in `/data/node`, and the state of updates in `/data/system`. The log is in memory only.
 - The enrolment code is taken from the drive LFMCONNECT, or from any USB stick, at the start, and deleted from there.
+- A Raspberry Pi can also use Wi-Fi. The file `lfmconnect-wifi.txt` on the drive LFMCONNECT gives the network's name, password and country, and it is deleted from there in the same way. Only the key made from the password is kept, in `/data/system/wifi.conf`. `wpa_supplicant` joins the network, with WPA2 only. The Wi-Fi chip's power saving is off, because it would break up speech. The cable is used first when both work.
 - The firewall lets nothing in, there is no SSH, and nobody can sign in at the keyboard. A file `admin-password.txt` on a USB stick at the start sets a password for the local account `lfmadmin`, on the second console (Alt+F2). A password shorter than 12 characters is ignored.
 - The USB stick's installer shows the internal disks and writes nothing before somebody types `ERASE`.
 - On a Dell Wyse 3040, the image turns off a driver that can hang the restart. Other models are not affected.
@@ -753,7 +754,7 @@ This concerns nodes installed from an image. The control node's container has th
 5. The new version is on trial. It must reach the control node within 15 minutes and stay connected for half a minute. Only then is it kept. Otherwise the computer restarts into the previous version. It also does so if the new version does not start at all, or the power is cut during the trial.
 6. After a failure, no node is offered that version for 24 hours. The control node remembers this also when the failed node is not connected, but not after its own restart. A newer version is offered at once.
 
-On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once (*tryboot*, which a Raspberry Pi 4 has only with a bootloader from 25 November 2022 or later), and the updater changes the lasting choice only when the version is kept.
+On a PC, the boot loader GRUB counts the tries. The Raspberry Pi's firmware starts the new version once, and the updater changes the lasting choice, in `autoboot.txt`, only when the version is kept. The Raspberry Pi 4 and 5 do it with *tryboot*, which a Raspberry Pi 4 has only with a bootloader from 25 November 2022 or later. The Zero 2 W is asked for the partition by its number. Its hardware watchdog would start the same version again after a hang, so the updater goes back when a version starts a second time during its trial.
 
 **The control node cannot make its own updates for nodes**, because it does not have the key that signs them. The key belongs to the project and is used only when a release is built. [The images' own page](../../deploy/node/image/README.md) tells how the images are built, and how the key is made and kept.
 
