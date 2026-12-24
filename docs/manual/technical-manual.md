@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.23 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.24 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.9.0. The rule that a user [must use an authenticator app](#passwords-and-one-time-codes), and setting up the app on the web page, are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.10.0. Wi-Fi and the Raspberry Pi Zero 2 W in the [ready-made images](#radio-node-computer) of radio nodes are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -782,7 +782,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.9.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.10.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
@@ -984,7 +984,7 @@ These things do not exist in this version. The concept plan describes the intend
 | Changing management rights, renaming, and removing users or talkgroups | A user can be disabled, and their other rights changed. Radio nodes and radios can be removed |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
 | Updating radio nodes that were not installed from an image | Install the new package by hand |
-| A test of the images on real computers | They have been tried only in virtual machines |
+| A test of the images on real computers | They have been tried only in virtual machines, and Wi-Fi only with a simulated chip. The start, speed and USB sound of a real Raspberry Pi Zero 2 W are untested |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |
 | Repeaters and full duplex | The driver interface allows for them. The talk rules do not |
 | Heartbeats of the page and the app over UDP | They use TCP, so a call from them can be cut on a connection that loses packets, see [the satellite test](#over-a-satellite-connection-such-as-starlink) |
