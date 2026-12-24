@@ -14,7 +14,7 @@ Tämä laiteohjelmisto tekee pienestä ESP32-S3-piirilevystä LFMconnectin radio
 | --- | --- |
 | Liittäminen tavallisella liittämiskoodilla | Päivitykset ohjaussolmun kautta. Piirilevy päivitetään USB:n kautta |
 | Salatut yhteydet, puhe ja elonmerkit UDP:llä, ja TCP:llä, jos UDP on estetty | Piirin lukitseminen: solmun avaimen voi lukea varastetusta piirilevystä |
-| PTT samoilla säännöillä kuin Go-kielisessä radiosolmussa ja 2 minuutin lähetysaikaraja | Kanavalinjat ja äänisalvan linja |
+| PTT samoilla säännöillä kuin Go-kielisessä radiosolmussa, 2 minuutin lähetysaikaraja ja lepo, kun lähetysaikaa on kertynyt yhteensä 20 minuuttia | Kanavalinjat ja äänisalvan linja |
 | Puheaikarajat, tasot ja vikaraportti hallintasivulla | Oma nimi liitäntäkorttien tyyppien luettelossa |
 | Turvallisesti haettu aika ohjaussolmulta jokaisella käynnistyksellä | |
 
@@ -93,7 +93,7 @@ Molemmissa lähdöissä on sama ääni. Yhdessä ne antavat radiolle suurimmalla
 
 ## Asennus
 
-1. Hanki laiteohjelmisto. Jokainen muutosehdotus ja jokainen muutos haaraan `main` kääntää sen: avaa GitHub Actionsissa työ **ESP32-S3** ja lataa **lfm-node-esp32s3**. Voit myös [kääntää sen itse](#kääntäminen).
+1. Hanki laiteohjelmisto. Jokainen muutosehdotus ja jokainen muutos haaraan `main` kääntää sen: avaa GitHub Actionsissa työ **ESP32-S3** ja lataa **lfm-node-esp32s3**. Ota työpöytäkokeeseen sen sijaan **lfm-node-esp32s3-bench**, jonka tiedostojen nimissä on `-bench`. Siinä on myös komennot `fault crash` ja `fault hang`, jotka pysäyttävät ohjelman tarkoituksella. Voit myös [kääntää sen itse](#kääntäminen).
 2. Asenna [esptool](https://github.com/espressif/esptool/releases), kytke USB-kaapeli ja kirjoita uusi piirilevy:
 
    ```sh
@@ -110,11 +110,15 @@ Molemmissa lähdöissä on sama ääni. Yhdessä ne antavat radiolle suurimmalla
 4. Lisää hallintasivulla radiosolmu ja kopioi sen liittämiskoodi. Kirjoita `enrol`, välilyönti ja koodi. Piirilevy liittyy ja käynnistyy uudelleen.
 5. Lisää solmuun radio **TEST**-puheryhmään. Valitse kortti **ESP32-S3 bench interface** ja tyyppi **Muu CM108/CM119-kortti**, koska ohjaussolmu ei vielä tunne tätä piirilevyä nimeltä.
 
+`forget` poistaa liittämisen ja avaimen, esimerkiksi ennen kuin annat piirilevyn pois.
+
+Jos liitit piirilevyn laiteohjelmistolla, joka on 24.12.2026 tai sitä vanhempi, kirjoita päivityksen jälkeen `forget` ja liitä se uudelleen uudella koodilla. Ne versiot tekivät avaimen ennen kuin piirin satunnaislukujen kohinalähde oli päällä.
+
 `status` näyttää, miten solmu voi, ja suorittimen kuorman.
 
 ## Työpöytäkoe
 
-Kirjaa jokainen tulos muistiin. Viisi ensimmäistä eivät tarvitse radiota.
+Asenna tätä varten bench-versio ja vaiheen 6 jälkeen tavallinen laiteohjelmisto. Kirjaa jokainen tulos muistiin. Viisi ensimmäistä vaihetta eivät tarvitse radiota.
 
 | Vaihe | Hyväksytty |
 | --- | --- |
@@ -136,17 +140,24 @@ Dockerilla tietovaraston ylimmästä kansiosta:
 docker run --rm -v "$PWD:/lfm" -w /lfm espressif/idf:v6.1.1 firmware/esp32-s3/build.sh board
 ```
 
-Tulos on kansiossa `build/board/out`. Nastat ja lähetysaikaraja ovat asetuksia tiedostossa `main/Kconfig.projbuild`.
+Tulos on kansiossa `build/board/out`. Kun kirjoitat sanan `board` tilalle `bench`, saat työpöytäkokeen laiteohjelmiston kansioon `build/bench/out`. Nastat ja lähetysaikaraja ovat asetuksia tiedostossa `main/Kconfig.projbuild`.
 
 ## Miten se on rakennettu ja testattu
 
 - Kansiossa `core/` on kaikki, mikä ei tarvitse laitteistoa: PTT-säännöt, paketit, puheen järjestys ja liittämiskoodit. `go test -run ESP32 ./internal/node` antaa sille ja Go-kieliselle radiosolmulle saman syötteen, ja molempien on toimittava samoin. **Muutos toiseen on tehtävä myös toiseen.**
 - Kansiossa `main/` on loput. `port_board.c` on oikea laitteisto ja `port_sim.c` simuloitu radio, ja käännöksessä on vain toinen niistä.
 - `internal/control/esp32_test.go` ajaa simuloitua versiota Espressifin emulaattorissa tämän tietovaraston ohjaussolmua vasten. GitHub Actions tekee sen jokaiselle muutokselle.
+- `test/check.sh` ei tarvitse ESP-IDF:ää. Se kääntää verkko- ja radiokoodin Linux-ohjelmaksi, jossa ovat mukana clangin tarkistukset muistivirheille ja määrittelemättömälle toiminnalle. Sama `esp32_test.go` ajaa ohjelmaa ohjaussolmua vasten ja `esp32_tls_test.go` vääriä ohjaussolmuja vasten. Skripti myös syöttää neljälle koodin osalle miljoonia vioittuneita viestejä. GitHub Actions tekee tämänkin kaiken jokaiselle muutokselle:
+
+  ```sh
+  firmware/esp32-s3/test/check.sh build
+  firmware/esp32-s3/test/check.sh fuzz 30
+  LFM_ESP32_NODE=$PWD/firmware/esp32-s3/build/test/node/node go test -run ESP32 ./internal/control
+  ```
 
 Työ on jaettu kolmelle tehtävälle. Äänisilmukka seuraa äänikelloa, jonka ESP32-S3 tekee koodekille. Suojatehtävä tarkistaa PTT-säännöt 10 ms:n välein eikä koskaan odota verkkoa tai koodekkia. Yhteystehtävä hoitaa verkon ja puheen koodauksen. PTT-pulssit tulevat ajastinkeskeytyksestä, joka pysähtyy itsestään 60 ms sen jälkeen, kun suojatehtävä viimeksi salli ne.
 
-Piirilevyllä ei ole kelloa, joka kävisi ilman virtaa, ja varmenteet tarvitsevat ajan. Siksi se kysyy ajan jokaisella käynnistyksellä ohjaussolmulta. Se tarkistaa ohjaussolmun varmenteen ja jättää tarkistamatta vain sen päivämäärät. Sitten se ottaa ajan vastauksesta mutta ei koskaan aikaa, joka on ennen laiteohjelmiston kääntämistä tai yli päivän ennen aikaa, jonka se on jo nähnyt.
+Piirilevyllä ei ole kelloa, joka kävisi ilman virtaa, ja varmenteet tarvitsevat ajan. Siksi se kysyy ajan jokaisella käynnistyksellä ohjaussolmulta. Se tarkistaa ohjaussolmun varmenteen ja jättää tarkistamatta vain sen päivämäärät. Sitten se ottaa ajan vastauksesta mutta ei koskaan aikaa, joka on ennen laiteohjelmiston kääntämistä tai yli päivän ennen aikaa, jonka se on tallentanut. Se tallentaa ajan vasta tavallisen kirjautumisen jälkeen, sillä se osoittaa, että varmenteet ovat silloin voimassa. Jos se ei pääse kirjautumaan, se kysyy ajan uudelleen.
 
 ## Lisenssit
 

@@ -352,12 +352,15 @@ Se pää, jota on suojattava, tekee merkit ja mittaa niiden iän omalla kellolla
 | Käyttäjä puhuu liian kauan | Ohjaussolmu | [Puheaikaraja](#puheaikaraja), 1 minuutti, ellei sitä ole muutettu |
 | Radio vastaanottaa liian kauan | Ohjaussolmu mykistää sen, kunnes sen kanava vapautuu | Sama raja |
 | Radio lähettää liian kauan | Radiosolmun lähetysaikaraja | 2 minuuttia, ellei sitä ole muutettu |
+| Radio lähettää liian suuren osan ajasta | Radiosolmu | 20 minuuttia, josta vähennetään aika ilman lähetystä |
 | Radion signaali katoaa | Ohjaussolmu ei saa siitä ääntä | 0,3 s |
 | Käyttäjä poistetaan käytöstä, menettää oikeuden puhua tai kirjautuminen lopetetaan | Ohjaussolmu sulkee yhteyden | Heti |
 
 Kun radiosolmun ajastin katkaisee puheenvuoron, se päättyy koko puheryhmässä.
 
-Lähetysaikaraja suojaa lähetintä ylikuumenemiselta, joten sen aika juoksee edelleen, jos puhuja vaihtuu ilman, että PTT vapautuu välillä. Katkaisun jälkeen sama lähetysjakso ei voi enää koskaan kytkeä lähetintä.
+Lähetysaikaraja suojaa lähetintä ylikuumenemiselta, joten sen aika juoksee edelleen, jos puhuja vaihtuu ilman, että PTT vapautuu välillä. Katkaisun jälkeen sama lähetysjakso ei voi enää koskaan kytkeä lähetintä, ei edes radion asetusten muuttuessa.
+
+Viallinen tai kaapattu ohjaussolmu voisi silti aloittaa uuden lähetysjakson jokaisen katkaisun jälkeen. Siksi radiosolmu laskee myös kaiken lähetysajan yhteen. Jokainen minuutti ilman lähetystä vähentää laskurista yhden minuutin nollaan asti, eikä tavallinen liikenne pääse lähellekään rajaa. Kun laskuri on 20 minuutissa, solmu katkaisee lähetyksen eikä kytke lähetintä, ennen kuin laskuri on laskenut 19 minuuttiin. Sinä aikana kukaan ei voi puhua radion kautta, mutta radio vastaanottaa edelleen.
 
 Radion, jonka oma puheenvuoro on katkaistu, on oltava hiljaa 0,3 sekuntia ennen kuin se voi saada puhevuoron uudelleen. Muuten jumiin jäänyt kohinasalpa kytkisi muiden radioiden lähettimet heti takaisin.
 
@@ -587,13 +590,13 @@ Päivystäjät näkevät käytössä olevan kanavan numeron, molemmat nimet ja t
 
 ### Avainnin
 
-Avainnin (`internal/node/keyer.go`) on ainoa koodi, joka kytkee lähettimen, eikä mikään viesti, asetus tai ajuri voi ohittaa sen kolmea sääntöä: lähetä vain, kun tuoreita vastauksia saapuu, vain, kun liitäntäkortti antaa ääntä, eikä koskaan pidempään kuin lähetysaikaraja sallii. Jokaisella radiolla on oma avaintimensa. Se tarkistaa säännöt 20 ms:n välein. Jos PTT-linja on päällä, vaikka ei pitäisi lähettää, se vapauttaa linjan uudelleen.
+Avainnin (`internal/node/keyer.go`) on ainoa koodi, joka kytkee lähettimen, eikä mikään viesti, asetus tai ajuri voi ohittaa sen neljää sääntöä: lähetä vain, kun tuoreita vastauksia saapuu, vain, kun liitäntäkortti antaa ääntä, ei koskaan pidempään kuin lähetysaikaraja sallii eikä yhteensä yli 20 minuuttia, kuten [yllä kerrotaan](#mikä-päättää-lähetyksen). Jokaisella radiolla on oma avaintimensa. Se tarkistaa säännöt 20 ms:n välein. Jos PTT-linja on päällä, vaikka ei pitäisi lähettää, se vapauttaa linjan uudelleen.
 
 Jos radio ei voi vastaanottaa lähettäessään, sen kohinasalpaa ei myöskään huomioida 150 ms:iin PTT:n vapautumisen jälkeen, koska kohinasalpa voi avautua hetkeksi radion vaihtaessa suuntaa.
 
 ### Useita radioita yhdessä solmussa
 
-`internal/node/manager.go` ajaa ohjaussolmun luettelemia radioita. Jokaisella radiolla on oma kortti, yhteys, avainnin ja lähetysaikaraja, joten viallinen tai puuttuva kortti ei häiritse muita. Poikkeus on kortti, joka jumiutuu, kun sen radio voi olla lähetyksellä. Silloin koko ohjelma pysäytetään, mikä vapauttaa PTT:n kaikista korteista, ja se käynnistyy uudelleen 5 sekunnin kuluttua.
+`internal/node/manager.go` ajaa ohjaussolmun luettelemia radioita. Jokaisella radiolla on oma kortti, yhteys, avainnin ja lähetysaikaraja, joten viallinen tai puuttuva kortti ei häiritse muita. Uudet asetukset käynnistävät radion uudelleen uudella avaintimella, mutta hallinta säilyttää jokaiselle kortille lähetysajan laskurin ja katkaistun lähetysjakson. Poikkeus on kortti, joka jumiutuu, kun sen radio voi olla lähetyksellä. Silloin koko ohjelma pysäytetään, mikä vapauttaa PTT:n kaikista korteista, ja se käynnistyy uudelleen 5 sekunnin kuluttua.
 
 Kaksi radiota ei voi koskaan käyttää samaa korttia. Sekä ohjaussolmu että solmu estävät sen. Jos solmu ei voi kirjoittaa tiedostoa `cards-in-use.json`, se ei käynnistä uutta radiota.
 
@@ -878,6 +881,8 @@ Nämä arvot ovat osa koodia, eikä niitä voi asettaa. Viimeisessä sarakkeessa
 | Papukaija: vastaukset radioille peräkkäin | 5 | `internal/control/parrot.go` | `parrotRadioCalls = 5` |
 | Papukaija: lepo niiden jälkeen | 10 min | `internal/control/parrot.go` | `parrotRest = 10 * time.Minute` |
 | Lähetysaikaraja, jos ei asetettu | 2 min | `cmd/lfm-node/main.go` | `defaultMaxTX = 2 * time.Minute` |
+| Lähetysaika enintään yhteensä | 20 min | `internal/node/keyer.go` | `maxAir  = 20 * time.Minute` |
+| Lepo sen jälkeen, vähintään | 1 min | `internal/node/keyer.go` | `airRest = time.Minute` |
 | Kortin puuttuva ääni, joka vapauttaa PTT:n | 0,8 s | `internal/node/keyer.go` | `maxSilence = 800 * time.Millisecond` |
 | Kohinasalpaa ei huomioida lähetyksen jälkeen | 150 ms | `internal/node/agent.go` | `afterTX = 150 * time.Millisecond` |
 | Lähetyksellä oleva radio, joka katsotaan jumiutuneeksi | 2 s | `internal/node/agent.go` | `stuckAfter = 2 * time.Second` |
@@ -954,7 +959,7 @@ Kontti ei pidä omaa lokia, joten `docker logs` ei näytä mitään. Julkaisulla
 
 ## Koonti ja julkaisu
 
-`make build` kokoaa molemmat ohjelmat, ja `make check` ajaa tarkistimet ja kaikki testit. Jokaisesta muutosehdotuksesta (pull request) ajetaan GitHubissa kuusi työtä:
+`make build` kokoaa molemmat ohjelmat, ja `make check` ajaa tarkistimet ja kaikki testit. Jokaisesta muutosehdotuksesta (pull request) ajetaan GitHubissa kahdeksan työtä:
 
 | Työ | Mitä se tarkistaa |
 | --- | --- |
@@ -963,6 +968,8 @@ Kontti ei pidä omaa lokia, joten `docker logs` ei näytä mitään. Julkaisulla
 | `lint` | golangci-lint |
 | `vulnerabilities` | Tunnetut tietoturvaongelmat koodissamme ja riippuvuuksissa |
 | `usb-cards` | Liitäntäkorttien ajuri Debianin oikealla ytimellä virtuaalikoneessa ja simuloidulla USB-kortilla |
+| `esp32-s3` | Kokoaa ESP32-S3-laiteohjelmiston ja ajaa sen Espressifin emulaattorissa ohjaussolmua vasten |
+| `esp32-s3-memory` | Ajaa saman laiteohjelmiston muistivirheet tarkistavana ohjelmana ohjaussolmua ja vääriä ohjaussolmuja vasten ja syöttää sille vioittuneita viestejä |
 | `installers` | Skriptit, palomuurisäännöt, kontti ja paketin asennus Debian 13:een |
 
 Kun levykuvien tiedostot muuttuvat, kaksi muuta työtä (`node-images.yml`) kokoaa molemmat levykuvat ja allekirjoittaa päivityksen kertakäyttöisellä avaimella.
