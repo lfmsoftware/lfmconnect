@@ -1,6 +1,6 @@
 # LFMconnect: control node hardening
 
-Version 0.1 · Dec 24, 2026 · Kauto Huopio OH2LFM
+Version 0.2 · Dec 24, 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
@@ -132,38 +132,13 @@ The other two ways are worth knowing:
 
 ### Setting it up
 
-A new server has no tunnel yet, so the first connection must be made another way.
+The [control node admin guide](../guides/control-node-admin.md#example-ssh-through-cloudflare) has the steps, as one example of an access service. These points matter for this specification:
 
-1. Install the server with your own current address in `admin-addresses.nft`. Compare the server's key with the one shown in the provider's console when you connect for the first time.
-2. Install `cloudflared` on the server from Cloudflare's own package repository, and add that repository to the automatic updates. Debian's own updates do not cover it.
-3. Create a tunnel whose settings file is on the server, with one service only:
-
-```yaml
-ingress:
-  - hostname: ssh-cn1.example.com
-    service: ssh://localhost:22
-  - service: http_status:404
-```
-
-4. In Cloudflare Access, add an application for that name **before** you add its DNS record. Allow only the named administrators, and require two-step sign-in, preferably with a security key or passkey.
-5. Install `cloudflared` on your own computer, and add this to `~/.ssh/config`. The path of the program can differ:
-
-```
-Host cn1-admin
-  HostName ssh-cn1.example.com
-  User lfmadmin
-  ProxyCommand /usr/local/bin/cloudflared access ssh --hostname %h
-```
-
-6. Test the way in, and the tunnel to the setup wizard if the cluster has not been founded yet:
-
-```sh
-ssh cn1-admin
-ssh -L 8445:localhost:8445 cn1-admin
-```
-
-7. Set up and test the second way in.
-8. Close port 22, but keep the session you are in open until a new one has worked.
+1. A new server has no tunnel yet. Make the first connection from your own address, and compare the server's key with the one shown in the provider's console.
+2. Decide in Cloudflare who may connect, and require two-step sign-in, **before** the new name is added to the DNS.
+3. Keep the tunnel's settings file on the server, with SSH as the only service. A tunnel managed in Cloudflare's dashboard could be changed there to reach other services on the server.
+4. Add Cloudflare's package repository to the automatic updates. Debian's own updates do not cover it.
+5. Test the second way in before you close port 22, and keep a session open until a new one has worked.
 
 ### Things to know
 
@@ -206,7 +181,7 @@ udp dport 51820 accept
 After a change, check the rules and take them into use:
 
 ```sh
-sudo nft -c -f /etc/nftables.conf && sudo systemctl restart nftables
+sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables
 ```
 
 ## Checking a server
@@ -242,11 +217,10 @@ None of these is decided or built.
 | SSH closed until an address is given | The setup file now lets every address try SSH until you change it, with a key only |
 | Signed server images | `lfm-update` would refuse an image that the project has not signed |
 | Logs and backups sent off the server | B2 and B4 would no longer depend on somebody remembering them |
-| Cloudflare steps in the control node admin guide | The guide would lead through the recommended way during the installation |
 
 ## What has been tested
 
-- **Tested in a simulated network:** the setup file's firewall and SSH settings, with a small test program in place of the Cloudflare tunnel. Direct SSH from another address was blocked. Through the tunnel, sign-in, copying files and the setup wizard's address worked, while root sign-in and a tunnel to another port were refused. The firewall program accepted the settings for no direct SSH and the lines for WireGuard.
+- **Tested in a simulated network:** the setup file's firewall and SSH settings, with a small test program in place of the Cloudflare tunnel. `cloudflared` itself accepted the guide's settings file. Direct SSH from another address was blocked. Through the tunnel, sign-in, copying files and the setup wizard's address worked, while root sign-in and a tunnel to another port were refused. The firewall program accepted the settings for no direct SSH and the lines for WireGuard.
 - **Not tested:** the real Cloudflare service, a real WireGuard connection, any provider's firewall, and the whole specification on a real server.
 
 ## Sources
