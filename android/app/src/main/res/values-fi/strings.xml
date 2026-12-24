@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+     SPDX-License-Identifier: GPL-2.0-or-later -->
+<!-- docs/finnish-terms.md lists the words to use. -->
+<resources>
+    <!-- The language of this file, and the name of the other one in its own language. -->
+    <string name="language">fi</string>
+    <string name="other_language">English</string>
+
+    <string name="address">Verkko-osoite, esimerkiksi radio.example.com</string>
+    <string name="name">Sähköposti tai käyttäjätunnus</string>
+    <string name="password">Salasana</string>
+    <string name="code">Kertakoodi, jos käytät todennussovellusta</string>
+    <string name="sign_in">Kirjaudu sisään</string>
+    <string name="signing_in">Kirjaudutaan…</string>
+    <string name="sign_out">Kirjaudu ulos</string>
+    <string name="signed_out">Sinut on kirjattu ulos. Kirjaudu uudelleen sisään, jos haluat kuunnella.</string>
+    <string name="sign_in_ends">Kirjautumisesi päättyy: %s. Kirjaudu ulos ja takaisin sisään ennen sitä, tai puhelin lakkaa kuuntelemasta.</string>
+    <string name="fill_in">Täytä osoite, nimesi ja salasanasi.</string>
+
+    <string name="settings">Asetukset</string>
+    <string name="permit_tone">Äänimerkki, kun voin puhua</string>
+    <string name="permit_tone_help">Lyhyt korkea ääni, kun vuorosi alkaa. Kaksi matalaa ääntä kertoo aina, että kukaan ei kuule sinua.</string>
+    <string name="sticky">Lukittuva puhepainike</string>
+    <string name="sticky_help">Yksi painallus aloittaa vuorosi ja seuraava lopettaa sen. Vuoro päättyy myös, kun poistut sovelluksesta tai puheaikasi loppuu.</string>
+    <string name="about">Tietoja</string>
+    <string name="about_line">© 2026 Kauto Huopio OH2LFM · Tietoja</string>
+    <!-- The GPL notice stays in English, because only that text is official. -->
+    <string name="about_text">© 2026 Kauto Huopio OH2LFM\n\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\n\nLähdekoodi: https://github.com/lfmsoftware/lfmconnect</string>
+    <string name="licences">Lisenssit</string>
+    <string name="close">Sulje</string>
+
+    <string name="certificate_title">Tuntematon varmenne</string>
+    <string name="certificate_text">Tämä on sovelluksen testiversio, joten voit jatkaa, jos kyseessä on oma testiohjaussolmusi.\n\nSHA-256:\n%s</string>
+    <string name="certificate_accept">Jatka</string>
+    <string name="cancel">Peruuta</string>
+
+    <string name="link_offline">Ei yhteyttä, yhdistetään uudelleen…</string>
+    <string name="link_connecting">Yhdistetään…</string>
+    <string name="link_connected">Yhdistetty</string>
+    <string name="link_problem">Yhteysongelma…</string>
+
+    <string name="idle">Vapaa</string>
+    <string name="offline">Ei yhteyttä</string>
+    <string name="receiving">Vastaanottaa: %s</string>
+    <string name="busy">Varattu: %s</string>
+    <string name="you_talk">Sinä puhut</string>
+    <string name="place">Sijainti tai tehtävä</string>
+    <string name="place_set">Sijainti tai tehtävä: %s</string>
+    <string name="place_unset">Anna sijaintisi tai tehtäväsi</string>
+    <string name="place_help">Muut päivystäjät näkevät tämän nimesi vieressä. Esimerkiksi Asema 2 tai Vuoroesimies.</string>
+    <string name="save">Tallenna</string>
+    <string name="terminal_self">%s (tämä puhelin)</string>
+    <string name="empty">Sinulla ei ole vielä puheryhmiä. Kysy klusterisi pääkäyttäjältä.</string>
+
+    <string name="radio_offline">ei yhteyttä</string>
+    <string name="radio_no_interface">radioliitäntä puuttuu</string>
+    <string name="radio_transmitting">lähettää</string>
+    <string name="radio_receiving">vastaanottaa</string>
+    <string name="radio_muted">puheaika ylittyi, mykistetty kunnes kanava vapautuu</string>
+    <string name="radio_timeout">Radio %s: puheaika ylittyi</string>
+    <string name="radio_ready">valmis</string>
+    <string name="channel">Kanava %d</string>
+    <string name="channel_listen_only">%1$s, %2$s MHz, vain kuuntelu</string>
+    <string name="channel_duplex">%1$s, vastaanotto %2$s, lähetys %3$s MHz</string>
+    <string name="channel_of">Kanava: %s</string>
+    <string name="volume">Äänenvoimakkuus</string>
+    <string name="volume_of">Äänenvoimakkuus: %s</string>
+
+    <string name="ptt_hold">Pidä pohjassa ja puhu</string>
+    <string name="ptt_press">Paina ja puhu</string>
+    <string name="ptt_stop">Lopeta painamalla</string>
+    <string name="ptt_wait">Odota…</string>
+    <string name="ptt_talk">Puhu nyt</string>
+    <string name="ptt_release">Vapauta painike</string>
+    <string name="ptt_listen_only">Vain kuuntelu</string>
+    <string name="ptt_no_link">Ei yhteyttä</string>
+
+    <string name="cut">Lähetyksesi katkaistiin.</string>
+    <string name="time_up">Puheaikasi päättyi.</string>
+    <string name="again">Vapauta painike ja puhu painamalla uudelleen.</string>
+    <string name="again_sticky">Puhu painamalla uudelleen.</string>
+    <string name="not_possible">Ei onnistu: %s.</string>
+    <string name="mic_needed">Jotta voit puhua, salli LFMconnectille mikrofoni puhelimen asetuksissa.</string>
+    <string name="mic_failed">Mikrofoni ei ole käytettävissä.</string>
+    <string name="in_call">Et voi puhua puhelun aikana.</string>
+
+    <string name="channel_listening">Kuuntelu</string>
+    <string name="channel_alerts">Hälytykset</string>
+</resources>

@@ -2,7 +2,11 @@
 <!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
      SPDX-License-Identifier: GPL-2.0-or-later -->
 <resources>
-    <string name="app_name">LFMconnect</string>
+    <string name="app_name" translatable="false">LFMconnect</string>
+
+    <!-- The language of this file, and the name of the other one in its own language. -->
+    <string name="language">en</string>
+    <string name="other_language">Suomi</string>
 
     <string name="address">Web address, for example radio.example.com</string>
     <string name="name">Email or cluster handle</string>
@@ -22,7 +26,7 @@
     <string name="sticky_help">One press starts your turn and the next one ends it. It also ends when you leave the app or your talk time is up.</string>
     <string name="about">About</string>
     <string name="about_line">© 2026 Kauto Huopio OH2LFM · About</string>
-    <string name="about_title">LFMconnect %s</string>
+    <string name="about_title" translatable="false">LFMconnect %s</string>
     <string name="about_text">© 2026 Kauto Huopio OH2LFM\n\nThis program is free software; you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation; either version 2 of the License, or (at your option) any later version.\n\nThis program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.\n\nSource code: https://github.com/lfmsoftware/lfmconnect</string>
     <string name="licences">Licences</string>
     <string name="close">Close</string>
@@ -47,11 +51,11 @@
     <string name="place_unset">Set your location or role</string>
     <string name="place_help">Other dispatchers see this next to your name. For example Station 2 or Shift leader.</string>
     <string name="save">Save</string>
-    <string name="terminal_place">%1$s, %2$s</string>
+    <string name="terminal_place" translatable="false">%1$s, %2$s</string>
     <string name="terminal_self">%s (this phone)</string>
     <string name="empty">You have no talkgroups yet. Ask your cluster manager.</string>
 
-    <string name="radio_line">%1$s: %2$s</string>
+    <string name="radio_line" translatable="false">%1$s: %2$s</string>
     <string name="radio_offline">offline</string>
     <string name="radio_no_interface">radio interface missing</string>
     <string name="radio_transmitting">transmitting</string>
@@ -60,9 +64,9 @@
     <string name="radio_timeout">Radio %s PTT timeout</string>
     <string name="radio_ready">ready</string>
     <string name="channel">Channel %d</string>
-    <string name="channel_tactical">%1$s (%2$s)</string>
-    <string name="channel_choice">%1$d: %2$s</string>
-    <string name="channel_simplex">%1$s, %2$s MHz</string>
+    <string name="channel_tactical" translatable="false">%1$s (%2$s)</string>
+    <string name="channel_choice" translatable="false">%1$d: %2$s</string>
+    <string name="channel_simplex" translatable="false">%1$s, %2$s MHz</string>
     <string name="channel_listen_only">%1$s, %2$s MHz, listening only</string>
     <string name="channel_duplex">%1$s, receives %2$s, transmits %3$s MHz</string>
     <string name="channel_of">Channel of %s</string>
@@ -89,5 +93,5 @@
 
     <string name="channel_listening">Listening</string>
     <string name="channel_alerts">Alerts</string>
-    <string name="notification_talker">%1$s: %2$s</string>
+    <string name="notification_talker" translatable="false">%1$s: %2$s</string>
 </resources>

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { $, el, api, say, onSubmit, mhz, channelName } from './lib.js';
+import { dateTime, language, onLanguage, T, translate } from './lang.js';
 import { showAdmin } from './admin.js';
 import { addPlayer, micReady, micTrack, removePlayer, setQuiet, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
 
@@ -40,7 +41,7 @@ async function start() {
 }
 
 function connect() {
-  setLink('Connecting…');
+  setLink(() => T('Connecting…'));
   const socket = new WebSocket(`wss://${location.host}/ws`);
   ws = socket;
   socket.onmessage = (ev) => {
@@ -56,7 +57,7 @@ function connect() {
       if (!(await api('GET', '/api/session')).signedIn) {
         stop();
         show('login');
-        say('You have been signed out.');
+        say(T('You have been signed out.'));
         return;
       }
     } catch { /* still offline, so try again */ }
@@ -70,7 +71,7 @@ function dropped() {
   pc = null;
   tickAt = 0;
   if (state) for (const tg of state.talkgroups) { tg.talker = ''; tg.mine = false; }
-  setLink(running ? 'Offline, reconnecting…' : '');
+  setLink(() => (running ? T('Offline, reconnecting…') : ''));
   render();
 }
 
@@ -86,7 +87,7 @@ function stop() {
   state = null;
   for (const t of tiles.values()) t.root.remove();
   tiles.clear();
-  setLink('');
+  setLink(() => '');
   $('me').textContent = '';
 }
 
@@ -97,7 +98,7 @@ async function receive(m) {
     lastTick = m.tick;
     const first = !tickAt;
     tickAt = performance.now();
-    if (first) { setLink('Connected'); render(); }
+    if (first) { setLink(() => T('Connected')); render(); }
     send({ beat: m.tick });
   } else if (m.state) {
     const before = new Map((state?.talkgroups || []).map((t) => [t.id, t]));
@@ -120,25 +121,26 @@ async function receive(m) {
       const cut = state.talkgroups.filter((t) => !t.mine && before.get(t.id)?.mine && pressed.ids.includes(t.id));
       if (cut.length) {
         tone('denied');
-        const again = pressed.sticky ? 'Press again to talk.' : 'Release the button and press again to talk.';
-        const why = cut.some((t) => t.limitReached) ? 'Your talk time ended.' : 'Your transmission was cut off.';
+        const again = pressed.sticky ? T('Press again to talk.') : T('Release the button and press again to talk.');
+        const why = cut.some((t) => t.limitReached) ? T('Your talk time ended.') : T('Your transmission was cut off.');
         if (!notReached(cut.map((t) => t.id))) say(`${why} ${again}`);
-        else say(`Your transmission was cut off in ${names(cut.map((t) => t.id))}. The others still hear you.`);
+        else say(T`Your transmission was cut off in ${names(cut.map((t) => t.id))}. The others still hear you.`);
       }
     }
     render();
   } else if (m.offer) {
-    sendPlace(); // the control node forgets it when the connection ends
+    sendPlace(); // the control node forgets both when the connection ends
+    sendLanguage();
     await answer(m.offer);
   } else if (m.denied) {
     const id = m.denied.talkgroup;
     if (id && pressed?.ids.includes(id) && notReached([id])) {
-      say(`Your call does not reach ${names([...pressed.missed])}.`);
+      say(T`Your call does not reach ${names([...pressed.missed])}.`);
       render();
       return;
     }
     if (id) { tone('denied'); render(); }
-    say(`Not possible: ${m.denied.reason}.`);
+    say(T`Not possible: ${m.denied.reason}.`);
   }
 }
 
@@ -151,7 +153,7 @@ async function answer(sdp) {
     const t = tiles.get(id);
     if (!t) return;
     t.audio.srcObject = new MediaStream([ev.track]);
-    t.audio.play().catch(() => say('The browser blocked the sound. Click anywhere on the page.'));
+    t.audio.play().catch(() => say(T('The browser blocked the sound. Click anywhere on the page.')));
   };
   await conn.setRemoteDescription({ type: 'offer', sdp });
   const talkBack = conn.getTransceivers()[0];
@@ -172,14 +174,19 @@ async function answer(sdp) {
 }
 
 function sendPlace() { send({ place: $('place').value }); }
+function sendLanguage() { send({ language }); }
 
-function setLink(text) { $('link').textContent = text; }
+let linkText = () => '';
+function setLink(text) {
+  linkText = text;
+  $('link').textContent = text();
+}
 
 setInterval(() => {
   if (tickAt && performance.now() - tickAt > 1500) {
     // The control node has stopped answering. Do not pretend to transmit.
     release();
-    setLink('Connection problem…');
+    setLink(() => T('Connection problem…'));
     tickAt = 0;
   }
   showTimeLeft();
@@ -250,7 +257,8 @@ function showTimeLeft() {
     t.left.hidden = !(tg.mine && pressed?.granted);
     t.left.classList.toggle('near', near);
     const s = Math.ceil(left / 1000);
-    t.left.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`;
+    const clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    t.left.textContent = T`${clock} left`;
   }
 }
 
@@ -326,6 +334,7 @@ function makeTile(tg) {
   const t = { radios: new Map() };
   t.audio = el('audio', { autoplay: true });
   const player = addPlayer(tg.id, t.audio);
+  // Only fixed texts here, because translate below would also take a typed one.
   t.name = el('h2', { id: `tg-${tg.id}` });
   t.network = el('span', { className: 'dim' });
   t.status = el('div', { className: 'status', role: 'status' });
@@ -341,17 +350,17 @@ function makeTile(tg) {
   t.pick = el('button', { type: 'button', className: 'pick', title: 'Ctrl+click on the panel does the same' });
   const volume = el('input', { type: 'range', min: 0, max: 1, step: 0.05, value: player.volume });
   const mute = el('button', { type: 'button', className: 'mute' });
-  const showMute = () => {
-    mute.textContent = player.muted ? 'Muted' : 'Mute';
+  t.showMute = () => {
+    mute.textContent = player.muted ? T('Muted') : T('Mute');
     mute.setAttribute('aria-pressed', player.muted);
   };
-  showMute();
+  t.showMute();
   volume.addEventListener('input', () => {
     setVolume(tg.id, Number(volume.value), player.muted);
   });
   mute.addEventListener('click', () => {
     setVolume(tg.id, player.volume, !player.muted);
-    showMute();
+    t.showMute();
   });
   t.list = el('ul');
   t.noRadios = el('p', { className: 'dim' }, 'No radios');
@@ -363,6 +372,7 @@ function makeTile(tg) {
     el('h3', {}, 'Radios'), t.noRadios, t.list,
     el('h3', {}, 'Dispatcher terminals'), t.people, t.audio);
   t.root.setAttribute('aria-labelledby', t.name.id);
+  translate(t.root);
   t.root.addEventListener('click', (ev) => {
     if (ev.target === t.pick || ((ev.ctrlKey || ev.metaKey) && !ev.target.closest('input, select'))) toggle(tg.id);
     else if (!ev.target.closest('button, input, select, label')) selectOnly(tg.id);
@@ -372,12 +382,12 @@ function makeTile(tg) {
 
 // channelText names a radio's channel, with its frequency or frequency pair.
 function channelText(c) {
-  const f = !c.tx ? `${mhz(c.rx)} MHz, listening only` : c.tx === c.rx ? `${mhz(c.rx)} MHz` : `receives ${mhz(c.rx)}, transmits ${mhz(c.tx)} MHz`;
+  const f = !c.tx ? T`${mhz(c.rx)} MHz, listening only` : c.tx === c.rx ? `${mhz(c.rx)} MHz` : T`receives ${mhz(c.rx)}, transmits ${mhz(c.tx)} MHz`;
   return `${channelName(c)}, ${f}`;
 }
 
 function makeRadio(r) {
-  const x = { text: el('span'), channel: el('select', { ariaLabel: `Channel of ${r.name}` }), channels: '' };
+  const x = { text: el('span'), channel: el('select'), channels: '' };
   x.channel.addEventListener('change', () => {
     say('');
     send({ channel: { radio: r.id, channel: Number(x.channel.value) } });
@@ -388,12 +398,12 @@ function makeRadio(r) {
 }
 
 function radioText(r) {
-  if (!r.online) return 'offline';
-  if (!r.deviceOk) return 'radio interface missing';
-  if (r.timedOut) return 'PTT timeout, muted until the channel clears';
-  if (r.transmitting) return 'transmitting';
-  if (r.receiving) return 'receiving';
-  return 'ready';
+  if (!r.online) return T('offline');
+  if (!r.deviceOk) return T('radio interface missing');
+  if (r.timedOut) return T('PTT timeout, muted until the channel clears');
+  if (r.transmitting) return T('transmitting');
+  if (r.receiving) return T('receiving');
+  return T('ready');
 }
 
 function talkerPlace(tg) {
@@ -402,7 +412,7 @@ function talkerPlace(tg) {
 }
 
 function terminalRow(x) {
-  const notes = [x.self && 'this terminal', x.talking ? 'talking' : !x.canTalk && 'listens only'].filter(Boolean);
+  const notes = [x.self && T('this terminal'), x.talking ? T('talking') : !x.canTalk && T('listens only')].filter(Boolean);
   return el('li', { className: x.talking ? 'talking' : '' },
     el('span', {}, el('strong', {}, x.name), x.place ? ` ${x.place}` : ''),
     el('span', { className: 'dim' }, notes.join(', ')));
@@ -413,12 +423,15 @@ function terminalRow(x) {
 function showToken(t) {
   $('token').hidden = !t;
   if (!t) return;
-  const when = t.expires && new Date(t.expires).toLocaleString([], { dateStyle: 'long', timeStyle: 'short' });
-  const text = !t.expired ? `The GitHub token of ${state.node} expires on ${when}.`
-    : when ? `The GitHub token of ${state.node} expired on ${when}.` : `GitHub no longer accepts the token of ${state.node}.`;
+  const when = t.expires && dateTime(t.expires, { dateStyle: 'long', timeStyle: 'short' });
+  const text = !t.expired ? T`The GitHub token of ${state.node} expires on ${when}.`
+    : when ? T`The GitHub token of ${state.node} expired on ${when}.` : T`GitHub no longer accepts the token of ${state.node}.`;
   // Screen readers read this out whenever it is set, so only when it is new.
   if ($('token-text').textContent !== text) $('token-text').textContent = text;
-  $('token-effect').textContent = `${t.expired ? 'Everything' : 'After that, everything'} keeps working, but the control node cannot be updated until the token is replaced.${t.replace ? '' : ' Please tell a cluster manager.'}`;
+  $('token-effect').textContent = [
+    t.expired ? T('Everything keeps working, but the control node cannot be updated until the token is replaced.')
+      : T('After that, everything keeps working, but the control node cannot be updated until the token is replaced.'),
+    t.replace ? '' : T('Please tell a cluster manager.')].join(' ');
   $('token-steps').hidden = !t.replace;
 }
 
@@ -429,7 +442,7 @@ function render() {
   $('me').textContent = state.handle;
   $('to-admin').hidden = $('talk').hidden || !state.manager;
   $('empty').hidden = state.talkgroups.length > 0;
-  $('hint').textContent = `${$('sticky').checked ? 'Press a talk button to talk, and again to stop.' : 'Hold a talk button to talk.'} The space bar talks to every talkgroup marked CONNECTED. Ctrl+click on a panel, or its Connect button, connects more than one.`;
+  $('hint').textContent = `${$('sticky').checked ? T('Press a talk button to talk, and again to stop.') : T('Hold a talk button to talk.')} ${T('The space bar talks to every talkgroup marked CONNECTED. Ctrl+click on a panel, or its Connect button, connects more than one.')}`;
   $('hint').hidden = !state.talkgroups.some((t) => t.canTalk);
   const ids = new Set(state.talkgroups.map((t) => t.id));
   for (const [id, t] of tiles) if (!ids.has(id)) { t.root.remove(); tiles.delete(id); removePlayer(id); }
@@ -438,8 +451,7 @@ function render() {
   if (!selected.size && open.length) selected.add(open[0].id);
   const connected = open.filter((t) => selected.has(t.id));
   $('connected').hidden = connected.length < 2;
-  $('connected').textContent = `Connected to ${connected.length} talkgroups: ${connected.map((t) => `${t.name} (${t.network})`).join(', ')}. `
-    + 'All of them hear you, but they do not hear each other. You hear nothing while you talk.';
+  $('connected').textContent = T`Connected to ${connected.length} talkgroups: ${connected.map((t) => `${t.name} (${t.network})`).join(', ')}. All of them hear you, but they do not hear each other. You hear nothing while you talk.`;
 
   for (const tg of state.talkgroups) {
     let t = tiles.get(tg.id);
@@ -451,16 +463,16 @@ function render() {
     t.name.textContent = tg.name;
     t.network.textContent = tg.network;
     let kind = '';
-    let text = 'Idle';
-    if (!tickAt && !lastTick) text = 'Connecting…';
-    else if (ws?.readyState !== WebSocket.OPEN) text = 'Offline';
-    else if (tg.mine) { kind = 'transmitting'; text = 'You are talking'; }
-    else if (pressed?.missed.has(tg.id) && !tg.talker) { kind = 'busy'; text = 'Your call does not get here'; }
-    else if (tg.talker && pressed?.ids.includes(tg.id)) { kind = 'busy'; text = `Busy: ${tg.talker}${talkerPlace(tg)}`; }
-    else if (tg.talker) { kind = 'receiving'; text = `Receiving: ${tg.talker}${talkerPlace(tg)}`; }
+    let text = T('Idle');
+    if (!tickAt && !lastTick) text = T('Connecting…');
+    else if (ws?.readyState !== WebSocket.OPEN) text = T('Offline');
+    else if (tg.mine) { kind = 'transmitting'; text = T('You are talking'); }
+    else if (pressed?.missed.has(tg.id) && !tg.talker) { kind = 'busy'; text = T('Your call does not get here'); }
+    else if (tg.talker && pressed?.ids.includes(tg.id)) { kind = 'busy'; text = T`Busy: ${tg.talker}${talkerPlace(tg)}`; }
+    else if (tg.talker) { kind = 'receiving'; text = T`Receiving: ${tg.talker}${talkerPlace(tg)}`; }
     else if (tg.radios.some((r) => r.timedOut)) {
       kind = 'busy';
-      text = tg.radios.filter((r) => r.timedOut).map((r) => `Radio ${r.name} PTT timeout`).join(', ');
+      text = tg.radios.filter((r) => r.timedOut).map((r) => T`Radio ${r.name} PTT timeout`).join(', ');
     }
     t.root.className = `tile ${kind}${selected.has(tg.id) ? ' selected' : ''}`;
     t.status.textContent = text;
@@ -468,10 +480,12 @@ function render() {
     t.ptt.disabled = !micReady();
     const several = connected.length > 1 && selected.has(tg.id);
     const sticky = $('sticky').checked;
-    const to = several ? ` to ${connected.length} talkgroups` : '';
-    t.ptt.textContent = pressed?.sticky ? 'Press to stop talking' : tg.mine ? 'Release to listen' : `${sticky ? 'Press' : 'Hold'} to talk${to}`;
+    t.ptt.textContent = pressed?.sticky ? T('Press to stop talking') : tg.mine ? T('Release to listen')
+      : several ? (sticky ? T`Press to talk to ${connected.length} talkgroups` : T`Hold to talk to ${connected.length} talkgroups`)
+        : sticky ? T('Press to talk') : T('Hold to talk');
+    t.showMute();
     t.pick.hidden = !tg.canTalk;
-    t.pick.textContent = selected.has(tg.id) ? 'CONNECTED' : 'Connect';
+    t.pick.textContent = selected.has(tg.id) ? T('CONNECTED') : T('Connect');
     t.pick.setAttribute('aria-label', `${tg.name}: ${t.pick.textContent}`);
     t.pick.setAttribute('aria-pressed', selected.has(tg.id));
 
@@ -484,14 +498,15 @@ function render() {
         t.radios.set(r.id, x);
         t.list.append(x.root);
       }
+      x.channel.ariaLabel = T`Channel of ${r.name}`;
       x.text.textContent = `${r.name}: ${radioText(r)}`;
       // A radio with one channel here stays on the one set on it by hand.
       const choose = r.online && r.canChannel && r.channels > 1;
-      if (r.online && r.current) x.text.textContent += choose ? `, ${channelText(r.current)}` : `, channel ${r.current.number}: ${channelText(r.current)}`;
-      else if (r.online && r.channels > 1 && !choose) x.text.textContent += `, channel ${r.channel}`;
+      if (r.online && r.current) x.text.textContent += choose ? `, ${channelText(r.current)}` : T`, channel ${r.current.number}: ${channelText(r.current)}`;
+      else if (r.online && r.channels > 1 && !choose) x.text.textContent += T`, channel ${r.channel}`;
       const list = r.channelList?.map((c) => [c.number, `${c.number}: ${channelName(c)}`])
-        ?? Array.from({ length: r.channels }, (_, i) => [i + 1, `Channel ${i + 1}`]);
-      if (!list.some(([n]) => n === r.channel)) list.unshift([r.channel, `Channel ${r.channel}, not described`]);
+        ?? Array.from({ length: r.channels }, (_, i) => [i + 1, T`Channel ${i + 1}`]);
+      if (!list.some(([n]) => n === r.channel)) list.unshift([r.channel, T`Channel ${r.channel}, not described`]);
       if (x.channels !== JSON.stringify(list)) {
         x.channels = JSON.stringify(list);
         x.channel.replaceChildren(...list.map(([n, name]) => new Option(name, n)));
@@ -531,14 +546,18 @@ let setup = null; // whose app is being set up: name, password, must
 // showAuthenticator asks for the password only if the page does not have it.
 async function showAuthenticator(who) {
   setup = who;
-  $('authenticator-why').textContent = who.must
-    ? 'Your cluster manager requires you to use an authenticator app on your phone. Then nobody can sign in as you with only your password.'
-    : 'We strongly recommend an authenticator app on your phone. Then nobody can sign in as you with only your password.';
+  showWhy();
   $('authenticator-later').hidden = who.must;
   $('authenticator-password').hidden = Boolean(who.password);
   $('authenticator-code').hidden = true;
   show('authenticator');
   if (who.password) await showSecret();
+}
+
+function showWhy() {
+  $('authenticator-why').textContent = setup.must
+    ? T('Your cluster manager requires you to use an authenticator app on your phone. Then nobody can sign in as you with only your password.')
+    : T('We strongly recommend an authenticator app on your phone. Then nobody can sign in as you with only your password.');
 }
 
 async function showSecret() {
@@ -575,14 +594,14 @@ onSubmit($('authenticator-password'), async (v) => {
 onSubmit($('authenticator-code'), async (v) => {
   await api('POST', '/api/authenticator', { name: setup.name, password: setup.password, code: v.code });
   endAuthenticator('start');
-  say('Your authenticator app is ready. You need a new code from it the next time you sign in.');
+  say(T('Your authenticator app is ready. You need a new code from it the next time you sign in.'));
 });
 $('authenticator-later').addEventListener('click', () => {
   say('');
   later = true;
   endAuthenticator('login');
   $('recommend').hidden = true;
-  if (!running) say('Your password is saved. Sign in with your email or cluster handle.');
+  if (!running) say(T('Your password is saved. Sign in with your email or cluster handle.'));
 });
 $('recommend-later').addEventListener('click', () => { later = true; $('recommend').hidden = true; });
 $('recommend-setup').addEventListener('click', () => {
@@ -593,7 +612,7 @@ $('recommend-setup').addEventListener('click', () => {
 
 const inviteToken = location.hash.startsWith('#invite=') ? location.hash.slice(8) : '';
 onSubmit($('invite'), async (v, form) => {
-  if (v.password !== v.again) throw new Error('The passwords are not the same.');
+  if (v.password !== v.again) throw new Error(T('The passwords are not the same.'));
   const r = await api('POST', '/api/invite', { token: inviteToken, password: v.password });
   form.reset();
   history.replaceState(null, '', '/');
@@ -628,6 +647,15 @@ $('logout').addEventListener('click', async () => {
   stop();
   show('login');
   try { await api('POST', '/api/logout', {}); } catch (e) { say(e.message); }
+});
+
+onLanguage(() => {
+  $('link').textContent = linkText();
+  sendLanguage();
+  if (setup) showWhy();
+  if (state) showToken(state.downloadToken);
+  render();
+  if (!$('admin').hidden) showAdmin();
 });
 
 if (inviteToken) {

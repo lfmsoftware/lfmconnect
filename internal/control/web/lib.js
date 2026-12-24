@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Small helpers shared by the pages.
+import { decimal, language, T } from './lang.js';
 
 export const $ = (id) => document.getElementById(id);
 
@@ -20,19 +21,20 @@ export async function api(method, path, body, headers = {}) {
   try {
     res = await fetch(path, {
       method,
-      headers: body ? { 'Content-Type': 'application/json', ...headers } : headers,
+      // The control node writes its messages in this language.
+      headers: { 'Accept-Language': language, ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error('The control node cannot be reached. Check your connection.');
+    throw new Error(T('The control node cannot be reached. Check your connection.'));
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Try again.'), { data });
+  if (!res.ok) throw Object.assign(new Error(data.error || T('Something went wrong. Try again.')), { data });
   return data;
 }
 
 // mhz writes a frequency in hertz as MHz, with 3 to 6 decimals.
-export const mhz = (hz) => (hz / 1e6).toFixed(6).replace(/0{1,3}$/, '');
+export const mhz = (hz) => decimal((hz / 1e6).toFixed(6).replace(/0{1,3}$/, ''));
 
 // channelName puts the tactical name of a channel first, if it has one, and
 // always tells the official name.

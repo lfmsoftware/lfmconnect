@@ -15,6 +15,8 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.media.AudioManager;
 import android.os.Binder;
 import android.os.Build;
@@ -23,11 +25,16 @@ import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
+import android.text.format.DateFormat;
 import android.text.format.DateUtils;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
 
 import io.github.khuopio.lfmconnect.phone.Client;
 import io.github.khuopio.lfmconnect.phone.Listener;
@@ -63,6 +70,7 @@ public final class RadioService extends Service {
     private SharedPreferences settings;
     private Vault vault;
     private NotificationManager notifications;
+    private Context words; // has the texts in the language in use
     private PowerManager.WakeLock awake;
     private Screen screen;
     private Client client;
@@ -88,13 +96,52 @@ public final class RadioService extends Service {
         settings = getSharedPreferences("settings", MODE_PRIVATE);
         vault = new Vault(settings);
         notifications = getSystemService(NotificationManager.class);
+        useLanguage();
+        awake = getSystemService(PowerManager.class)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lfmconnect:listening");
+        awake.setReferenceCounted(false);
+    }
+
+    /** The texts come from here, also for getString. */
+    @Override
+    public Resources getResources() {
+        return words == null ? super.getResources() : words.getResources();
+    }
+
+    /** The language of the phone may have changed. */
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        useLanguage();
+    }
+
+    /** The user's choice, as a change to the phone's own configuration, or null without one. */
+    static Configuration chosenLanguage(Context context) {
+        String chosen = context.getSharedPreferences("settings", MODE_PRIVATE).getString("language", "");
+        if (chosen.isEmpty()) return null;
+        Configuration change = new Configuration();
+        change.setLocale(Locale.forLanguageTag(chosen));
+        return change;
+    }
+
+    /** Changes to the other language. The screen must be made again after this. */
+    void changeLanguage() {
+        String other = getString(R.string.language).equals("fi") ? "en" : "fi";
+        settings.edit().putString("language", other).apply();
+        message = ""; // it is in the old language
+        useLanguage();
+    }
+
+    private void useLanguage() {
+        Configuration change = chosenLanguage(this);
+        words = change == null ? null : getBaseContext().createConfigurationContext(change);
+        // A channel that exists only gets its new name.
         notifications.createNotificationChannel(new NotificationChannel(
                 "listening", getString(R.string.channel_listening), NotificationManager.IMPORTANCE_LOW));
         notifications.createNotificationChannel(new NotificationChannel(
                 "alerts", getString(R.string.channel_alerts), NotificationManager.IMPORTANCE_HIGH));
-        awake = getSystemService(PowerManager.class)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lfmconnect:listening");
-        awake.setReferenceCounted(false);
+        if (client != null) client.setLanguage(getString(R.string.language));
+        changed();
     }
 
     @Override
@@ -171,7 +218,12 @@ public final class RadioService extends Service {
     /** Makes a client for signing in. The caller signs in on another thread. */
     Client prepare(String address) throws Exception {
         Events events = new Events();
-        events.source = Phone.newClient(address, events);
+        try {
+            events.source = Phone.newClient(address, events);
+        } catch (Exception e) {
+            throw new Exception(Phone.translate(getString(R.string.language), e.getMessage()), e);
+        }
+        events.source.setLanguage(getString(R.string.language));
         return events.source;
     }
 
@@ -190,8 +242,11 @@ public final class RadioService extends Service {
 
     private void warnAboutEnd() {
         if (!listening()) return;
-        message = getString(R.string.sign_in_ends, DateUtils.formatDateTime(this, settings.getLong("expires", 0),
-                DateUtils.FORMAT_SHOW_DATE | DateUtils.FORMAT_SHOW_TIME | DateUtils.FORMAT_SHOW_WEEKDAY));
+        Locale locale = getResources().getConfiguration().getLocales().get(0);
+        String time = DateFormat.is24HourFormat(this) ? "Hm" : "hma";
+        message = getString(R.string.sign_in_ends,
+                new SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "EEEEdMMMM" + time), locale)
+                        .format(new Date(settings.getLong("expires", 0))));
         alert(message);
         changed();
     }

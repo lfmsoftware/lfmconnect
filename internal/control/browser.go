@@ -27,6 +27,7 @@ import (
 
 	"github.com/lfmsoftware/lfmconnect/internal/auth"
 	"github.com/lfmsoftware/lfmconnect/internal/core"
+	"github.com/lfmsoftware/lfmconnect/internal/lang"
 	"github.com/lfmsoftware/lfmconnect/internal/link"
 	"github.com/lfmsoftware/lfmconnect/internal/store"
 	"github.com/lfmsoftware/lfmconnect/internal/version"
@@ -96,6 +97,7 @@ type browser struct {
 
 	mu     sync.Mutex
 	place  string // typed by the user: a location or a role
+	lang   lang.Language
 	floors map[string]core.Floor
 	muted  map[string]bool // radios that received for too long
 	ranOut map[string]bool // talkgroups where the time limit ended the user's latest turn
@@ -114,6 +116,8 @@ type fromBrowser struct {
 	PTT     *pttRequest     `json:"ptt"`
 	Channel *channelRequest `json:"channel"`
 	Place   *string         `json:"place"`
+	// Language replaces the one from the connection's Accept-Language header.
+	Language string `json:"language"`
 }
 
 // pttRequest names one talkgroup or several.
@@ -257,6 +261,7 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 		s: s, user: user, conn: conn, cancel: cancel,
 		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
 		public: newID(), session: sess.ID,
+		lang:    lang.Choose(r.Header.Get("Accept-Language")),
 		listen:  allowed(s.store.State(), user.ID, store.RightListen),
 		tracks:  map[string]*outTrack{},
 		floors:  map[string]core.Floor{},
@@ -609,13 +614,25 @@ func (b *browser) read(ctx context.Context) error {
 			b.place = cleanText(*m.Place)
 			b.mu.Unlock()
 			b.s.nudgeBrowsers()
+		case m.Language != "":
+			b.mu.Lock()
+			b.lang = lang.Choose(m.Language)
+			b.mu.Unlock()
+			b.nudge()
 		}
 		for _, d := range denied {
+			d.Reason = b.language().Text(d.Reason)
 			if err := b.send(ctx, toBrowser{Denied: &d}); err != nil {
 				return err
 			}
 		}
 	}
+}
+
+func (b *browser) language() lang.Language {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.lang
 }
 
 // cleanText makes typed text safe to show on one line.
@@ -746,7 +763,7 @@ func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewT
 	s.mu.Unlock()
 	if tg.Parrot {
 		list = append(list, viewTerminal{
-			ID: parrotID, Name: parrotName, CanTalk: true,
+			ID: parrotID, Name: b.language().Text(parrotName), CanTalk: true,
 			Talking: f.Spurt != 0 && f.Member == parrotID,
 		})
 	}
@@ -782,6 +799,9 @@ func (b *browser) view() *viewState {
 			Talker:  f.Name, Mine: f.Spurt != 0 && f.Member == b.id,
 			ByRadio: f.Spurt != 0 && f.Kind == core.KindRadio,
 			Radios:  []viewRadio{}, Terminals: b.s.terminals(b, tg, f),
+		}
+		if f.Member == parrotID {
+			vt.Talker = b.language().Text(parrotName)
 		}
 		limit := f.Limit
 		if vt.Mine {

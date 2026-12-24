@@ -59,6 +59,11 @@
             android:text="@string/place" />
 
         <Button
+            android:id="@+id/settings_language"
+            style="@style/SettingsRow"
+            android:text="@string/other_language" />
+
+        <Button
             android:id="@+id/settings_about"
             style="@style/SettingsRow"
             android:text="@string/about" />
