@@ -18,8 +18,9 @@ This firmware makes a small ESP32-S3 board an LFMconnect radio node for one radi
 
 | Part | Notes |
 | --- | --- |
-| [Waveshare ESP32-S3-ETH](https://www.waveshare.com/esp32-s3-eth.htm) | With pins soldered on. Power over the network cable is not needed |
+| [Seeed XIAO W5500 Ethernet Adapter **V1.2**](https://www.seeedstudio.com/XIAO-W5500-Ethernet-Adapter-p-6472.html) | It comes with its XIAO ESP32-S3 Plus. Older versions have a wiring fault at the network chip and do not work with this firmware |
 | [SparkFun WM8960 audio codec breakout](https://www.sparkfun.com/products/21772) (BOB-21772, with pins) | Other WM8960 boards differ. This one brings out a line input, and has a 24 MHz crystal and input capacitors |
+| Pin strips, 2.54 mm: one of 9 pins and one of 10 | The maker does not say if the adapter has its pins soldered on. If it has only holes, solder these in |
 | BC337 transistor, 3 Schottky diodes (BAT85) | |
 | Resistors: 100 Ω, 1 kΩ, 2 × 4.7 kΩ, 10 kΩ, 47 kΩ | |
 | Capacitors: 1 µF, 4.7 µF, 10 µF | |
@@ -28,21 +29,25 @@ This firmware makes a small ESP32-S3 board an LFMconnect radio node for one radi
 
 ## Wiring
 
-The names are those printed on the boards. Keep the wires between the two boards under 10 cm.
+Open the case first: it has four small screws. The two rows of pins are inside.
+
+**Then take off the jumper marked POE Enable, before you connect anything.** With the jumper on and a network port that gives power (PoE), the board feeds its 5 V straight into the computer on the USB cable. With it off, the power comes from USB alone, whatever the network port gives. To run the board on PoE later, unplug the USB cable first and then put the jumper back.
+
+The pin names are those printed on the boards. This follows [Seeed's schematic](https://files.seeedstudio.com/wiki/xiao_w5500_poe/res/XIAO_POE_RJ45_V30_20260803.pdf); tell us if your board looks different. Keep the wires between the two boards under 10 cm.
 
 ### Audio codec
 
-| WM8960 board | ESP32-S3-ETH |
-| --- | --- |
-| VIN | VBUS (5 V) |
-| 3V3 | 3V3 |
-| GND | GND |
-| SDA | 16 |
-| SCL | 17 |
-| BCLK | 18 |
-| DACLRC | 15 |
-| DACDAT | 2 |
-| ADCDAT | 1 |
+| WM8960 board | XIAO adapter | Chip pin |
+| --- | --- | --- |
+| VIN | 5V | |
+| 3V3 | 3V3 | |
+| GND | GND | |
+| SDA | D4 | GPIO 5 |
+| SCL | D5 | GPIO 6 |
+| BCLK | D13 | GPIO 40 |
+| DACLRC | D14 | GPIO 41 |
+| DACDAT | D15 | GPIO 42 |
+| ADCDAT | D3 | GPIO 4 |
 
 ADCLRC stays unconnected.
 
@@ -50,18 +55,18 @@ ADCLRC stays unconnected.
 
 The guard keys the radio only while the program sends pulses. A pin that stays high or low does nothing, so a program that hangs or stops lets go of the radio. In a circuit simulation the radio was released 27 to 106 ms after the pulses stopped, depending on the radio's own pull-up.
 
-1. Pin **38** → 100 Ω → 1 µF → point **A**. If the capacitor has a polarity, plus goes to A.
+1. Pin **D11** (GPIO 38) → 100 Ω → 1 µF → point **A**. If the capacitor has a polarity, plus goes to A.
 2. Diode from GND to A, with its band towards A.
 3. Diode from A to point **B**, with its band towards B.
 4. 4.7 µF from B to GND, plus to B.
 5. 4.7 kΩ from B to the base of the BC337. 47 kΩ from the base to GND.
 6. Emitter to GND. The collector is **PTT**: it pulls the radio's PTT line to ground.
 
-For the tests without a radio, connect the LED from VBUS through 1 kΩ to the collector.
+For the tests without a radio, connect the LED from 5V through 1 kΩ to the collector.
 
 ### Squelch
 
-Pin **39** goes through a diode to the radio's squelch line, with the band towards the radio. 10 kΩ goes from pin 39 to 3V3. The diode keeps higher voltages out of the chip.
+Pin **D12** (GPIO 39) goes through a diode to the radio's squelch line, with the band towards the radio. 10 kΩ goes from D12 to 3V3. The diode keeps higher voltages out of the chip.
 
 ### Radio
 
@@ -86,13 +91,13 @@ Never connect HP_L or OUT3 to ground. The radio, the board and the computer on t
    esptool --chip esp32s3 write-flash 0x0 lfm-node-esp32s3-new-board.bin
    ```
 
-   If it finds no board, hold **BOOT** while you connect the cable. To update a board and keep its enrolment, write only the program:
+   If it finds no board, hold **BOOT** on the XIAO while you connect the cable. To update a board and keep its enrolment, write only the program:
 
    ```sh
    esptool --chip esp32s3 write-flash 0x20000 lfm-node-esp32s3-program.bin
    ```
 
-3. Connect the network cable. The USB connector should be the chip's own USB port, which the maker's pages imply but do not say; if the console stays silent, tell us. Open the board's serial port with any terminal program, such as PuTTY. The speed does not matter. Press Enter to see the commands. The board does not show what you type.
+3. Connect the network cable. Open the board's serial port with any terminal program, such as PuTTY. The speed does not matter. Press Enter to see the commands. The board does not show what you type.
 4. On the Management page, add a radio node and copy its enrolment code. Type `enrol`, a space and the code. The board enrols and starts again.
 5. Add a radio on the node, in a **TEST** talkgroup. Choose the card **ESP32-S3 bench interface** and the kind **Other CM108/CM119 card**, because the control node does not know this board by name yet.
 
@@ -108,7 +113,7 @@ Write down each result. The first five need no radio.
 | 2. **Test transmission** on the Management page | The LED lights for 5 seconds and goes out |
 | 3. Hold the talk button, and meanwhile type `fault crash`, then `fault hang`, then pull the network cable, then the codec's SDA wire | The LED goes out each time: at once for the first two, within 1 second for the cable, and within 2 seconds for the wire |
 | 4. Join HP_L to LINPUT1 through 10 µF and 10 kΩ, and choose **Test transmission** | The received sound on the Management page rises clearly while the LED is on |
-| 5. Play music or speech from a phone's headphone output into LINPUT1 and GND, and join pin 39 to GND through its diode | You hear it clearly in the talkgroup. `status` shows under 70 % load on both processors, and no frames that came too late |
+| 5. Play music or speech from a phone's headphone output into LINPUT1 and GND, and join D12 to GND through its diode | You hear it clearly in the talkgroup. `status` shows under 70 % load on both processors, and no frames that came too late |
 | 6. The radio with a dummy load: parts B and C of the [first radio test](../../docs/first-radio-test.md) | As told there |
 | 7. Leave it running for a week, with a few calls each day and the radio **off** at night | No restarts. The report on the Management page shows how long it has been running and the lowest free memory |
 
