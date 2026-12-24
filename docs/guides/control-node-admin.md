@@ -168,13 +168,24 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 
 ## Update LFMconnect
 
-1. Make a backup with `sudo lfm-backup`. In release 0.5.1 and older, [make it by hand](#make-a-backup-in-release-051-or-older).
-2. Tell the dispatchers.
-3. Set the wanted version in the `LFM_IMAGE` line of `/etc/lfmconnect/control.env`.
-4. Run `sudo lfm-update`.
-5. Open the web page, or ask a dispatcher to, and check that the talkgroups and radio nodes are back. The top of the page shows the control node's name and version.
+1. Tell the dispatchers.
+2. Run the update with the number of the wanted version:
 
-**The program has a new address.** Releases after 0.4.0 are only at `ghcr.io/lfmsoftware/lfm-control`. If the `LFM_IMAGE` line still says `ghcr.io/khuopio/lfm-control`, change that part in step 3. Otherwise the control node stays at release 0.4.0, even if the line ends with `latest`. Releases up to 0.4.0 stay at the old address, so use that one if you must go back to them.
+```sh
+sudo lfm-update 0.8.0
+```
+
+3. Wait until it says `Running`. It first downloads the version and makes a backup, and only then changes the version and restarts. If the download or the backup fails, nothing is changed.
+4. Open the web page, or ask a dispatcher to, and check that the talkgroups and radio nodes are back. The top of the page shows the control node's name and version.
+
+**Releases up to 0.8.0 do not have this form of the command.** They ignore the number and stay at the old version. Update from them like this:
+
+1. Make a backup with `sudo lfm-backup`. In release 0.5.1 and older, [make it by hand](#make-a-backup-in-release-051-or-older).
+2. Set the wanted version in the `LFM_IMAGE` line of `/etc/lfmconnect/control.env`.
+3. Run `sudo lfm-update` without a number.
+4. [Install the server's newest commands](#install-the-servers-newest-commands). From then on, one command is enough.
+
+**The program has a new address.** Releases after 0.4.0 are only at `ghcr.io/lfmsoftware/lfm-control`. If the `LFM_IMAGE` line still says `ghcr.io/khuopio/lfm-control`, change that part by hand. Otherwise the control node stays at release 0.4.0, even if the line ends with `latest`. Releases up to 0.4.0 stay at the old address, so use that one if you must go back to them.
 
 An update cuts all audio for a moment, like a restart. People stay signed in. Open pages say that the control node has been updated and offer to reload.
 
@@ -185,7 +196,7 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 - To stop these updates, add the line `LFM_NODE_UPDATES=` to `/etc/lfmconnect/control.env` and restart the control node. Remove the line to start them again. Radio nodes then also miss their security fixes, so do not leave it there.
 - Update at least once a month when there is a new release, because the security fixes of these radio nodes come only this way.
 
-**You cannot always go back to an older release.** The way back is then the backup from step 1.
+**You cannot always go back to an older release.** The way back is then the backup from before the update.
 
 - **Release 0.5.1** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
 - **Release 0.4.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.
@@ -210,7 +221,7 @@ sudo lfm-token-check
 
 ### Install the server's newest commands
 
-`lfm-update` replaces only the control node program. Release 0.5.1 brings `lfm-token-check`, and release 0.6.0 brings `lfm-backup`. After you have updated to each of them, install the server's newest commands. Do it on a new server too:
+`lfm-update` replaces only the control node program. Release 0.5.1 brings `lfm-token-check`, release 0.6.0 brings `lfm-backup`, and the first release after 0.8.0 brings `lfm-update` with a version number. After you have updated to each of them, install the server's newest commands. Do it on a new server too:
 
 ```sh
 sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
