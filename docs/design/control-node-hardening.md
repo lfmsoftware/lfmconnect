@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/design/control-node-hardening.md)
+
 # LFMconnect: control node hardening
 
 Version 0.2 · Dec 24, 2026 · Kauto Huopio OH2LFM
