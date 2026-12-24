@@ -1,8 +1,18 @@
-# LFMconnect
+<h1 align="center">
+  <img src="docs/images/banner.png" alt="LFMconnect: Tactical radio networks, from anywhere. Listen, talk and manage radios over the network, from a web browser or an Android phone." width="100%">
+</h1>
 
-Distributed RoIP controller infrastructure: small radio nodes connect radios to
-a control cluster, and people listen, talk and manage from a web browser or an
-Android phone.
+<p align="center">
+  <a href="docs/test-setup.md"><b>Try it without a radio</b></a> ·
+  <a href="docs/guides/README.md">User guides</a> ·
+  <a href="docs/manual/technical-manual.md">Technical manual</a> ·
+  <a href="docs/design/README.md">Design documents</a> ·
+  <a href="https://github.com/lfmsoftware/lfmconnect/releases">Downloads</a>
+</p>
+
+Distributed RoIP (radio over IP) controller infrastructure: small radio nodes
+connect radios to a control cluster, and people listen, talk and manage from a
+web browser or an Android phone.
 
 > [!WARNING]
 > **This is an early test version. Do not rely on it for real radio traffic,
@@ -23,16 +33,51 @@ Android phone.
 >
 > The technical manual lists [what is missing](docs/manual/technical-manual.md#limits-and-plans).
 
-You can try it without a radio: follow [the test setup](docs/test-setup.md).
-You are responsible for having the licences that your radios need.
+## What it looks like
 
-## Parts
+Each talkgroup has its own panel, with its radios and the dispatchers who are
+listening. Here the dispatcher is talking in one talkgroup while a call comes in
+on another.
+
+![The web dispatcher with three talkgroup panels: talking in Rescue 1, receiving from the Harbour radio in Rescue 2, and an idle test net](docs/images/dispatcher.png)
+
+The Android app is a dispatcher terminal for the pocket: receiving on the left,
+talking on the right.
+
+<p align="center">
+  <img src="docs/guides/images/android-app.png" alt="The Android app while receiving and while talking" width="640">
+</p>
+
+The radios in these pictures are simulated.
+
+## How it works
+
+![People use the web dispatcher or the Android app. Both connect to the control node, which connects to radio nodes at the radio sites. Each radio node has one or more radios. More control nodes are planned.](docs/images/concept.png)
 
 | Part | Program | What it does |
 | --- | --- | --- |
 | Control node | `lfm-control` | Signs users in, routes talkgroup audio, decides who may transmit, serves the web dispatcher |
 | Radio node | `lfm-node` | Sits next to one or more radios and handles their audio, PTT and squelch through radio interface cards |
 | Android app | `android/` | A mobile dispatcher terminal: listen, talk and change channels |
+
+Some of what works in this version:
+
+- **Talkgroups.** One person talks at a time. A dispatcher can talk to several
+  talkgroups at once, and the talkgroups still never hear each other.
+- **Rights for each user.** Listen only, talk, or also change channels, for all
+  talkgroups or just one.
+- **Guards against a stuck transmitter.** Talk time limits, and a radio node that
+  releases PTT when it loses the control node.
+- **Radio nodes that look after themselves.** They work behind NAT, and nodes
+  installed from our images update themselves.
+
+The [concept plan](docs/design/concept-plan.md) tells where this is going:
+several control nodes that back each other up, and more kinds of radios.
+
+## Try it
+
+You can try it without a radio: follow [the test setup](docs/test-setup.md).
+You are responsible for having the licences that your radios need.
 
 ## Build and test
 
