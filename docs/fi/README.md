@@ -7,11 +7,11 @@ teksti eroavat, englanninkielinen on oikea.
 
 | Asiakirja | Versio | A4-asiakirja | Alkuperäinen |
 | --- | --- | --- | --- |
-| [Päivystäjän ohje](guides/dispatcher.md) | 0.23 | [PDF](<guides/pdf/LFMconnect päivystäjän ohje v0.23.pdf>) | [Englanniksi](../guides/dispatcher.md) |
+| [Päivystäjän ohje](guides/dispatcher.md) | 0.24 | [PDF](<guides/pdf/LFMconnect päivystäjän ohje v0.24.pdf>) | [Englanniksi](../guides/dispatcher.md) |
 | [Puheryhmän ylläpitäjän ohje](guides/talkgroup-admin.md) | 0.7 | [PDF](<guides/pdf/LFMconnect puheryhmän ylläpitäjän ohje v0.7.pdf>) | [Englanniksi](../guides/talkgroup-admin.md) |
-| [Klusterin pääkäyttäjän ohje](guides/cluster-manager.md) | 0.18 | [PDF](<guides/pdf/LFMconnect klusterin pääkäyttäjän ohje v0.18.pdf>) | [Englanniksi](../guides/cluster-manager.md) |
+| [Klusterin pääkäyttäjän ohje](guides/cluster-manager.md) | 0.18b | [PDF](<guides/pdf/LFMconnect klusterin pääkäyttäjän ohje v0.18b.pdf>) | [Englanniksi](../guides/cluster-manager.md) |
 | [Ohjaussolmun ylläpitäjän ohje](guides/control-node-admin.md) | 0.22 | [PDF](<guides/pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.22.pdf>) | [Englanniksi](../guides/control-node-admin.md) |
-| [Radiosolmujen ylläpitäjän ohje](guides/radio-node-admin.md) | 0.14 | [PDF](<guides/pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.14.pdf>) | [Englanniksi](../guides/radio-node-admin.md) |
+| [Radiosolmujen ylläpitäjän ohje](guides/radio-node-admin.md) | 0.16 | [PDF](<guides/pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.16.pdf>) | [Englanniksi](../guides/radio-node-admin.md) |
 | [Ensimmäinen koe oikealla radiolla](first-radio-test.md) | 0.4 | [PDF](<guides/pdf/LFMconnect ensimmäinen koe oikealla radiolla v0.4.pdf>) | [Englanniksi](../first-radio-test.md) |
 | [Tekninen käsikirja](manual/technical-manual.md) | 0.26 | [PDF](<manual/pdf/LFMconnect tekninen käsikirja v0.26.pdf>) | [Englanniksi](../manual/technical-manual.md) |
 | [Yleissuunnitelma (luonnos)](design/concept-plan.md) | 0.32 | [PDF](<design/pdf/LFMconnect yleissuunnitelma v0.32.pdf>) | [Englanniksi](../design/concept-plan.md) |

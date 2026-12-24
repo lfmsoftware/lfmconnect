@@ -2,17 +2,17 @@
 
 # LFMconnect: radiosolmujen ylläpitäjän ohje
 
-Versio 0.14 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.16 · 24.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.14. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.16. Englanninkielinen asiakirja on ensisijainen.*
 
 Radiosolmu on pieni tietokone yhden tai useamman radion vieressä. Se yhdistää radiot LFMconnectiin internetin kautta. Radiosolmujen ylläpitäjänä lisäät radiosolmuja ja radioita, autat niiden asennuksessa ja vaihdat ne, kun ne hajoavat.
 
 **Tästä versiosta.** LFMconnect tukee nyt ensimmäistä oikeaa radion liitäntäkorttia, joka on **Repeater Builder RIM-Lite**. **Yhtään oikeaa korttia tai radiota ei ole vielä kokeiltu**, vain simuloitua korttia. Valmiita levykuvia on kokeiltu vain virtuaalikoneissa. Raspberry Pi:n ensimmäisiä hetkiä ennen Linuxin käynnistymistä ei ole kokeiltu niissäkään. Raspberry Pi Zero 2 W:tä ja Wi-Fiä on kokeiltu vain emulaattorissa, ei oikealla Zero 2 W:llä eikä oikeassa Wi-Fi-verkossa. Testiversiossa radiosolmujen ylläpitäjän oikeudet ovat vain klusterin ensimmäisellä pääkäyttäjällä.
 
-**Mikä julkaisu.** Ohje kuvaa ensimmäistä julkaisua julkaisun 0.10.0 jälkeen. Julkaisuissa 0.8.0–0.10.0 ei ole Wi-Fiä eikä tukea Raspberry Pi Zero 2 W:lle. Muuten ne toimivat samalla tavalla. Julkaisut 0.5.1–0.7.2 lähettävät radioiden puheen vain TCP:llä eivätkä näytä tilaa [**Yhdistetty ilman UDP:tä**](#tarkista-yhteys). Julkaisussa 0.5.0 ja sitä vanhemmissa ei ole [radion tietoja](#kirjaa-radion-tiedot). Julkaisussa 0.3.0 ovat radioiden liitäntäkortit mutta ei valmiita levykuvia, itsestään tapahtuvia päivityksiä eikä puheaikarajaa. Asenna sen solmut [Debianiin](#debian-13-tai-64-bittinen-raspberry-pi-os-on-jo-asennettu). Julkaisussa 0.2.0 ja sitä vanhemmissa on vain simuloitu radio, ja jokaisessa solmussa on tasan yksi radio. Jos päivität niistä, lue ensin [Päivitä julkaisusta 0.2.0 tai vanhemmasta](#päivitä-julkaisusta-020-tai-vanhemmasta). Suomenkielinen käyttöliittymä on uudempi kuin julkaisu 0.10.0.
+**Mikä julkaisu.** Ohje kuvaa ensimmäistä julkaisua julkaisun 0.12.0 jälkeen. Julkaisuissa 0.11.0 ja 0.12.0 ei ole [kaikkien lähetysten yhteistä](#miten-radiosolmu-toimii) 20 minuutin rajaa. Julkaisuissa 0.8.0–0.10.0 ei ole myöskään Wi-Fiä eikä tukea Raspberry Pi Zero 2 W:lle. Muuten ne toimivat samalla tavalla. Julkaisut 0.5.1–0.7.2 lähettävät radioiden puheen vain TCP:llä eivätkä näytä tilaa [**Yhdistetty ilman UDP:tä**](#tarkista-yhteys). Julkaisussa 0.5.0 ja sitä vanhemmissa ei ole [radion tietoja](#kirjaa-radion-tiedot). Julkaisussa 0.3.0 ovat radioiden liitäntäkortit mutta ei valmiita levykuvia, itsestään tapahtuvia päivityksiä eikä puheaikarajaa. Asenna sen solmut [Debianiin](#debian-13-tai-64-bittinen-raspberry-pi-os-on-jo-asennettu). Julkaisussa 0.2.0 ja sitä vanhemmissa on vain simuloitu radio, ja jokaisessa solmussa on tasan yksi radio. Jos päivität niistä, lue ensin [Päivitä julkaisusta 0.2.0 tai vanhemmasta](#päivitä-julkaisusta-020-tai-vanhemmasta). Suomenkielinen käyttöliittymä on uudempi kuin julkaisu 0.12.0.
 
 ## Miten radiosolmu toimii
 
@@ -21,6 +21,7 @@ Radiosolmu on pieni tietokone yhden tai useamman radion vieressä. Se yhdistää
 - Jokainen radio kuuluu yhteen puheryhmään. Se saa puheryhmältä verkkotyyppinsä, esimerkiksi RHA68.
 - Radio lähettää vain, kun solmulla on toimiva yhteys. Jos yhteys katkeaa, lähetys loppuu noin sekunnissa.
 - Ohjaussolmu katkaisee jokaisen puheenvuoron [puheaikarajaan](#aseta-puheaikaraja). Solmu itse katkaisee jokaisen lähetyksen viimeistään 2 minuutin kuluttua.
+- Solmu laskee myös kaiken ajan, jonka radio lähettää. Aika, jolloin radio ei lähetä, vähentää laskuria yhtä paljon, joten tavallinen liikenne ei koskaan yllä rajaan. Kun laskuri on 20 minuutissa, solmu katkaisee lähetyksen, eikä radio voi lähettää minuuttiin.
 - Solmu ei voi lähettää, ennen kuin olet lisännyt siihen radion.
 
 ## Lisää radiosolmu
