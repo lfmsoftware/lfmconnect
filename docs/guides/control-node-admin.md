@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.18 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.20 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -60,7 +60,7 @@ If you use IPv6, also limit `admin6`. It allows every address unless you change 
 | --- | --- | --- |
 | TCP 443 | Everyone | Web pages and the web certificate |
 | TCP 8444 | Everyone | Radio nodes |
-| UDP 8443 | Everyone | Audio to and from browsers |
+| UDP 8443 | Everyone | Audio to and from browsers, phones and radio nodes |
 | TCP 22 | Your address only | Administration |
 
 ### 3. Add the DNS records
@@ -111,14 +111,7 @@ ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
 
-While the project is private, the server must sign in once to fetch the program. Make a GitHub token (classic) with only the `read:packages` right, and paste it when you are asked for a password:
-
-```sh
-sudo docker login ghcr.io -u YOUR-GITHUB-NAME
-sudo lfm-update
-```
-
-The control node starts only after this step. Until then its log repeats `unauthorized`, which is expected.
+The server then fetches the program and starts the control node by itself. The download can take a few minutes. You need no GitHub account or token.
 
 ### 5. Open the setup page with the cluster manager
 
@@ -203,21 +196,18 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 - **Release 0.3.0** brings real radio interface cards. Once somebody has added a radio node or changed a radio there, the control node cannot go back to 0.2.0 or older. Afterwards, each radio needs an interface card, so tell the radio node admin before you update.
 - **Release 0.1.2.** Once somebody has added a TEST talkgroup or a parrot, or changed a user's access, the control node can no longer go back to 0.1.0 or 0.1.1, because those releases do not know these changes. Pages of those releases do not show the version or the message about the update, so ask dispatchers to reload after you update from them.
 
-### When the GitHub token expires
+### Remove an old GitHub token
 
-GitHub gives the token an end date. After it, the control node keeps running, but `lfm-update` cannot fetch new versions. The server asks GitHub for the date every day. From 7 days before it, the cluster managers see a warning on the web page, and `lfm-update` shows it too. From 2 days before it, all other users of the web page are asked to tell a cluster manager. The token itself never reaches the control node.
-
-To replace the token:
-
-1. On GitHub, make a new token (classic) with only the `read:packages` right.
-2. On the server, sign in with it and check again:
+The program is public since 23 December 2026, so a server needs no token to fetch it. A server that was installed earlier may still have one. **Remove it**, because an expired token can block the downloads, and the web page warns about it from 7 days before its end date:
 
 ```sh
-sudo docker login ghcr.io -u YOUR-GITHUB-NAME
+sudo docker logout ghcr.io
 sudo lfm-token-check
 ```
 
-`sudo lfm-token-check` also tells the date at any time. There is no warning if the token has no end date or the server has no token. When the program can be downloaded without a token, run `sudo docker logout ghcr.io` instead of signing in again, because an expired token can block public downloads too.
+The second command clears the warning. Then delete the token on GitHub too, if nothing else uses it.
+
+Only releases up to 0.4.0, at the old address, still need a token. If you may have to go back to them, keep it.
 
 ### Install the server's newest commands
 
@@ -303,7 +293,7 @@ docker load -i image.tar.gz
 systemctl start lfm-control
 ```
 
-6. On a new server, point the DNS records to it, and sign in to GitHub's registry as in step 4 of the installation.
+6. On a new server, point the DNS records to it.
 7. When everything works, delete `/var/lib/lfmconnect.old`. It holds a private key too.
 
 Changes made after the backup are lost. That includes disabled users, so check with the cluster manager that nobody has got their access back.
@@ -317,9 +307,10 @@ Restoring the program, settings and data from a copied backup has been tested in
 | The web page does not open, or shows a certificate or Cloudflare error | First check both names with `nslookup`, as in step 3. They must give the server's own address. Then check TCP port 443 and the log |
 | The certificate is refused | The domain must point straight to this server, not to a proxy, and TCP port 443 must be open to everyone |
 | Users sign in but hear nothing | Check that UDP port 8443 is open. If the server is behind address translation, set `LFM_PUBLIC_IP` |
+| All radios show **Connected without UDP** | They work, but their sound breaks up more easily. Check that UDP port 8443 is open, also in the provider's firewall. Radio nodes with release 0.7.2 or older always show this |
 | All radio nodes are offline | Check TCP port 8444, `LFM_NODE_HOST` and that the control node's name is not behind a proxy |
 | The log shows `blob data` instead of text | Add `-a` to the command: `sudo journalctl -a -u lfm-control`. This happens on servers set up with the settings file of version 0.1.0 |
-| The log repeats `unauthorized` | The server is not yet signed in to GitHub's registry. Do step 4 |
+| The log repeats `unauthorized` or `denied` | Check the address in the `LFM_IMAGE` line. If the server has an old GitHub token, [remove it](#remove-an-old-github-token) |
 | The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open. If the command prints no link, see step 5 |
 | The server may have been broken into | Stop it, keep the disk for study and tell the cluster manager |
 

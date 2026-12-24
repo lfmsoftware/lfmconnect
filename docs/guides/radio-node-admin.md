@@ -1,6 +1,6 @@
 # LFMconnect: radio node admin guide
 
-Version 0.11 · 23 December 2026 · Kauto Huopio OH2LFM
+Version 0.13 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,11 +8,11 @@ A radio node is a small computer next to one or more radios. It connects them to
 
 **About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes release 0.7.0. Releases 0.6.0 and 0.5.1 work in the same way. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes release 0.8.0. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection). Otherwise they work in the same way. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
-- The node contacts the control node by itself. The site needs only an ordinary internet connection, with no open ports.
+- The node contacts the control node by itself. It works behind a home router, a mobile connection or a provider's shared address (CGNAT). You do not open or forward any ports there. See [Check the connection](#check-the-connection).
 - One node can run several radios. Each radio has its own **interface card**, which joins the radio to the computer.
 - Each radio belongs to one talkgroup. It takes its network type, such as RHA68, from the talkgroup.
 - A radio transmits only while the node has a working connection. If the connection breaks, it stops within about a second.
@@ -34,7 +34,7 @@ The code works once, for 7 days. Until it is used, anyone who has it could conne
 
 ## Install the node
 
-Each release from 0.4.0 on has two ready-made images on the [releases page](https://github.com/lfmsoftware/lfmconnect/releases). While the project is private, you must be signed in to GitHub with access to it.
+Each release from 0.4.0 on has two ready-made images on the [releases page](https://github.com/lfmsoftware/lfmconnect/releases).
 
 | File | For |
 | --- | --- |
@@ -108,6 +108,27 @@ The talkgroup must exist, and the node must be online. Connect the card to the n
 *This node uses a simulated card, which is good for practice.*
 
 If the card says **by its USB port**, the node knows it only by the port. Keep it in the same port, or choose it again after a move.
+
+### Check the connection
+
+The radio's row in **Management** shows how its speech travels:
+
+| State | Meaning |
+| --- | --- |
+| Connected | Speech goes over UDP. This is the best way |
+| Connected without UDP | The radio works, but its speech goes over TCP and breaks up more easily on a poor connection |
+| Not connected | The radio cannot be used now |
+
+If the site's network limits outgoing traffic, ask its owner to allow these to the control node:
+
+| Outgoing port | Needed for |
+| --- | --- |
+| TCP 8444 | Everything. The node does not work without it |
+| UDP 8443 | The best sound |
+
+**Connected without UDP** also shows when the node has release 0.7.2 or older. Check its version before you look for a fault in the network.
+
+This has been tested behind a simulated router, not yet on a real mobile or satellite connection.
 
 ## Set the levels
 
@@ -256,6 +277,7 @@ An image node lets nobody in over the network, and nobody can sign in at its key
 | "Not possible: that channel is not in the radio's channel list" | Add the channel under **Details** |
 | "PTT timeout" in the talkgroup panel | The radio has received for too long. See [Set the talk time limit](#set-the-talk-time-limit) |
 | The radio transmits when it should not | Turn off its power at once, and tell the project what happened |
+| **Connected without UDP** beside a radio | See [Check the connection](#check-the-connection). If all radios show it, contact the control node admin |
 | Every node is offline | Contact the control node admin |
 | The computer does not start from the stick | Check that it is set to start with UEFI, and choose the stick in its start menu. Write the stick again if it does not help |
 | "There was no enrolment code on the USB stick" | Copy the code to a USB stick, put it in the computer and turn it on |

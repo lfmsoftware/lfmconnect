@@ -92,17 +92,8 @@ ssh lfmadmin@cn1.lfmconnect.example.com
 cloud-init status --wait
 ```
 
-The control node starts only after the next step. Until then its log repeats
-`unauthorized`, which is expected.
-
-While the LFMconnect repository is private, the server must sign in once to
-fetch the program. Make a GitHub token (classic) with only the `read:packages`
-right, and paste it when asked for the password:
-
-```sh
-sudo docker login ghcr.io -u YOUR-GITHUB-NAME
-sudo lfm-update
-```
+The server then fetches the program and starts the control node by itself, which
+can take a few minutes. It needs no GitHub account or token.
 
 ## 4. Found the cluster
 
@@ -139,26 +130,22 @@ make the backup and change the line yourself. After updating to a newer release,
 [install its commands](#commands-on-a-server-that-was-installed-earlier) to get the
 new form.
 
-### When the GitHub token expires
+### An old GitHub token
 
-GitHub gives the token an end date. After it, the control node keeps running, but
-`lfm-update` cannot fetch new versions. The server asks GitHub for the date every
-day. From 7 days before it, the warning is shown to cluster managers on the web
-page, by `lfm-update`, and in the log of `lfm-token-check`. From 2 days before it,
-every dispatcher sees it on the web page and is asked to tell a cluster manager.
-Only the date reaches the control node, never the token.
-
-To replace the token, make a new one, sign in with it and check again:
+The program is public since 23 December 2026, so a server needs no token to fetch
+it. Remove one that an older server still has, because an expired token can block
+the downloads. The second command clears the warning about it on the web page:
 
 ```sh
-sudo docker login ghcr.io -u YOUR-GITHUB-NAME
+sudo docker logout ghcr.io
 sudo lfm-token-check
 ```
 
-`sudo lfm-token-check` also tells the date at any time. If the token has no end
-date, or the server has no token, there is no warning. When the program can be
-downloaded without a token, run `sudo docker logout ghcr.io` instead of signing in
-again, because an expired token can block public downloads too.
+If a server keeps its token, it asks GitHub for the end date every day. From 7 days
+before it, the warning is shown to cluster managers on the web page, by
+`lfm-update`, and in the log of `lfm-token-check`. From 2 days before it, every
+dispatcher sees it on the web page. Only the date reaches the control node, never
+the token.
 
 ### Commands on a server that was installed earlier
 
