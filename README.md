@@ -71,13 +71,34 @@ Some of what works in this version:
 - **Radio nodes that look after themselves.** They work behind NAT, and nodes
   installed from our images update themselves.
 
-The [concept plan](docs/design/concept-plan.md) tells where this is going:
-several control nodes that back each other up, and more kinds of radios.
-
 ## Try it
 
 You can try it without a radio: follow [the test setup](docs/test-setup.md).
 You are responsible for having the licences that your radios need.
+
+## Future developments
+
+None of this works yet. The [concept plan](docs/design/concept-plan.md) has the
+details, and parts of it are still proposals.
+
+**Several control nodes.** Today everything stops if the only control node stops.
+The plan is a cluster of equal control nodes that keep each other up to date.
+Each radio node connects to at least two of them, and if one fails, another takes
+over within seconds. If the network splits, each part keeps working with the
+radios and users it can reach.
+
+![The planned cluster: control nodes A, B and C keep in step. People connect to any of them. Each radio node has one connection in use and a second one to another control node, ready to take over.](docs/images/future-cluster.png)
+
+Other plans:
+
+- **Safer sign-in** with passkeys, which must come before a second control node
+  can join.
+- **Recording and replay** for chosen talkgroups, with strict rights.
+- **Emergency cross-connect** between talkgroups, for a limited time and only by
+  specially authorised people.
+- **An iPhone and iPad app.**
+- **More kinds of radios:** full-duplex repeaters, DMR and others.
+- **SIP**, to connect telephone systems.
 
 ## Build and test
 
