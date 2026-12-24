@@ -2,7 +2,7 @@
 
 # LFMconnect: klusterin pääkäyttäjän ohje
 
-Versio 0.18b · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.18c · 24.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
@@ -12,7 +12,7 @@ Klusterin pääkäyttäjällä on LFMconnectin ylin valta. Luot klusterin, varti
 
 **Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Jos ratkaisu on vasta ehdotus, se kerrotaan tekstissä.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.10.0. Julkaisussa 0.9.0 ja sitä vanhemmissa todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Muuten julkaisut 0.6.0–0.9.0 toimivat samalla tavalla. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on uudempi kuin julkaisu 0.12.0.
+**Mikä julkaisu.** Ohje kuvaa julkaisua 0.10.0. Julkaisussa 0.9.0 ja sitä vanhemmissa todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Muuten julkaisut 0.6.0–0.9.0 toimivat samalla tavalla. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
 
 ## Kuka tekee mitäkin
 

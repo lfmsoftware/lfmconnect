@@ -7,18 +7,19 @@ teksti eroavat, englanninkielinen on oikea.
 
 | Asiakirja | Versio | A4-asiakirja | Alkuperäinen |
 | --- | --- | --- | --- |
-| [Päivystäjän ohje](guides/dispatcher.md) | 0.24 | [PDF](<guides/pdf/LFMconnect päivystäjän ohje v0.24.pdf>) | [Englanniksi](../guides/dispatcher.md) |
+| [Päivystäjän ohje](guides/dispatcher.md) | 0.25 | [PDF](<guides/pdf/LFMconnect päivystäjän ohje v0.25.pdf>) | [Englanniksi](../guides/dispatcher.md) |
 | [Puheryhmän ylläpitäjän ohje](guides/talkgroup-admin.md) | 0.7 | [PDF](<guides/pdf/LFMconnect puheryhmän ylläpitäjän ohje v0.7.pdf>) | [Englanniksi](../guides/talkgroup-admin.md) |
-| [Klusterin pääkäyttäjän ohje](guides/cluster-manager.md) | 0.18b | [PDF](<guides/pdf/LFMconnect klusterin pääkäyttäjän ohje v0.18b.pdf>) | [Englanniksi](../guides/cluster-manager.md) |
-| [Ohjaussolmun ylläpitäjän ohje](guides/control-node-admin.md) | 0.22 | [PDF](<guides/pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.22.pdf>) | [Englanniksi](../guides/control-node-admin.md) |
-| [Radiosolmujen ylläpitäjän ohje](guides/radio-node-admin.md) | 0.16 | [PDF](<guides/pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.16.pdf>) | [Englanniksi](../guides/radio-node-admin.md) |
+| [Klusterin pääkäyttäjän ohje](guides/cluster-manager.md) | 0.18c | [PDF](<guides/pdf/LFMconnect klusterin pääkäyttäjän ohje v0.18c.pdf>) | [Englanniksi](../guides/cluster-manager.md) |
+| [Ohjaussolmun ylläpitäjän ohje](guides/control-node-admin.md) | 0.23 | [PDF](<guides/pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.23.pdf>) | [Englanniksi](../guides/control-node-admin.md) |
+| [Radiosolmujen ylläpitäjän ohje](guides/radio-node-admin.md) | 0.17 | [PDF](<guides/pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.17.pdf>) | [Englanniksi](../guides/radio-node-admin.md) |
 | [Ensimmäinen koe oikealla radiolla](first-radio-test.md) | 0.4 | [PDF](<guides/pdf/LFMconnect ensimmäinen koe oikealla radiolla v0.4.pdf>) | [Englanniksi](../first-radio-test.md) |
-| [Tekninen käsikirja](manual/technical-manual.md) | 0.26 | [PDF](<manual/pdf/LFMconnect tekninen käsikirja v0.26.pdf>) | [Englanniksi](../manual/technical-manual.md) |
+| [Tekninen käsikirja](manual/technical-manual.md) | 0.27 | [PDF](<manual/pdf/LFMconnect tekninen käsikirja v0.27.pdf>) | [Englanniksi](../manual/technical-manual.md) |
 | [Yleissuunnitelma (luonnos)](design/concept-plan.md) | 0.32 | [PDF](<design/pdf/LFMconnect yleissuunnitelma v0.32.pdf>) | [Englanniksi](../design/concept-plan.md) |
 | [Avoimen lähdekoodin RoIP-alustat](design/roip-platforms-analysis.md) | 0.3 | [PDF](<design/pdf/LFMconnect avoimen lähdekoodin RoIP-alustat v0.3.pdf>) | [Englanniksi](../design/roip-platforms-analysis.md) |
 | [Radioliitännän vaihtoehdot](design/radio-interface-considerations.md) | 0.9 | [PDF](<design/pdf/LFMconnect radioliitännän vaihtoehdot v0.9.pdf>) | [Englanniksi](../design/radio-interface-considerations.md) |
 | [Radiosolmun tietokoneen valinta](design/radio-node-computer-considerations.md) | 0.3 | [PDF](<design/pdf/LFMconnect radiosolmun tietokoneen valinta v0.3.pdf>) | [Englanniksi](../design/radio-node-computer-considerations.md) |
 | [ESP32-S3-radiosolmun toteutettavuusselvitys](design/esp32-s3-feasibility-study.md) | 0.1b | [PDF](<design/pdf/LFMconnect ESP32-S3-radiosolmun toteutettavuusselvitys v0.1b.pdf>) | [Englanniksi](../design/esp32-s3-feasibility-study.md) |
+| [Ohjaussolmun koventaminen](design/control-node-hardening.md) | 0.2 | [PDF](<design/pdf/LFMconnect ohjaussolmun koventaminen v0.2.pdf>) | [Englanniksi](../design/control-node-hardening.md) |
 
 Muut sivut, joilla ei ole versionumeroa:
 [projektin etusivu](../../README.fi.md),
