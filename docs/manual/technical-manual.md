@@ -671,13 +671,24 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 | Kernel setting | Port 443 may be used without root |
 | Updates | Debian's security updates install themselves, with a restart at 03:30 server time when needed |
 | Service | `lfm-control` runs the container, also named `lfm-control`, with `docker compose run` and restarts it after 5 seconds if it stops. The service file is written when the server is installed, and `lfm-update` does not change it |
-| Command | `lfm-update` fetches the version named in `LFM_IMAGE` and restarts |
+| Command | `lfm-update 0.8.0` changes to that version, see [below](#updating-the-control-node). Without a version, `lfm-update` fetches the one named in `LFM_IMAGE` and restarts |
 | Token check | `lfm-token-check` runs every day and asks GitHub when the server's download token expires, see [below](#the-download-token) |
 | Backup | `lfm-backup` saves the program, the settings and the data, see [below](#backups). It is not in `cloud-init.yaml`, because some providers accept only 16 KB, and must be installed from the container |
 
 The container holds only the program, the licences and the public CA list. There is no shell in it. It runs as user 10001 with a read-only file system, no Linux capabilities, at most 1 GB of memory and 200 processes. It uses the server's network directly, so that audio sees real addresses and the wizard stays on the server's own loopback address.
 
 The firewall's port numbers are fixed in `/etc/nftables.conf`. If you change a port in `control.env`, change it there too.
+
+#### Updating the control node
+
+`sudo lfm-update 0.8.0` runs on the server, outside the container. The number may start with `v`, and `latest` works too. Releases up to 0.8.0 ignore the number.
+
+1. It downloads the image with `docker pull`, from the address that `LFM_IMAGE` already has.
+2. If there is a database, it runs `lfm-backup`. A new server has nothing to back up.
+3. It writes the new version in `LFM_IMAGE` in `control.env`, and restarts the service. If an earlier step fails, or `lfm-backup` finds a damaged backup, the script stops before this and nothing is changed.
+4. It waits until the same container has run for 10 seconds, for at most about 40 seconds. If that does not happen, it ends with an error. **It does not go back by itself**, because the new version may already have changed the data in a way that the old one cannot read.
+
+Without a version, the script makes no backup and does not change `control.env`.
 
 #### The download token
 
@@ -764,7 +775,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.7.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.7.0`. `lfm-update` with a version number changes this line. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
