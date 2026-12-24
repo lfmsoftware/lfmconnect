@@ -9,7 +9,7 @@ only planned.
 | [Cluster manager](cluster-manager.md) | Creating the cluster, users and rights | [PDF](<pdf/LFMconnect cluster manager guide v0.18.pdf>) |
 | [Talkgroup admin](talkgroup-admin.md) | Planning talkgroups and who may use them | [PDF](<pdf/LFMconnect talkgroup admin guide v0.7.pdf>) |
 | [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes | [PDF](<pdf/LFMconnect control node admin guide v0.22.pdf>) |
-| [Radio node admin](radio-node-admin.md) | Adding, installing and replacing radio nodes | [PDF](<pdf/LFMconnect radio node admin guide v0.14.pdf>) |
+| [Radio node admin](radio-node-admin.md) | Adding, installing and replacing radio nodes | [PDF](<pdf/LFMconnect radio node admin guide v0.15.pdf>) |
 
 For the first time a card or a radio is connected, there is also
 [First test with a real radio](../first-radio-test.md)
