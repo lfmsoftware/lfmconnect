@@ -8,10 +8,12 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
@@ -71,6 +73,13 @@ public final class MainActivity extends Activity implements ServiceConnection {
     private Button ptt;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(base);
+        Configuration change = RadioService.chosenLanguage(base);
+        if (change != null) applyOverrideConfiguration(change);
+    }
+
+    @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         setContentView(R.layout.main);
@@ -93,6 +102,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
         findViewById(R.id.settings).setOnClickListener(v -> showSettings());
         findViewById(R.id.place).setOnClickListener(v -> editPlace());
         findViewById(R.id.about).setOnClickListener(v -> showAbout());
+        findViewById(R.id.language).setOnClickListener(v -> changeLanguage());
         findViewById(R.id.about_signed_in).setOnClickListener(v -> showAbout());
         watchButton();
         RadioService.open(this, this);
@@ -117,8 +127,9 @@ public final class MainActivity extends Activity implements ServiceConnection {
         service = ((RadioService.Access) binder).service();
         service.setScreen(this::render);
         SharedPreferences s = service.settings();
-        address.setText(s.getString("address", "").replaceFirst("^https://", ""));
-        name.setText(s.getString("name", ""));
+        // They are filled in already after a change of language.
+        if (address.length() == 0) address.setText(s.getString("address", "").replaceFirst("^https://", ""));
+        if (name.length() == 0) name.setText(s.getString("name", ""));
         selected = s.getString("selected", "");
         if (visible) service.resume();
         render();
@@ -224,6 +235,13 @@ public final class MainActivity extends Activity implements ServiceConnection {
     private void loginMessage(String text) {
         service.message = text;
         render();
+    }
+
+    private void changeLanguage() {
+        if (service == null || signingIn) return;
+        release();
+        service.changeLanguage();
+        recreate();
     }
 
     private void showAbout() {
@@ -589,6 +607,10 @@ public final class MainActivity extends Activity implements ServiceConnection {
             dialog.dismiss();
             editPlace();
         });
+        view.findViewById(R.id.settings_language).setOnClickListener(v -> {
+            dialog.dismiss();
+            changeLanguage();
+        });
         view.findViewById(R.id.settings_about).setOnClickListener(v -> {
             dialog.dismiss();
             showAbout();
@@ -639,9 +661,10 @@ public final class MainActivity extends Activity implements ServiceConnection {
     }
 
     /** At least three decimals, and more only when the frequency needs them. */
-    private static String mhz(long hertz) {
+    private String mhz(long hertz) {
         BigDecimal f = BigDecimal.valueOf(hertz, 6).stripTrailingZeros();
-        return (f.scale() < 3 ? f.setScale(3) : f).toPlainString();
+        String text = (f.scale() < 3 ? f.setScale(3) : f).toPlainString();
+        return getString(R.string.language).equals("fi") ? text.replace('.', ',') : text;
     }
 
     private void chooseChannel(JSONObject radio) {

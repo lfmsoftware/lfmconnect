@@ -7,6 +7,7 @@
 // as the user listens. Another microphone can therefore be chosen, or plugged
 // in, without a new connection to the control node.
 import { $, el, say } from './lib.js';
+import { onLanguage, T } from './lang.js';
 
 const load = (key, fallback) => localStorage.getItem(key) ?? fallback;
 const canChooseSpeaker = 'setSinkId' in HTMLMediaElement.prototype;
@@ -100,7 +101,7 @@ async function openMic() {
     return;
   }
   if (!stream) {
-    say('The microphone is not available, so you can listen but not talk. Connect one or allow it in your browser, then choose it under Sound settings.');
+    say(T('The microphone is not available, so you can listen but not talk. Connect one or allow it in your browser, then choose it under Sound settings.'));
   } else {
     raw = stream.getAudioTracks()[0];
     const track = raw;
@@ -111,7 +112,7 @@ async function openMic() {
     });
     source = ctx.createMediaStreamSource(stream);
     source.connect(level);
-    if (missing) say(`The microphone you chose is not available. Now using: ${raw.label}.`);
+    if (missing) say(T`The microphone you chose is not available. Now using: ${raw.label}.`);
   }
   lost(); // shows whether talking is possible now
   await listDevices();
@@ -124,12 +125,12 @@ async function useSpeaker() {
   const next = found ? wanted : '';
   try {
     await Promise.all(outputs().map((a) => a.setSinkId(next)));
-    if (wanted && !found && speaker) say('The speaker you chose is not available. Now using the default speaker.');
+    if (wanted && !found && speaker) say(T('The speaker you chose is not available. Now using the default speaker.'));
     speaker = next;
   } catch {
     speaker = '';
     await Promise.all(outputs().map((a) => a.setSinkId('').catch(() => {})));
-    say('The speaker you chose cannot be used. Now using the default speaker.');
+    say(T('The speaker you chose cannot be used. Now using the default speaker.'));
   }
 }
 
@@ -142,16 +143,17 @@ async function devices(kind) {
 }
 
 async function listDevices() {
-  const fill = (select, list, wanted, what) => {
-    const options = [new Option(`Default ${what}`, ''), ...list.map((d, i) => new Option(d.label || `${what} ${i + 1}`, d.deviceId))];
-    if (wanted && !list.some((d) => d.deviceId === wanted)) options.push(new Option('Your choice (not connected)', wanted));
+  const fill = (select, list, wanted, usual, name) => {
+    const options = [new Option(usual, ''), ...list.map((d, i) => new Option(d.label || name(i + 1), d.deviceId))];
+    if (wanted && !list.some((d) => d.deviceId === wanted)) options.push(new Option(T('Your choice (not connected)'), wanted));
     select.replaceChildren(...options);
     select.value = wanted;
   };
   const [mics, speakers] = await Promise.all([devices('audioinput'), devices('audiooutput')]);
-  fill($('mic'), mics, load('mic', ''), 'microphone');
-  fill($('speaker'), speakers, load('speaker', ''), 'speaker');
+  fill($('mic'), mics, load('mic', ''), T('Default microphone'), (n) => T`Microphone ${n}`);
+  fill($('speaker'), speakers, load('speaker', ''), T('Default speaker'), (n) => T`Speaker ${n}`);
 }
+onLanguage(() => ctx && listDevices());
 
 navigator.mediaDevices?.addEventListener('devicechange', async () => {
   if (!ctx) return;
@@ -250,6 +252,7 @@ $('test-mic').addEventListener('click', async () => {
   if (!raw || testing) return;
   testing = true;
   const button = $('test-mic');
+  const label = button.firstChild; // the same text node stays, so that lang.js can translate it
   button.disabled = true;
   try {
     const here = new MediaStreamAudioDestinationNode(ctx, { channelCount: 1 });
@@ -259,24 +262,24 @@ $('test-mic').addEventListener('click', async () => {
     recorder.ondataavailable = (ev) => parts.push(ev.data);
     const stopped = new Promise((done) => { recorder.onstop = done; });
     recorder.start();
-    button.textContent = 'Speak now…';
+    label.data = T('Speak now…');
     await new Promise((r) => setTimeout(r, 3000));
     recorder.stop();
     await stopped;
     if (!ctx) return;
     level.disconnect(here);
-    button.textContent = 'Playing back…';
+    label.data = T('Playing back…');
     const buffer = await ctx.decodeAudioData(await new Blob(parts).arrayBuffer());
     const playback = new AudioBufferSourceNode(ctx, { buffer });
     playback.connect(notices);
     playback.start();
     await new Promise((r) => setTimeout(r, buffer.duration * 1000));
   } catch {
-    say('The microphone test did not work in this browser.');
+    say(T('The microphone test did not work in this browser.'));
   } finally {
     testing = false;
     button.disabled = false;
-    button.textContent = 'Test microphone';
+    label.data = T('Test microphone');
   }
 });
 

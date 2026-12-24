@@ -20,6 +20,7 @@ import (
 	"github.com/pion/opus"
 
 	"github.com/lfmsoftware/lfmconnect/internal/auth"
+	"github.com/lfmsoftware/lfmconnect/internal/lang"
 	"github.com/lfmsoftware/lfmconnect/internal/link"
 	"github.com/lfmsoftware/lfmconnect/internal/radio"
 	"github.com/lfmsoftware/lfmconnect/internal/store"
@@ -385,7 +386,23 @@ func (s *Server) nodeLive(w http.ResponseWriter, r *http.Request, _ store.User) 
 	case l.ask <- link.NodeSetup{Watch: true}:
 	default:
 	}
-	writeJSON(w, l.snapshot())
+	now, language := l.snapshot(), answerLanguage(w)
+	now.Cards, now.Radios = slices.Clone(now.Cards), slices.Clone(now.Radios)
+	translateCards(now.Cards, language)
+	for i := range now.Radios {
+		now.Radios[i].Problem = language.Text(now.Radios[i].Problem)
+	}
+	writeJSON(w, now)
+}
+
+// translateCards changes the list, which must be the caller's own.
+func translateCards(cards []radio.Card, l lang.Language) {
+	for i := range cards {
+		cards[i].Problem = l.Text(cards[i].Problem)
+		if cards[i].ID == radio.CardSimulated { // the others have the makers' names
+			cards[i].Name = l.Text(cards[i].Name)
+		}
+	}
 }
 
 func (s *Server) nodeReport(w http.ResponseWriter, r *http.Request, _ store.User) {

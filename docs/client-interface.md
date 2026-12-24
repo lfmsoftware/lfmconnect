@@ -9,6 +9,16 @@ Everything uses HTTPS on the web address. Request and response bodies are JSON.
 A failed request returns a 4xx or 5xx status and `{"error": "..."}` with a
 message that can be shown to the user. Requests with unknown fields are refused.
 
+### Language
+
+Send `Accept-Language` with every request, and with the one that opens the
+WebSocket, for example `Accept-Language: fi`. The control node then writes the
+texts meant for people in that language: `error`, the `reason` of `denied`, and
+the parrot's name. It knows English and Finnish, and uses English for all others.
+If the user changes the language while connected, send `language` over the
+WebSocket. Names typed by people are never translated. Decide what to do from the
+status and the other fields, never from the text.
+
 ## Signing in
 
 | Request | Body | Notes |
@@ -59,6 +69,7 @@ From the client:
 | `beat` | The newest `tick`. Send it at once for every tick, always |
 | `ptt` | `{"talkgroup", "on", "tick"}`: press (`on: true`, with the newest tick) or release. `talkgroups`, a list, can be used instead of `talkgroup` |
 | `channel` | `{"radio", "channel"}`: change a radio's channel, counted from 1 |
+| `language` | `"en"` or `"fi"`: the language for the texts from now on, if the user changes it while connected |
 | `place` | Text: this terminal's location or role, for example `"Station 2"` or `"Shift leader"` |
 
 The control node closes the connection after 5 seconds without a message. It

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { $, el, api, say, onSubmit, mhz, channelName } from './lib.js';
+import { dateTime, decimal, T } from './lang.js';
 
 const option = (label, value) => new Option(label, value);
 const field = (label, props) => el('label', {}, `${label} `, el('input', props));
@@ -11,12 +12,12 @@ const table = (heads, rows) => el('div', { className: 'scroll' }, el('table', {}
 
 // What the state of a radio node's update means.
 const UPDATE = {
-  downloading: (v) => `downloading ${v}`,
-  installing: (v) => `installing ${v}`,
-  ready: (v) => `${v} is installed and starts when all radios have been quiet for 10 minutes`,
-  restarting: (v) => `restarting into ${v}`,
-  trial: (v) => `trying ${v}`,
-  failed: (v) => `${v} did not work, so this is the previous version again`,
+  downloading: (v) => T`downloading ${v}`,
+  installing: (v) => T`installing ${v}`,
+  ready: (v) => T`${v} is installed and starts when all radios have been quiet for 10 minutes`,
+  restarting: (v) => T`restarting into ${v}`,
+  trial: (v) => T`trying ${v}`,
+  failed: (v) => T`${v} did not work, so this is the previous version again`,
 };
 
 async function run(f) {
@@ -35,26 +36,26 @@ function result(...children) {
 }
 
 function showCode(r) {
-  const code = el('textarea', { readOnly: true, value: r.code, ariaLabel: 'Enrolment code' });
+  const code = el('textarea', { readOnly: true, value: r.code, ariaLabel: T('Enrolment code') });
   const file = el('a', {
     href: `data:text/plain,${encodeURIComponent(r.code)}`, download: 'lfmconnect-enrol.txt',
-  }, 'Save as a file');
-  result(el('h2', {}, `Enrolment code for ${r.node}`),
-    el('p', {}, `Put this code on the new radio node. It works once, until ${new Date(r.expires).toLocaleString()}. Keep it secret until then.`),
-    code, el('p', {}, file), r.qr ? el('img', { src: r.qr, alt: 'The same code as a QR code', className: 'qr' }) : null);
+  }, T('Save as a file'));
+  result(el('h2', {}, T`Enrolment code for ${r.node}`),
+    el('p', {}, T`Put this code on the new radio node. It works once, until ${dateTime(r.expires)}. Keep it secret until then.`),
+    code, el('p', {}, file), r.qr ? el('img', { src: r.qr, alt: T('The same code as a QR code'), className: 'qr' }) : null);
 }
 
 function showInvite(name, token) {
-  result(el('h2', {}, `Invitation for ${name}`),
-    el('p', {}, 'Send this link to the user. It works once, for 7 days, and lets them choose a password and set up an authenticator app.'),
-    el('textarea', { readOnly: true, value: `${location.origin}/#invite=${token}`, ariaLabel: 'Invitation link' }));
+  result(el('h2', {}, T`Invitation for ${name}`),
+    el('p', {}, T('Send this link to the user. It works once, for 7 days, and lets them choose a password and set up an authenticator app.')),
+    el('textarea', { readOnly: true, value: `${location.origin}/#invite=${token}`, ariaLabel: T('Invitation link') }));
 }
 
 // limitSelect sets the talk time limit of a talkgroup or a radio.
 function limitSelect(label, now, none, f) {
   const values = [15, 30, 60, 90, 120, 180];
   if (now && !values.includes(now)) values.push(now);
-  const text = (s) => (s % 60 ? `${s} seconds` : s === 60 ? '1 minute' : `${s / 60} minutes`);
+  const text = (s) => (s % 60 ? T`${s} seconds` : s === 60 ? T('1 minute') : T`${s / 60} minutes`);
   const select = el('select', { ariaLabel: label }, ...(none ? [option(none, 0)] : []),
     ...values.sort((a, b) => a - b).map((s) => option(text(s), s)));
   select.value = now;
@@ -70,49 +71,49 @@ function limitSelect(label, now, none, f) {
 
 function draw(d) {
   const body = $('admin-body');
-  const refresh = el('button', { type: 'button' }, 'Refresh');
+  const refresh = el('button', { type: 'button' }, T('Refresh'));
   refresh.addEventListener('click', showAdmin);
-  const parts = [el('h3', {}, 'Radio nodes'), refresh, ...d.nodes.map((n) => nodeCard(d, n))];
+  const parts = [el('h3', {}, T('Radio nodes')), refresh, ...d.nodes.map((n) => nodeCard(d, n))];
 
   if (d.radioManager) {
-    const form = el('form', { className: 'card' }, el('h2', {}, 'Add a radio node'),
-      field('Name, for example the site', { name: 'name', required: true }),
-      el('button', { className: 'primary' }, 'Add and make a code'));
+    const form = el('form', { className: 'card' }, el('h2', {}, T('Add a radio node')),
+      field(T('Name, for example the site'), { name: 'name', required: true }),
+      el('button', { className: 'primary' }, T('Add and make a code')));
     onSubmit(form, async (v) => { showCode(await api('POST', '/api/admin/nodes', v)); await showAdmin(); });
     parts.push(el('p'), form);
   }
 
   if (d.clusterManager) {
-    parts.push(el('h3', {}, 'Talkgroups'), table(['Name', 'Network', 'Talk time limit', 'Parrot'], d.talkgroups.map((t) => {
-      const limit = limitSelect(`Talk time limit of ${t.name}`, t.talkLimit || 60, '',
+    parts.push(el('h3', {}, T('Talkgroups')), table([T('Name'), T('Network'), T('Talk time limit'), T('Parrot')], d.talkgroups.map((t) => {
+      const limit = limitSelect(T`Talk time limit of ${t.name}`, t.talkLimit || 60, '',
         (seconds) => api('POST', '/api/admin/talkgroups/limit', { talkgroup: t.id, seconds }));
       if (t.network !== 'TEST') return [t.name, t.network, limit, ''];
-      const button = el('button', { type: 'button', ariaLabel: `${t.parrot ? 'Remove' : 'Add'} the parrot of ${t.name}` }, t.parrot ? 'Remove' : 'Add');
+      const button = el('button', { type: 'button', ariaLabel: t.parrot ? T`Remove the parrot of ${t.name}` : T`Add a parrot to ${t.name}` }, t.parrot ? T('Remove') : T('Add'));
       button.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/talkgroups/parrot', { talkgroup: t.id, on: !t.parrot });
         await showAdmin();
       }));
       return [t.name, t.network, limit, button];
-    })), el('p', { className: 'dim' }, 'The talk time limit ends a dispatcher\'s call, and mutes a radio that receives for longer until its channel clears. A radio in the talkgroup can have a shorter limit of its own; the smallest one counts.'),
-    el('p', { className: 'dim' }, 'A parrot repeats what was said, up to 30 seconds, for testing sound. Only TEST talkgroups can have one.'));
-    const tgForm = el('form', { className: 'card' }, el('h2', {}, 'Add a talkgroup'),
-      field('Name', { name: 'name', required: true }),
-      el('label', {}, 'Network type ', el('select', { name: 'network' }, ...d.networks.map((n) => option(n, n)))),
-      el('button', { className: 'primary' }, 'Add talkgroup'));
+    })), el('p', { className: 'dim' }, T('The talk time limit ends a dispatcher’s call, and mutes a radio that receives for longer until its channel clears. A radio in the talkgroup can have a shorter limit of its own; the smallest one counts.')),
+    el('p', { className: 'dim' }, T('A parrot repeats what was said, up to 30 seconds, for testing sound. Only TEST talkgroups can have one.')));
+    const tgForm = el('form', { className: 'card' }, el('h2', {}, T('Add a talkgroup')),
+      field(T('Name'), { name: 'name', required: true }),
+      el('label', {}, T('Network type'), ' ', el('select', { name: 'network' }, ...d.networks.map((n) => option(n, n)))),
+      el('button', { className: 'primary' }, T('Add talkgroup')));
     onSubmit(tgForm, async (v) => { await api('POST', '/api/admin/talkgroups', v); await showAdmin(); });
     parts.push(el('p'), tgForm);
 
-    parts.push(el('h3', {}, 'Users'), table(['Handle', 'Name', 'Email', 'Phone', 'Networks', 'Authenticator app', 'State', ''], d.users.map((u) => {
-      const button = el('button', { type: 'button' }, u.disabled ? 'Enable' : 'Disable');
+    parts.push(el('h3', {}, T('Users')), table([T('Handle'), T('Name'), T('Email'), T('Phone'), T('Networks'), T('Authenticator app'), T('State'), ''], d.users.map((u) => {
+      const button = el('button', { type: 'button' }, u.disabled ? T('Enable') : T('Disable'));
       button.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/users/disable', { user: u.id, disabled: !u.disabled });
         await showAdmin();
       }));
-      const invite = el('button', { type: 'button' }, 'New invitation');
+      const invite = el('button', { type: 'button' }, T('New invitation'));
       invite.addEventListener('click', () => {
         if (!invite.dataset.sure && !u.invited) {
           invite.dataset.sure = '1';
-          invite.textContent = u.authenticator ? 'End the password and authenticator app?' : 'End the current password?';
+          invite.textContent = u.authenticator ? T('End the password and authenticator app?') : T('End the current password?');
           return;
         }
         run(async () => {
@@ -121,25 +122,25 @@ function draw(d) {
           showInvite(u.name, r.invite);
         });
       });
-      const access = el('button', { type: 'button', ariaLabel: `Change the access of ${u.handle}` }, 'Change access');
+      const access = el('button', { type: 'button', ariaLabel: T`Change the access of ${u.handle}` }, T('Change access'));
       access.addEventListener('click', () => { say(''); result(accessForm(d, u)); });
       const buttons = el('div', { className: 'buttons' }, access, u.self ? null : button, u.self || u.disabled ? null : invite);
-      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), appState(u), u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active', buttons];
+      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), appState(u), u.disabled ? T('Disabled') : u.invited ? T('Invited') : T('Active'), buttons];
     })));
     parts.push(el('p'), userForm(d));
 
-    parts.push(el('h3', {}, 'Active sign-ins'), table(['User', 'Device', 'Signed in', 'Ends', 'State', ''], d.sessions.map((x) => {
-      const button = x.self ? null : el('button', { type: 'button', ariaLabel: `End the sign-in of ${x.handle} on ${x.device}` }, 'End now');
+    parts.push(el('h3', {}, T('Active sign-ins')), table([T('User'), T('Device'), T('Signed in'), T('Ends'), T('State'), ''], d.sessions.map((x) => {
+      const button = x.self ? null : el('button', { type: 'button', ariaLabel: T`End the sign-in of ${x.handle} on ${x.device}` }, T('End now'));
       button?.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/sessions/end', { id: x.id });
         await showAdmin();
       }));
-      return [x.handle, x.device, new Date(x.created).toLocaleString(), new Date(x.expires).toLocaleString(),
-        x.self ? 'This sign-in' : x.online ? 'Connected' : 'Not connected', button];
+      return [x.handle, x.device, dateTime(x.created), dateTime(x.expires),
+        x.self ? T('This sign-in') : x.online ? T('Connected') : T('Not connected'), button];
     })));
 
-    parts.push(el('h3', {}, 'Latest events'), table(['Time', 'Who', 'What', 'Details'],
-      d.audit.map((a) => [new Date(a.time).toLocaleString(), a.actor, a.action, a.detail])));
+    parts.push(el('h3', {}, T('Latest events')), table([T('Time'), T('Who'), T('What'), T('Details')],
+      d.audit.map((a) => [dateTime(a.time), a.actor, a.action, a.detail])));
   }
   body.replaceChildren(...parts);
 }
@@ -160,47 +161,47 @@ function sure(label, question, f) {
 
 function nodeCard(d, n) {
   const used = n.radios.map((r) => r.interface?.card);
-  const state = n.online ? 'Online' : n.enrolled ? 'Offline' : 'Waiting for enrolment';
+  const state = n.online ? T('Online') : n.enrolled ? T('Offline') : T('Waiting for enrolment');
   const rows = n.radios.map((r) => {
     const x = r.interface;
     const card = x ? n.cards.find((c) => c.id === x.card) : null;
-    const what = !x ? 'Not set up' : !n.online ? '' : card ? card.name : 'Card not found';
+    const what = !x ? T('Not set up') : !n.online ? '' : card ? card.name : T('Card not found');
     const now = r.details.channels?.find((c) => c.number === r.channel);
     return [r.details.model ? el('span', {}, r.name, el('br'), el('span', { className: 'dim' }, r.details.model)) : r.name,
-      `${r.talkgroup} (${r.network})`, !r.online ? 'Not connected' : r.udp ? 'Connected' : 'Connected without UDP', what,
-      now ? `${now.number}: ${channelName(now)}` : r.channel ? `Channel ${r.channel}` : 'Not known',
-      d.radioManager ? limitSelect(`Talk time limit of ${r.name}`, r.talkLimit, 'As the talkgroup', async (seconds) => {
+      `${r.talkgroup} (${r.network})`, !r.online ? T('Not connected') : r.udp ? T('Connected') : T('Connected without UDP'), what,
+      now ? `${now.number}: ${channelName(now)}` : r.channel ? T`Channel ${r.channel}` : T('Not known'),
+      d.radioManager ? limitSelect(T`Talk time limit of ${r.name}`, r.talkLimit, T('As the talkgroup'), async (seconds) => {
         await api('POST', '/api/admin/radios/limit', { radio: r.id, seconds });
-      }) : r.talkLimit ? `${r.talkLimit} seconds` : 'As the talkgroup',
+      }) : r.talkLimit ? T`${r.talkLimit} seconds` : T('As the talkgroup'),
       d.radioManager ? el('div', { className: 'buttons' },
-        el('button', { type: 'button', ariaLabel: `Set up ${r.name}`, onclick: () => showInterface(d, n, r) }, 'Set up'),
-        el('button', { type: 'button', ariaLabel: `Details of ${r.name}`, onclick: () => showDetails(d, r) }, 'Details'),
-        sure('Remove', 'Remove this radio?', async () => {
+        el('button', { type: 'button', ariaLabel: T`Set up ${r.name}`, onclick: () => showInterface(d, n, r) }, T('Set up')),
+        el('button', { type: 'button', ariaLabel: T`Details of ${r.name}`, onclick: () => showDetails(d, r) }, T('Details')),
+        sure(T('Remove'), T('Remove this radio?'), async () => {
           await api('POST', '/api/admin/radios/remove', { radio: r.id });
           await showAdmin();
         })) : null];
   });
   const free = n.cards.filter((c) => !used.includes(c.id));
   const parts = [el('h2', {}, n.name),
-    el('p', { className: 'dim' }, [state, n.computer, n.version && `version ${n.version}`].filter(Boolean).join(' · ')),
-    n.update ? el('p', {}, `Update: ${UPDATE[n.update.state]?.(n.update.version) ?? n.update.state}`) : null,
-    n.radios.length ? table(['Radio', 'Talkgroup', 'State', 'Interface card', 'Channel', 'Talk time limit', ''], rows)
-      : el('p', {}, 'No radio has been set up, so this node cannot transmit.')];
+    el('p', { className: 'dim' }, [state, n.computer, n.version && T`version ${n.version}`].filter(Boolean).join(' · ')),
+    n.update ? el('p', {}, T`Update: ${UPDATE[n.update.state]?.(n.update.version) ?? n.update.state}`) : null,
+    n.radios.length ? table([T('Radio'), T('Talkgroup'), T('State'), T('Interface card'), T('Channel'), T('Talk time limit'), ''], rows)
+      : el('p', {}, T('No radio has been set up, so this node cannot transmit.'))];
   if (free.length) {
-    parts.push(el('p', {}, 'Cards that no radio uses:'), el('ul', {}, ...free.map((c) =>
-      el('li', {}, c.name + (c.problem ? `: cannot be used, because ${c.problem}` : '')))));
+    parts.push(el('p', {}, T('Cards that no radio uses:')), el('ul', {}, ...free.map((c) =>
+      el('li', {}, c.problem ? T`${c.name}: cannot be used, because ${c.problem}` : c.name))));
   } else if (n.online && !n.radios.length) {
-    parts.push(el('p', { className: 'dim' }, 'The node has found no interface card. Connect one and choose Refresh.'));
+    parts.push(el('p', { className: 'dim' }, T('The node has found no interface card. Connect one and choose Refresh.')));
   }
   if (d.radioManager) {
-    const add = n.online ? el('button', { type: 'button', className: 'primary', onclick: () => showInterface(d, n, null) }, 'Add a radio') : null;
-    const report = n.online ? el('button', { type: 'button', onclick: () => run(() => saveReport(n)) }, 'Save a report') : null;
+    const add = n.online ? el('button', { type: 'button', className: 'primary', onclick: () => showInterface(d, n, null) }, T('Add a radio')) : null;
+    const report = n.online ? el('button', { type: 'button', onclick: () => run(() => saveReport(n)) }, T('Save a report')) : null;
     parts.push(el('div', { className: 'buttons' }, add, report,
-      sure(n.enrolled ? 'Replace node' : 'New code', n.enrolled ? 'Disconnect the current node?' : '', async () => {
+      sure(n.enrolled ? T('Replace node') : T('New code'), n.enrolled ? T('Disconnect the current node?') : '', async () => {
         showCode(await api('POST', '/api/admin/nodes/enrol', { node: n.id }));
         await showAdmin();
       }),
-      n.radios.length ? null : sure('Remove node', 'Remove this node?', async () => {
+      n.radios.length ? null : sure(T('Remove node'), T('Remove this node?'), async () => {
         await api('POST', '/api/admin/nodes/remove', { node: n.id });
         await showAdmin();
       })));
@@ -229,10 +230,10 @@ function showInterface(d, n, r) {
   const now = r?.interface ?? { rxLevel: 50, txLevel: 10 };
   const taken = n.radios.filter((x) => x.id !== r?.id).map((x) => x.interface?.card);
   const cards = n.cards.filter((c) => !taken.includes(c.id) && !c.problem)
-    .map((c) => option(c.name + (c.byPort ? ', by its USB port' : ''), c.id));
-  if (now.card && !n.cards.some((c) => c.id === now.card)) cards.push(option('The card set up earlier, not found now', now.card));
+    .map((c) => option(c.byPort ? T`${c.name}, by its USB port` : c.name, c.id));
+  if (now.card && !n.cards.some((c) => c.id === now.card)) cards.push(option(T('The card set up earlier, not found now'), now.card));
   if (!cards.length) {
-    result(el('h2', {}, 'No free interface card'), el('p', {}, 'Connect a card to the node, choose Refresh and try again.'));
+    result(el('h2', {}, T('No free interface card')), el('p', {}, T('Connect a card to the node, choose Refresh and try again.')));
     return;
   }
   const card = el('select', { name: 'card' }, ...cards);
@@ -241,34 +242,34 @@ function showInterface(d, n, r) {
   const kinds = () => {
     const simulated = card.value === 'simulated';
     kind.replaceChildren(...d.profiles.filter((p) => (p.id === 'simulated') === simulated)
-      .map((p) => option(p.name + (p.tested ? '' : ' (not tested yet)'), p.id)));
+      .map((p) => option(p.tested ? p.name : T`${p.name} (not tested yet)`, p.id)));
     if ([...kind.options].some((o) => o.value === now.profile)) kind.value = now.profile;
   };
   card.addEventListener('change', kinds);
   kinds();
 
-  const live = el('p', { role: 'status' }, 'Waiting for readings…');
-  const meter = el('meter', { min: -60, max: 0, high: -6, value: -60, ariaLabel: 'Received sound' });
-  const test = r ? sure('Test transmission', 'Transmit a tone for 5 seconds?', async () => {
+  const live = el('p', { role: 'status' }, T('Waiting for readings…'));
+  const meter = el('meter', { min: -60, max: 0, high: -6, value: -60, ariaLabel: T('Received sound') });
+  const test = r ? sure(T('Test transmission'), T('Transmit a tone for 5 seconds?'), async () => {
     delete test.dataset.sure;
-    test.textContent = 'Test transmission';
+    test.textContent = T('Test transmission');
     await api('POST', '/api/admin/radios/test', { radio: r.id });
   }) : null;
-  const close = el('button', { type: 'button' }, 'Close');
+  const close = el('button', { type: 'button' }, T('Close'));
   const form = el('form', {},
-    el('h2', {}, r ? `Set up ${r.name}` : `Add a radio to ${n.name}`),
-    r ? null : field('Name of the radio', { name: 'name', required: true }),
-    r ? null : el('label', {}, 'Talkgroup ', el('select', { name: 'talkgroup', required: true },
+    el('h2', {}, r ? T`Set up ${r.name}` : T`Add a radio to ${n.name}`),
+    r ? null : field(T('Name of the radio'), { name: 'name', required: true }),
+    r ? null : el('label', {}, T('Talkgroup'), ' ', el('select', { name: 'talkgroup', required: true },
       ...d.talkgroups.map((t) => option(`${t.name} (${t.network})`, t.id)))),
-    el('label', {}, 'Interface card ', card), el('label', {}, 'Kind ', kind),
-    range('Receive level', 'rxLevel', now.rxLevel), check('Boost a weak receive signal', 'rxBoost', now.rxBoost),
-    range('Transmit level', 'txLevel', now.txLevel),
-    el('label', {}, 'While the radio receives, its squelch line is ', el('select', { name: 'squelchHigh' },
-      option('low (usual)', ''), option('high', '1'))),
-    check('The radio can receive while it transmits, like a repeater', 'duplex', now.duplex),
-    r ? el('div', {}, el('h3', {}, 'Now'), live, meter,
-      el('p', { className: 'dim' }, 'Set the receive level so that normal speech peaks at about −12 dB. Save to try a change.')) : null,
-    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, r ? 'Save' : 'Add radio'), test, close));
+    el('label', {}, T('Interface card'), ' ', card), el('label', {}, T('Kind'), ' ', kind),
+    range(T('Receive level'), 'rxLevel', now.rxLevel), check(T('Boost a weak receive signal'), 'rxBoost', now.rxBoost),
+    range(T('Transmit level'), 'txLevel', now.txLevel),
+    el('label', {}, T('While the radio receives, its squelch line is'), ' ', el('select', { name: 'squelchHigh' },
+      option(T('low (usual)'), ''), option(T('high'), '1'))),
+    check(T('The radio can receive while it transmits, like a repeater'), 'duplex', now.duplex),
+    r ? el('div', {}, el('h3', {}, T('Now')), live, meter,
+      el('p', { className: 'dim' }, T('Set the receive level so that normal speech peaks at about −12 dB. Save to try a change.'))) : null,
+    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, r ? T('Save') : T('Add radio')), test, close));
   form.elements.squelchHigh.value = now.squelchHigh ? '1' : '';
   close.addEventListener('click', () => { form.remove(); $('result').hidden = true; });
   onSubmit(form, async (v) => {
@@ -291,7 +292,7 @@ function showInterface(d, n, r) {
 // hertz reads a frequency typed in MHz, with a decimal point or comma.
 function hertz(text, what) {
   const t = text.trim().replace(',', '.');
-  if (!/^\d+(\.\d{1,6})?$/.test(t)) throw new Error(`${what}: write the frequency in MHz, for example 68.425.`);
+  if (!/^\d+(\.\d{1,6})?$/.test(t)) throw new Error(T`${what}: write the frequency in MHz, for example 68.425.`);
   return Math.round(Number(t) * 1e6);
 }
 
@@ -311,7 +312,7 @@ function showDetails(d, r) {
   const number = (c) => c.querySelector('[name=number]').value;
   const showCurrent = () => {
     const was = current.value;
-    current.replaceChildren(option('Not known', 0), ...cards().filter(number)
+    current.replaceChildren(option(T('Not known'), 0), ...cards().filter(number)
       .map((c) => option(`${number(c)}: ${channelName({
         name: c.querySelector('[name=channelName]').value, tacticalName: c.querySelector('[name=tacticalName]').value,
       })}`, number(c))));
@@ -319,33 +320,33 @@ function showDetails(d, r) {
     if (current.selectedIndex < 0) current.value = 0;
   };
 
-  const tones = (name, value) => select(name, value, [option('None', 0), ...d.choices.tones.map((t) => option(`${(t / 10).toFixed(1)} Hz`, t))]);
+  const tones = (name, value) => select(name, value, [option(T('None'), 0), ...d.choices.tones.map((t) => option(`${decimal((t / 10).toFixed(1))} Hz`, t))]);
   const addChannel = (c) => {
     const listen = c.rx && !c.tx;
-    const receive = field('Receive, MHz', { name: 'rx', required: true, inputMode: 'decimal', value: c.rx ? mhz(c.rx) : '' });
-    const transmit = field('Transmit, MHz', {
-      name: 'tx', inputMode: 'decimal', placeholder: 'Same as receive', value: c.tx && c.tx !== c.rx ? mhz(c.tx) : '',
+    const receive = field(T('Receive, MHz'), { name: 'rx', required: true, inputMode: 'decimal', value: c.rx ? mhz(c.rx) : '' });
+    const transmit = field(T('Transmit, MHz'), {
+      name: 'tx', inputMode: 'decimal', placeholder: T('Same as receive'), value: c.tx && c.tx !== c.rx ? mhz(c.tx) : '',
     });
-    const only = check('Only for listening, never transmits', 'listenOnly', listen);
+    const only = check(T('Only for listening, never transmits'), 'listenOnly', listen);
     const kind = select('modulation', c.modulation, d.choices.modulations.map((m) => option(m.name, m.id)));
     const rxTone = tones('rxTone', c.rxTone ?? 0);
     const txTone = tones('txTone', c.txTone ?? 0);
-    const power = field('Transmit power, W', { name: 'power', inputMode: 'decimal', placeholder: 'Not known', value: c.power ? c.power / 1000 : '' });
-    const remove = el('button', { type: 'button' }, 'Remove channel');
-    const root = el('fieldset', {}, el('legend', {}, 'Channel'),
-      field('Number', { name: 'number', type: 'number', min: 1, max: 9999, required: true, value: c.number }),
-      field('Official name', { name: 'channelName', required: true, maxLength: 40, value: c.name ?? '' }),
-      field('Tactical name, if any', { name: 'tacticalName', maxLength: 40, placeholder: 'Like SAR OPS 1', value: c.tacticalName ?? '' }),
-      receive, transmit, el('label', {}, 'Modulation ', kind), power,
-      el('label', {}, 'Receive CTCSS ', rxTone), el('label', {}, 'Transmit CTCSS ', txTone), only, remove);
+    const power = field(T('Transmit power, W'), { name: 'power', inputMode: 'decimal', placeholder: T('Not known'), value: c.power ? decimal(String(c.power / 1000)) : '' });
+    const remove = el('button', { type: 'button' }, T('Remove channel'));
+    const root = el('fieldset', {}, el('legend', {}, T('Channel')),
+      field(T('Number'), { name: 'number', type: 'number', min: 1, max: 9999, required: true, value: c.number }),
+      field(T('Official name'), { name: 'channelName', required: true, maxLength: 40, value: c.name ?? '' }),
+      field(T('Tactical name, if any'), { name: 'tacticalName', maxLength: 40, placeholder: T('Like SAR OPS 1'), value: c.tacticalName ?? '' }),
+      receive, transmit, el('label', {}, T('Modulation'), ' ', kind), power,
+      el('label', {}, T('Receive CTCSS'), ' ', rxTone), el('label', {}, T('Transmit CTCSS'), ' ', txTone), only, remove);
     // Fields that mean nothing for this channel cannot be filled in.
     const show = () => {
       const silent = only.querySelector('input').checked;
       const fm = d.choices.modulations.find((m) => m.id === kind.value)?.tones;
       transmit.querySelector('input').disabled = silent;
-      transmit.querySelector('input').placeholder = silent ? '' : 'Same as receive';
+      transmit.querySelector('input').placeholder = silent ? '' : T('Same as receive');
       power.querySelector('input').disabled = silent;
-      power.querySelector('input').placeholder = silent ? '' : 'Not known';
+      power.querySelector('input').placeholder = silent ? '' : T('Not known');
       rxTone.disabled = !fm;
       txTone.disabled = !fm || silent;
     };
@@ -365,40 +366,40 @@ function showDetails(d, r) {
     showCurrent();
     root.querySelector('[name=channelName]').focus();
   };
-  const add = el('button', { type: 'button', onclick: () => append({ number: next(), modulation: d.choices.modulations[0].id }) }, 'Add a channel');
-  const fromPlan = plan.length ? el('select', { ariaLabel: `Add an ${r.network} channel` }, option(`Add an ${r.network} channel…`, ''),
+  const add = el('button', { type: 'button', onclick: () => append({ number: next(), modulation: d.choices.modulations[0].id }) }, T('Add a channel'));
+  const fromPlan = plan.length ? el('select', { ariaLabel: T`Add an ${r.network} channel` }, option(T`Add an ${r.network} channel…`, ''),
     ...plan.map((p) => option(`${p.number}: ${mhz(p.frequency)} MHz, ${p.use}`, p.number))) : null;
   fromPlan?.addEventListener('change', () => {
     const p = plan.find((x) => x.number === Number(fromPlan.value));
     fromPlan.value = '';
     if (p) append({ number: next(), name: `RHA CH${p.number}`, rx: p.frequency, tx: p.frequency, modulation: 'fm-25' });
   });
-  const close = el('button', { type: 'button', onclick: () => { form.remove(); $('result').hidden = true; } }, 'Close');
-  const form = el('form', {}, el('h2', {}, `Details of ${r.name}`),
-    el('p', {}, 'Write down here how the radio itself has been programmed. This does not program the radio or change its frequency or power.'),
-    field('Type of radio, for example Motorola CM360', { name: 'model', maxLength: 40, value: now.model ?? '' }),
-    el('label', {}, 'How the radio can change channel ', select('channelChange', now.channelChange ?? '',
-      [option('Not known', ''), ...d.choices.channelChanges.map((c) => option(c.name, c.id))])),
-    el('p', { className: 'dim' }, r.selectable ? `This interface card can choose channels 1 to ${r.selectable}. Dispatchers can choose only the ones listed here, if there are any.`
-      : r.online ? 'This interface card cannot change channel, so the radio stays on the channel set on it by hand.'
-        : 'The radio is not connected, so it is not known whether its interface card can change channel.'),
-    el('h3', {}, 'Channels'),
-    el('p', { className: 'dim' }, 'The official name stays the same everywhere. The tactical name belongs to this radio only, and dispatchers see both.'), list,
+  const close = el('button', { type: 'button', onclick: () => { form.remove(); $('result').hidden = true; } }, T('Close'));
+  const form = el('form', {}, el('h2', {}, T`Details of ${r.name}`),
+    el('p', {}, T('Write down here how the radio itself has been programmed. This does not program the radio or change its frequency or power.')),
+    field(T('Type of radio, for example Motorola CM360'), { name: 'model', maxLength: 40, value: now.model ?? '' }),
+    el('label', {}, T('How the radio can change channel'), ' ', select('channelChange', now.channelChange ?? '',
+      [option(T('Not known'), ''), ...d.choices.channelChanges.map((c) => option(c.name, c.id))])),
+    el('p', { className: 'dim' }, r.selectable ? T`This interface card can choose channels 1 to ${r.selectable}. Dispatchers can choose only the ones listed here, if there are any.`
+      : r.online ? T('This interface card cannot change channel, so the radio stays on the channel set on it by hand.')
+        : T('The radio is not connected, so it is not known whether its interface card can change channel.')),
+    el('h3', {}, T('Channels')),
+    el('p', { className: 'dim' }, T('The official name stays the same everywhere. The tactical name belongs to this radio only, and dispatchers see both.')), list,
     el('div', { className: 'buttons' }, add, fromPlan),
-    plan.length ? el('p', { className: 'dim' }, 'The RHA68 frequencies come from Traficom regulation 15 AW/2026 M, section 11.3. Check there who may use a channel, with what power and where.') : null,
-    r.selectable ? null : el('label', {}, 'The radio is now on channel ', current),
-    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, 'Save'), close));
+    plan.length ? el('p', { className: 'dim' }, T('The RHA68 frequencies come from Traficom regulation 15 AW/2026 M, section 11.3. Check there who may use a channel, with what power and where.')) : null,
+    r.selectable ? null : el('label', {}, T('The radio is now on channel'), ' ', current),
+    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, T('Save')), close));
   onSubmit(form, async () => {
     const channels = cards().map((c) => {
       const v = (name) => c.querySelector(`[name=${name}]`);
       const on = (name) => (v(name).disabled ? '' : v(name).value.trim());
       const n = Number(v('number').value);
-      const rx = hertz(v('rx').value, `Channel ${n}`);
+      const rx = hertz(v('rx').value, T`Channel ${n}`);
       const watts = on('power').replace(',', '.');
-      if (watts && !/^\d+(\.\d+)?$/.test(watts)) throw new Error(`Channel ${n}: write the power in watts, for example 10.`);
+      if (watts && !/^\d+(\.\d+)?$/.test(watts)) throw new Error(T`Channel ${n}: write the power in watts, for example 10.`);
       return {
         number: n, name: v('channelName').value, tacticalName: v('tacticalName').value, rx,
-        tx: v('listenOnly').checked ? 0 : on('tx') ? hertz(on('tx'), `Channel ${n}`) : rx,
+        tx: v('listenOnly').checked ? 0 : on('tx') ? hertz(on('tx'), T`Channel ${n}`) : rx,
         rxTone: Number(on('rxTone')), txTone: Number(on('txTone')), modulation: v('modulation').value, power: Math.round(Number(watts) * 1000),
       };
     });
@@ -410,7 +411,7 @@ function showDetails(d, r) {
     const fresh = await api('GET', '/api/admin');
     draw(fresh);
     form.remove();
-    result(el('p', {}, `The details of ${r.name} are saved.`));
+    result(el('p', {}, T`The details of ${r.name} are saved.`));
   });
   result(form);
 }
@@ -420,8 +421,9 @@ async function follow(n, r, form, live, meter) {
   while (form.isConnected && !$('result').hidden && !document.hidden) {
     try {
       const s = (await api('GET', `/api/admin/nodes/live?node=${encodeURIComponent(n.id)}`)).radios.find((x) => x.id === r.id);
-      const state = !s ? 'The node is starting the radio.' : s.problem ? `Problem: ${s.problem}.` : !s.deviceOk ? 'The interface card is not connected.'
-        : `Squelch ${s.squelch ? 'open' : 'closed'}${s.transmitting ? ', TRANSMITTING' : ''}. Received sound ${Math.round(s.level)} dB, peak ${Math.round(s.peak)} dB.`;
+      const state = !s ? T('The node is starting the radio.') : s.problem ? T`Problem: ${s.problem}.` : !s.deviceOk ? T('The interface card is not connected.')
+        : [s.squelch ? T('Squelch open.') : T('Squelch closed.'), s.transmitting ? T('TRANSMITTING.') : '',
+          T`Received sound ${Math.round(s.level)} dB, peak ${Math.round(s.peak)} dB.`].filter(Boolean).join(' ');
       live.textContent = state;
       meter.value = s?.deviceOk ? s.peak : -60;
     } catch (e) {
@@ -435,11 +437,11 @@ async function follow(n, r, form, live, meter) {
 // authenticatorField decides whether the user may sign in with a password only.
 function authenticatorField(u) {
   const manager = u.grants.some((g) => ['cluster_manager', 'radio_node_manager'].includes(g.right));
-  const box = check('Must use an authenticator app to sign in', 'requireAuthenticator', u.requireAuthenticator);
+  const box = check(T('Must use an authenticator app to sign in'), 'requireAuthenticator', u.requireAuthenticator);
   box.querySelector('input').disabled = manager;
-  const effect = manager ? 'Always required for a user with management rights.'
-    : `Strongly recommended for every role. Without the tick, the user is only advised to use one.${
-      u.id && !u.authenticator ? ' If you tick it now, the user is signed out at once and sets up the app when they next sign in on the web page.' : ''}`;
+  const effect = manager ? T('Always required for a user with management rights.')
+    : [T('Strongly recommended for every role. Without the tick, the user is only advised to use one.'),
+      u.id && !u.authenticator ? T('If you tick it now, the user is signed out at once and sets up the app when they next sign in on the web page.') : ''].join(' ');
   return [box, el('p', { className: 'dim' }, effect)];
 }
 
@@ -460,32 +462,32 @@ function accessFields(d, u = { networks: [], grants: [] }) {
     return s;
   };
   return [
-    field('RHA68 handle, needed for RHA68', { name: 'rha68Handle', value: u.rha68Handle ?? '' }),
-    field('Amateur radio callsign, if any', { name: 'callsign', value: u.callsign ?? '' }),
-    el('fieldset', {}, el('legend', {}, 'Network types'), ...d.networks.map((n) =>
+    field(T('RHA68 handle, needed for RHA68'), { name: 'rha68Handle', value: u.rha68Handle ?? '' }),
+    field(T('Amateur radio callsign, if any'), { name: 'callsign', value: u.callsign ?? '' }),
+    el('fieldset', {}, el('legend', {}, T('Network types')), ...d.networks.map((n) =>
       el('label', { className: 'inline' },
         el('input', { type: 'checkbox', name: 'networks', value: n, checked: u.networks.includes(n) }), n))),
-    el('label', {}, 'Role ', select('role', role, [
-      option('Operator: listen and talk', 'operator'),
-      option('Dispatcher: also change channels', 'dispatcher'),
-      option('Listener: listen only', 'listener')])),
-    el('label', {}, 'Where ', select('scope', grants[0]?.scope, [
-      option('All talkgroups of the chosen network types', 'cluster'),
-      ...d.talkgroups.map((t) => option(`Only ${t.name} (${t.network})`, `talkgroup:${t.id}`))])),
+    el('label', {}, T('Role'), ' ', select('role', role, [
+      option(T('Operator: listen and talk'), 'operator'),
+      option(T('Dispatcher: also change channels'), 'dispatcher'),
+      option(T('Listener: listen only'), 'listener')])),
+    el('label', {}, T('Where'), ' ', select('scope', grants[0]?.scope, [
+      option(T('All talkgroups of the chosen network types'), 'cluster'),
+      ...d.talkgroups.map((t) => option(T`Only ${t.name} (${t.network})`, `talkgroup:${t.id}`))])),
     ...authenticatorField(u),
   ];
 }
 
 // appState tells whether a user has an authenticator app, and must have one.
-const appState = (u) => (u.authenticator ? u.requireAuthenticator ? 'In use, required' : 'In use'
-  : u.requireAuthenticator ? 'Required, not set up yet' : 'Not in use');
+const appState = (u) => (u.authenticator ? u.requireAuthenticator ? T('In use, required') : T('In use')
+  : u.requireAuthenticator ? T('Required, not set up yet') : T('Not in use'));
 
 function accessForm(d, u) {
-  const cancel = el('button', { type: 'button' }, 'Cancel');
+  const cancel = el('button', { type: 'button' }, T('Cancel'));
   cancel.addEventListener('click', () => { $('result').hidden = true; });
-  const form = el('form', {}, el('h2', {}, `Access of ${u.handle}`),
-    el('p', { className: 'dim' }, 'Management rights stay as they are.'), ...accessFields(d, u),
-    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, 'Save access'), cancel));
+  const form = el('form', {}, el('h2', {}, T`Access of ${u.handle}`),
+    el('p', { className: 'dim' }, T('Management rights stay as they are.')), ...accessFields(d, u),
+    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, T('Save access')), cancel));
   onSubmit(form, async (v) => {
     await api('POST', '/api/admin/users/access', { ...v, ...ruleOf(form), user: u.id, networks: new FormData(form).getAll('networks') });
     $('result').hidden = true;
@@ -495,13 +497,13 @@ function accessForm(d, u) {
 }
 
 function userForm(d) {
-  const form = el('form', { className: 'card' }, el('h2', {}, 'Add a user'),
-    field('Name', { name: 'name', required: true }),
-    field('Email', { name: 'email', type: 'email', required: true }),
-    field('Phone', { name: 'phone', type: 'tel', required: true }),
-    field('Cluster handle, shown to other dispatchers', { name: 'handle', required: true }),
+  const form = el('form', { className: 'card' }, el('h2', {}, T('Add a user')),
+    field(T('Name'), { name: 'name', required: true }),
+    field(T('Email'), { name: 'email', type: 'email', required: true }),
+    field(T('Phone'), { name: 'phone', type: 'tel', required: true }),
+    field(T('Cluster handle, shown to other dispatchers'), { name: 'handle', required: true }),
     ...accessFields(d),
-    el('button', { className: 'primary' }, 'Add and make an invitation'));
+    el('button', { className: 'primary' }, T('Add and make an invitation')));
   onSubmit(form, async (v) => {
     v.networks = new FormData(form).getAll('networks');
     const r = await api('POST', '/api/admin/users', { ...v, ...ruleOf(form) });
