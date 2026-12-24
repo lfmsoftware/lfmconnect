@@ -1,6 +1,6 @@
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.30 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.31 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
@@ -83,6 +83,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | Network type TEST for test nets. Parrot test terminal that plays heard audio back into a talkgroup |
 | 22 Dec 2026 | Dispatchers may talk to several talkgroups with one press, also across network types, with the talk right in each. Busy talkgroups are skipped and shown; received sound is silenced while talking to more than one |
 | 22 Dec 2026 | Licence GPL-2.0-or-later, copyright Kauto Huopio OH2LFM, for everything in the repository including the documents |
+| 24 Dec 2026 | ESP32-S3 radio node recorded as a later idea, not planned work (see Phased roadmap) |
 
 ## System architecture
 
@@ -638,6 +639,14 @@ Start with the agreed test setup: one control node and two dispatcher terminals,
 Roadmap · 4 phases, 3 gates
 
 The talkgroup mixer and network-type separation arrive in the pilot, because everything later builds on them. Repeaters wait until the expansion phase, and the full-duplex-ready core means they need no redesign then.
+
+### Later idea: ESP32-S3 radio node
+
+Kauto asked for this to be recorded as a later idea, not planned work (24 Dec 2026). An open LFMconnect board built around an ESP32-S3 microcontroller could become a low-cost node for a single radio, for example at a solar-powered site. The Raspberry Pi and small PCs stay the main radio nodes, and the idea waits until the first node works with a real radio.
+
+- **Why it is attractive:** low cost and power, fast start-up, and no Linux or memory card to fail. The chip offers signed firmware, encrypted storage and safe updates ([ESP-IDF security](https://docs.espressif.com/projects/esp-idf/en/v5.3.6/esp32s3/security/security.html)). On paper it is fast enough: in [one benchmark](https://components.espressif.com/components/esphome/micro-opus/versions/0.4.1/examples/encode_benchmark), Opus encoding of 16 kHz speech at 32 kbit/s used 26 to 68% of real time, depending on quality. No figures were found for 48 kHz, so such a node would probably use 16 kHz, which is plenty for FM radio.
+- **Why it is a big job:** the Go node software does not run on it, so the connection, encryption, audio, PTT safety rules and updates must be written again in C or C++ and kept in step with the Go version. It needs its own board, with an audio codec, isolated PTT and squelch lines and wired Ethernet, in place of a USB radio card. Plan on one radio per board, with little room for later features.
+- **Control node impact:** probably small, because the board would speak the same radio node protocol.
 
 ## Licensing
 
