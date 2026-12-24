@@ -25,6 +25,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/lfmsoftware/lfmconnect/internal/lang"
 )
 
 // Link states, reported by Listener.LinkChanged.
@@ -62,8 +64,6 @@ type Listener interface {
 	SignedOut()
 }
 
-var errNotLFM = errors.New("this address did not answer like an LFMconnect control node")
-
 // Client is a connection to one cluster.
 type Client struct {
 	base     string
@@ -80,6 +80,7 @@ type Client struct {
 	live      *session
 	place     string
 	expires   int64
+	language  lang.Language
 }
 
 // NewClient prepares a client. address is the control node's web address, with or
@@ -199,7 +200,7 @@ func (c *Client) Login(name, password, code, device string) error {
 			return nil
 		}
 	}
-	return errNotLFM
+	return c.notLFM()
 }
 
 // SessionExpires returns when the sign-in made by Login ends, in seconds since
@@ -237,15 +238,15 @@ func (c *Client) post(path string, body, out any) ([]*http.Cookie, error) {
 	if err != nil {
 		slog.Info("request failed", "path", path, "error", err)
 		if c.UntrustedCertificate() != "" {
-			return nil, errors.New("the control node's certificate is not trusted. Check the address")
+			return nil, errors.New(c.text("the control node's certificate is not trusted. Check the address"))
 		}
-		return nil, errors.New("the control node cannot be reached. Check the address and your connection")
+		return nil, errors.New(c.text("the control node cannot be reached. Check the address and your connection"))
 	}
 	defer func() { _ = res.Body.Close() }()
 	answer := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 64<<10))
 	if res.StatusCode == http.StatusOK {
 		if err := answer.Decode(out); err != nil {
-			return nil, errNotLFM
+			return nil, c.notLFM()
 		}
 		return res.Cookies(), nil
 	}
@@ -254,13 +255,47 @@ func (c *Client) post(path string, body, out any) ([]*http.Cookie, error) {
 	}
 	_ = answer.Decode(&fail) // no text means the default below
 	if fail.Error == "" {
-		return nil, errNotLFM
+		return nil, c.notLFM()
 	}
-	return nil, errors.New(fail.Error)
+	return nil, errors.New(c.text(fail.Error))
+}
+
+// SetLanguage chooses the language of the messages that the user sees: "fi" for
+// Finnish, or "en". It must be set before signing in. While connected, it also
+// tells the control node.
+func (c *Client) SetLanguage(language string) {
+	c.mu.Lock()
+	c.language = lang.Choose(language)
+	s := c.live
+	c.mu.Unlock()
+	if s != nil {
+		s.send(message{Language: language})
+	}
+}
+
+// Translate gives a message in a language, for an error that comes before there
+// is a Client.
+func Translate(language, message string) string { return lang.Choose(language).Text(message) }
+
+// text translates a message for the user. A new control node has translated its
+// messages already, and those stay as they are.
+func (c *Client) text(message string) string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.language.Text(message)
+}
+
+func (c *Client) notLFM() error {
+	return errors.New(c.text("this address did not answer like an LFMconnect control node"))
 }
 
 func (c *Client) header() http.Header {
 	h := http.Header{}
+	c.mu.Lock()
+	if c.language != "" {
+		h.Set("Accept-Language", string(c.language))
+	}
+	c.mu.Unlock()
 	if t := c.Session(); t != "" {
 		h.Set("Cookie", sessionCookie+"="+t)
 	}
@@ -344,7 +379,7 @@ func (c *Client) Press(talkgroup string) {
 		s.press(talkgroup)
 		return
 	}
-	c.listener.TalkRefused("not connected")
+	c.listener.TalkRefused(c.text("not connected"))
 }
 
 // Hold confirms that the button is still held. Talking ends if the calls stop,

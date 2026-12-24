@@ -42,6 +42,8 @@ type message struct {
 	PTT     *pttRequest     `json:"ptt,omitempty"`
 	Channel *channelRequest `json:"channel,omitempty"`
 	Place   *string         `json:"place,omitempty"`
+
+	Language string `json:"language,omitempty"`
 }
 
 type pttRequest struct {
@@ -283,7 +285,7 @@ func (s *session) read(ctx context.Context, conn *websocket.Conn) error {
 		case m.Denied != nil && m.Denied.Talkgroup != "":
 			s.fail(m.Denied.Reason)
 		case m.Denied != nil:
-			s.c.listener.Refused(m.Denied.Reason)
+			s.c.listener.Refused(s.c.text(m.Denied.Reason))
 		}
 	}
 }
@@ -347,7 +349,7 @@ func (s *session) press(talkgroup string) {
 	if s.link != LinkConnected {
 		s.enter(spent)
 		s.mu.Unlock()
-		s.c.listener.TalkRefused("the connection has a problem")
+		s.c.listener.TalkRefused(s.c.text("the connection has a problem"))
 		return
 	}
 	defer s.mu.Unlock()
@@ -409,7 +411,7 @@ func (s *session) fail(reason string) {
 	s.mu.Unlock()
 	switch was {
 	case asking:
-		s.c.listener.TalkRefused(reason)
+		s.c.listener.TalkRefused(s.c.text(reason))
 	case talking:
 		s.c.listener.TalkCut()
 	case idle, ending, spent:

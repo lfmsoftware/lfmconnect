@@ -54,6 +54,22 @@ These apply to every change, and tests must cover them:
 - Radio hardware is reached only through the radio driver interface. Tests use
   the simulated radio card, so no hardware is needed.
 
+## Languages
+
+The web page, the Android app and the control node's messages to people are in
+English and Finnish. English is the original: write the text in English in the code,
+and add the Finnish one in the same pull request:
+
+| Text | Finnish version |
+| --- | --- |
+| Web page | `internal/control/web/fi.js` |
+| Messages from the control node and `phone/` | `internal/lang/finnish.go` |
+| Android app | `android/app/src/main/res/values-fi/strings.xml` |
+
+Use the words in [the list of Finnish terms](docs/finnish-terms.md). Tests find
+missing texts. If you do not know Finnish, say so in the pull request, and the
+maintainer helps. Code, comments, settings, logs and scripts are in English only.
+
 ## Dependencies and licences
 
 LFMconnect is under the [GNU GPL, version 2 or any later version](LICENSE)

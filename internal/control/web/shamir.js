@@ -4,6 +4,8 @@
 // Shamir's secret sharing over GF(256): any two of three parts give back the
 // key, and one part alone reveals nothing about it.
 
+import { T } from './lang.js';
+
 function mul(a, b) {
   let r = 0;
   for (; b; b >>= 1) {
@@ -65,7 +67,7 @@ export async function fromText(text) {
   const body = all.slice(0, -2);
   const sum = await checksum(body);
   if (all.length !== 35 || sum[0] !== all[33] || sum[1] !== all[34] || body[0] < 1 || body[0] > 3) {
-    throw new Error('A part of the recovery key has a typing mistake. Check it against the paper.');
+    throw new Error(T('A part of the recovery key has a typing mistake. Check it against the paper.'));
   }
   return { number: body[0], part: body.slice(1) };
 }

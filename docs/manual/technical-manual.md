@@ -162,7 +162,7 @@ Each change is checked again at the moment it is saved, under a lock. A manager 
 
 ### The audit log
 
-The audit log answers who did what. It keeps the newest 100,000 entries, and **Management** shows the newest 100. Its entries are not signed. It records:
+The audit log answers who did what. It keeps the newest 100,000 entries, and **Management** shows the newest 100. Its entries are not signed. They are saved in English, and the page shows them in the reader's language. It records:
 
 - signing in, sign-ins stopped because the authenticator app is not set up, authenticator apps set up, failed sign-ins with at most 254 characters of the typed name, and sign-ins ended by a manager
 - starting and stopping to talk, and refused tries to talk without the right
@@ -633,6 +633,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 | `sound.js` | Microphone, speaker, levels, tones and tests |
 | `admin.js` | Management |
 | `setup.js`, `shamir.js` | The setup wizard and the recovery key |
+| `lang.js`, `fi.js` | The choice of language, and the Finnish texts |
 
 - **The microphone is open while the page listens**, but its track is switched off except while the user talks. Browsers show it as in use all the time.
 - **One track for the whole session.** The microphone passes through a level control into one lasting track, so a headset can be changed without a new connection.
@@ -642,7 +643,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **The sticky talk button** is a choice kept in each browser, off at first. One press starts to talk and the next one stops. Every safety rule stays the same: the page still answers the ticks, and the talk time limit still ends the turn. A sticky call goes on while the user works in another window, but ends when the page is hidden. For 1 second after a cut the page ignores presses, so that somebody who meant to stop does not start again.
 - **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
 - **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
-- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself, and the location or role. Not the password.
+- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself, the location or role, and the language if the user has chosen one. Not the password.
 
 ## The Android app
 
@@ -662,6 +663,17 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 - **Connecting again** starts after 1 to 2 seconds and backs off to 15 to 30 seconds.
 - **About**, on the sign-in screen and under the talkgroups, shows the version, the copyright, the licence notice, the address of the source code and the licences of everything in the app.
 - **Version.** Since release 0.2.0, the app has the same version number as the release.
+
+## Languages
+
+The web page, with **Management** and the setup wizard, and the Android app are in English and Finnish. They follow the language of the browser or phone, and use English if it is neither. A button changes the language: on every web page, on the app's sign-in screen, and under **Settings** in the app. The choice is kept in that browser or phone, and the sound goes on while the language changes.
+
+- **English is the original.** The code, the settings, the logs, the change log, the audit log as it is saved, the command line programs and the installers are in English only.
+- **The web page** has its English texts in the code. `fi.js` has the Finnish text for each. `lang.js` puts them in place.
+- **The control node** writes its messages in English inside. When it answers a client, `internal/lang` picks the language from the `Accept-Language` header and translates the message. A live connection keeps its own language, which the client can change with a `language` message. Texts typed by people, such as names of talkgroups and radios, are never translated.
+- **The Android app** has its Finnish texts in `android/app/src/main/res/values-fi/strings.xml`. The Go core uses the same texts from `internal/lang` for its own messages.
+- **A missing Finnish text** is shown in English. Tests fail if a text of the web page or a message of the control node has no Finnish text, and Android's own check does the same for the app.
+- The words to use are in [the list of Finnish terms](../finnish-terms.md).
 
 ## Installation: what is set up
 
