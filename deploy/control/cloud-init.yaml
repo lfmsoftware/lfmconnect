@@ -162,15 +162,66 @@ write_files:
       #!/bin/sh
       # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
       # SPDX-License-Identifier: GPL-2.0-or-later
-      # Fetches the version named in /etc/lfmconnect/control.env and starts it.
+      #
+      #   sudo lfm-update 0.8.0   changes to that version, after a backup
+      #   sudo lfm-update         fetches the version named in control.env again
       set -eu
-      cd /etc/lfmconnect
-      if ! docker compose --env-file control.env pull; then
-      	# An expired GitHub token is a likely reason.
-      	lfm-token-check || true
+
+      fail() {
+      	echo "$*" >&2
       	exit 1
+      }
+
+      # An expired GitHub token is a likely reason for a failed download.
+      fetch_failed() {
+      	lfm-token-check || true
+      	fail "The download failed. Nothing was changed."
+      }
+
+      # Succeeds when one container has run for 10 seconds. One that fails is replaced.
+      runs() {
+      	id="" same=0 tries=0
+      	while [ $tries -lt 40 ]; do
+      		now=$(docker container inspect -f '{{if .State.Running}}{{.Id}}{{end}}' lfm-control 2>/dev/null) || now=""
+      		if [ -n "$now" ] && [ "$now" = "$id" ]; then same=$((same + 1)); else same=0; fi
+      		[ $same -lt 10 ] || return 0
+      		id=$now tries=$((tries + 1))
+      		sleep 1
+      	done
+      	return 1
+      }
+
+      [ $# -le 1 ] || fail "Use: sudo lfm-update [version]"
+      version=${1-}
+      if [ $# -eq 1 ] && [ "$version" != latest ]; then
+      	version=v${version#v}
+      	printf %s "$version" | grep -Eqxz 'v[0-9]+\.[0-9]+\.[0-9]+' ||
+      		fail "\"$1\" is not a version, such as 0.8.0."
       fi
+      [ "$(id -u)" -eq 0 ] || fail "Run this with sudo."
+      cd /etc/lfmconnect
+
+      if [ -z "$version" ]; then
+      	docker compose --env-file control.env pull || fetch_failed
+      else
+      	image=$(sed -n 's/^LFM_IMAGE=//p' control.env | tail -n 1 | tr -d "\"' ")
+      	[ -n "$image" ] || fail "The line LFM_IMAGE= is missing from control.env."
+      	new=$(echo "$image" | sed 's/@.*//; s/:[^:/]*$//'):$version
+      	docker pull "$new" || fetch_failed
+      	# A new server has nothing to back up yet.
+      	if [ -e /var/lib/lfmconnect/lfmconnect.db ]; then
+      		command -v lfm-backup >/dev/null || fail "Nothing was changed, because lfm-backup is missing. Install it with:
+        sudo docker cp lfm-control:/server/. /root/lfm-server
+        sudo sh /root/lfm-server/install"
+      		lfm-backup || fail "The version was not changed. See the backup problem above."
+      	fi
+      	sed -i "s#^LFM_IMAGE=.*#LFM_IMAGE=$new#" control.env
+      	echo "Changing from $image to $new"
+      fi
+
       systemctl restart lfm-control
+      runs || fail "The control node does not stay running. See why with: sudo journalctl -eu lfm-control
+      To go back, restore the newest backup as the control node admin guide tells."
       docker image prune -f >/dev/null
       echo "Running. Follow the log with: sudo journalctl -fu lfm-control"
       lfm-token-check || true

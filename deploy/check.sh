@@ -12,6 +12,7 @@ trap 'rm -rf "$work"' EXIT
 shellcheck licences.sh control/server/install control/server/lfm-update
 python3 -I control/test-token-check.py
 python3 -I control/test-backup.py
+python3 -I control/test-update.py
 cloud-init schema --config-file control/cloud-init.yaml
 
 # GitHub shows a workflow that it cannot read only as a failed run without jobs.
@@ -28,6 +29,8 @@ EOF
 # The compose file inside cloud-init.yaml must be the same as compose.yaml.
 python3 - "$work" <<'EOF'
 import sys, yaml, pathlib
+if len(open("control/cloud-init.yaml", "rb").read()) > 15800:
+    sys.exit("cloud-init.yaml is too long: some providers accept 16 KB, and the owner's values need room")
 files = {f["path"]: f["content"] for f in yaml.safe_load(open("control/cloud-init.yaml"))["write_files"]}
 if files["/etc/lfmconnect/compose.yaml"] != open("control/compose.yaml").read():
     sys.exit("compose.yaml and cloud-init.yaml differ")
