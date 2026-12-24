@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/design/roip-platforms-analysis.md)
+
 # LFMconnect: open-source RoIP platforms, build or reuse?
 
 Version 0.3 · Dec 22, 2026 · Kauto Huopio OH2LFM

@@ -1,3 +1,5 @@
+**English** | [Suomi](fi/test-setup.md)
+
 # Test setup on one computer
 
 This runs one control node, one radio node with a simulated radio, and the web

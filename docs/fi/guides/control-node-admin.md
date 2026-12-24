@@ -1,0 +1,330 @@
+[English](../../guides/control-node-admin.md) | **Suomi**
+
+# LFMconnect: ohjaussolmun ylläpitäjän ohje
+
+Versio 0.22 · 24.12.2026 · Kauto Huopio OH2LFM
+
+© 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
+
+*Suomennos englanninkielisen asiakirjan versiosta 0.22. Englanninkielinen asiakirja on ensisijainen.*
+
+Ohjaussolmun ylläpitäjä asentaa tietokoneet, joissa LFMconnectin ohjaussolmut toimivat, ja pitää niistä huolta. Linuxin komentorivin käytön pitäisi olla sinulle tuttua.
+
+**Tästä versiosta.** Ohjaussolmun ohjelma toimii testiversiossa. Pilvipalvelimen asennusta on käytetty **vain kerran** oikealla pilvipalvelimella, julkaisulla 0.1.0. Se hakee ohjelman uusimman julkaistun version. Älä käytä sitä tositoimintaan.
+
+## Mitä rooliin kuuluu
+
+Ohjaussolmu kirjaa käyttäjät sisään, välittää puheryhmien äänen ja yhdistää radiosolmut. Testiversio tukee yhtä ohjaussolmua.
+
+| Sinä teet | Sinä et tee |
+| --- | --- |
+| Asennat käyttöjärjestelmän ja ohjaussolmun | Anna käyttäjille oikeuksia |
+| Asennat päivitykset | Hyväksy uusia ohjaussolmuja |
+| Teet ja testaat varmuuskopiot | Säilytä palautusavainta, ellei sinulle ole myös uskottu sen osaa |
+
+Oikeanpuoleiset tehtävät kuuluvat klusterin pääkäyttäjälle. Testiversiossa roolisi on pääsy palvelimelle. Sitä vastaava oikeus LFMconnectissa on suunnitteilla. Sen avulla näet solmun kunnon, käynnistät päivityksiä ja kirjaat käyttäjiä ulos.
+
+## Ennen kuin aloitat
+
+Tarvitset:
+
+- Tilin pilvipalveluntarjoajalla tai oman palvelimen. Kaksi suoritinydintä ja 4 Gt muistia riittävät hyvin.
+- SSH-avainparin.
+- Verkkotunnuksen, jonka DNS-tietueita voit muokata. Esimerkeissä käyttäjien osoite on `lfmconnect.example.com` ja ohjaussolmun `cn1.lfmconnect.example.com`.
+- Tiedoston `cloud-init.yaml` projektin kansiosta `deploy/control`.
+- Klusterin pääkäyttäjän tavoitettavissa viimeistä vaihetta varten.
+
+**Valitse ohjaussolmun nimi huolella.** Siitä tulee osa jokaisen käyttäjän tunnistetta, eikä se saa koskaan muuttua.
+
+## Asenna pilvipalvelimelle
+
+### 1. Valmistele asetustiedosto
+
+Kopioi `cloud-init.yaml` ja muuta arvot, joiden kohdalla lukee `CHANGE`:
+
+| Arvo | Mitä siihen kirjoitetaan |
+| --- | --- |
+| Julkinen SSH-avain | Oma julkinen avaimesi. Salasanalla kirjautuminen on poistettu käytöstä |
+| `LFM_NAME` | Ohjaussolmun pysyvä nimi |
+| `LFM_DOMAINS` | Ensin käyttäjien osoite, sitten ohjaussolmun oma nimi |
+| `LFM_NODE_HOST` | Radiosolmujen käyttämä osoite ja portti, esimerkiksi `cn1.lfmconnect.example.com:8444` |
+| `admin4` | Verkko-osoitteet, joista SSH on sallittu |
+
+Älä kirjoita tiedostoon salasanoja, koska palveluntarjoaja säilyttää sen. Pidä kopiosi yksityisenä ja poissa projektin tietovarastosta.
+
+Jos käytät IPv6:ta, rajaa myös `admin6`. Se sallii kaikki osoitteet, ellet muuta sitä.
+
+### 2. Luo palvelin
+
+1. Valitse levykuvaksi **Debian 13**.
+2. Liitä tiedostosi käyttäjätietojen (user data) kenttään, jonka nimi on usein *cloud config*.
+3. Jos palveluntarjoajalla on oma palomuuri, avaa nämä portit:
+
+| Portti | Avataan | Käyttö |
+| --- | --- | --- |
+| TCP 443 | Kaikille | Verkkosivut ja verkkosivujen varmenne |
+| TCP 8444 | Kaikille | Radiosolmut |
+| UDP 8443 | Kaikille | Selainten, puhelinten ja radiosolmujen ääni |
+| TCP 22 | Vain omalle osoitteellesi | Ylläpito |
+
+### 3. Lisää DNS-tietueet
+
+Lisää kummallekin nimelle tietue, joka osoittaa palvelimen osoitteeseen:
+
+| Tyyppi | Nimi | Osoite |
+| --- | --- | --- |
+| A | `lfmconnect.example.com` | Palvelimen IPv4-osoite |
+| A | `cn1.lfmconnect.example.com` | Sama osoite |
+
+Jos palvelimella on IPv6, lisää samat kaksi nimeä AAAA-tietueina, joissa on palvelimen IPv6-osoite.
+
+**Poista verkkoliikenteen välitys käytöstä.** Jotkin DNS-palvelut voivat asettaa omat palvelimensa käyttäjien ja sinun palvelimesi väliin. Tällaista kutsutaan välityspalvelimeksi (proxy). Sen on oltava pois käytöstä molemmilla nimillä, tai ohjaussolmu ei toimi.
+
+Esimerkkinä on Cloudflare. Tee jokaiselle tietueelle näin:
+
+1. Avaa verkkotunnuksesi Cloudflaren hallintanäkymässä ja siirry sen DNS-tietueisiin.
+2. Valitse **Add record** tai olemassa olevan tietueen kohdalta **Edit**.
+3. Poista **Proxy status** käytöstä niin, että kohdassa lukee **DNS only** ja pilvi on harmaa. **Proxied** ja oranssi pilvi on väärin. Tarkista tämä joka kerta, koska välitys voi olla valmiiksi päällä, kun lisäät tietueen.
+4. Valitse **Save**.
+
+Saman verkkotunnuksen muut nimet voivat pitää välityksensä, koska jokaisella tietueella on oma asetus.
+
+Välityksen on oltava pois käytöstä ja pysyttävä niin, koska:
+
+- **Varmenne:** varmennepalvelu Let's Encrypt tarkistaa nimen ottamalla yhteyden palvelimesi porttiin 443. Jos välitys on päällä, se päätyy Cloudflareen eikä ohjaussolmu saa varmennetta. Tarkistus toistuu jokaisella uusimiskerralla.
+- **Radiosolmut:** ne ottavat yhteyden porttiin 8444, jota Cloudflare ei välitä. Ne myös hyväksyvät vain ohjaussolmun oman varmenteen.
+- **SSH:** se ei kulje välityksen läpi, joten et voisi ottaa yhteyttä nimellä.
+
+Ääni kulkee aina suoraan palvelimen osoitteeseen, joten välitys ei suojaisi eikä piilottaisi sitäkään.
+
+**Tarkista molemmat nimet** omalta tietokoneeltasi:
+
+```sh
+nslookup lfmconnect.example.com 1.1.1.1
+nslookup cn1.lfmconnect.example.com 1.1.1.1
+```
+
+Kummankin vastauksessa on oltava oman palvelimesi osoite. Jos näet muita osoitteita, välitys on edelleen päällä. Kun olet poistanut sen käytöstä, odota viisi minuuttia ja tarkista uudelleen. Jos olit jo avannut verkkosivun, varmenteen saaminen voi kestää vielä jopa tunnin, koska Let's Encrypt rajoittaa, kuinka usein sitä voi yrittää.
+
+### 4. Käynnistä ohjaussolmu
+
+Odota muutama minuutti ja ota sitten yhteys:
+
+```sh
+ssh lfmadmin@cn1.lfmconnect.example.com
+cloud-init status --wait
+```
+
+Palvelin hakee sitten ohjelman ja käynnistää ohjaussolmun itse. Lataus voi kestää muutaman minuutin. Et tarvitse GitHub-tiliä etkä avainta.
+
+### 5. Avaa käyttöönottosivu klusterin pääkäyttäjän kanssa
+
+Käyttöönottosivulle pääsee vain palvelimelta itseltään. Avaa tunneli tietokoneelta, jota klusterin pääkäyttäjä käyttää, ja jätä se auki:
+
+```sh
+ssh -L 8445:localhost:8445 lfmadmin@cn1.lfmconnect.example.com
+```
+
+Etsi samassa ikkunassa uusin kertakäyttöinen linkki:
+
+```sh
+sudo journalctl -u lfm-control | grep -o 'http://localhost:8445/.*' | tail -1
+```
+
+Jos mitään ei tulostu, palvelin on ehkä asennettu version 0.1.0 asetustiedostolla. Käytä silloin tätä komentoa:
+
+```sh
+sudo journalctl -a -u lfm-control |
+  grep -ao 'http://localhost:8445/[^[:cntrl:][:space:]]*' | tail -1
+```
+
+Klusterin pääkäyttäjä avaa linkin kyseisen tietokoneen selaimessa ja noudattaa *klusterin pääkäyttäjän ohjetta*. Älä katso äläkä kopioi palautusavainta.
+
+Kun käyttöönotto on valmis, sivu sulkeutuu lopullisesti. Tarkista, että käyttäjät voivat avata verkko-osoitteen. Ensimmäinen käynti voi kestää muutaman sekunnin, kun palvelin hakee varmenteensa.
+
+## Asenna ilman cloud-initiä
+
+Saman kansion `compose.yaml` käynnistää ohjaussolmun missä tahansa tietokoneessa, jossa on Docker tai Podman Compose. Tee sen viereen tiedosto `control.env`, jossa ovat tiedostossa `cloud-init.yaml` näytetyt asetukset. Silloin palomuuri, SSH ja automaattiset päivitykset on asetettava itse.
+
+Jos haluat kokeilla LFMconnectia yhdellä tietokoneella ilman palvelinta, noudata projektin ohjetta `docs/test-setup.md`.
+
+## Päivittäinen ylläpito
+
+| Tehtävä | Komento |
+| --- | --- |
+| Katso, onko ohjelma käynnissä | `systemctl status lfm-control` |
+| Seuraa lokia | `sudo journalctl -fu lfm-control` |
+| Käynnistä uudelleen | `sudo systemctl restart lfm-control` |
+| Tarkista levytila | `df -h` |
+| Tee varmuuskopio | `sudo lfm-backup` |
+| Katso varmuuskopioiden tila | `sudo lfm-backup status` |
+
+Uudelleenkäynnistys katkaisee kaiken äänen hetkeksi. Ihmiset pysyvät kirjautuneina, ja heidän sivunsa yhdistävät itsestään uudelleen. Sovi ajankohdasta päivystäjien kanssa.
+
+Debian asentaa tietoturvapäivityksensä itse. Jos jokin niistä vaatii uudelleenkäynnistyksen, palvelin käynnistyy uudelleen kello 03.30 oman kellonsa mukaan.
+
+## Päivitä LFMconnect
+
+1. Kerro päivystäjille.
+2. Käynnistä päivitys antamalla haluamasi version numero:
+
+```sh
+sudo lfm-update 0.10.0
+```
+
+3. Odota, kunnes se ilmoittaa `Running`. Komento lataa ensin version ja tekee varmuuskopion ja vasta sitten vaihtaa version ja käynnistää ohjelman uudelleen. Jos lataus tai varmuuskopio epäonnistuu, mitään ei muuteta.
+4. Avaa verkkosivu tai pyydä päivystäjää avaamaan se ja tarkista, että puheryhmät ja radiosolmut ovat palanneet. Sivun yläreunassa näkyvät ohjaussolmun nimi ja versio.
+
+**Julkaisuissa 0.8.0:aan asti komennosta ei ole tätä muotoa.** Ne eivät välitä numerosta vaan pysyvät vanhassa versiossa. Päivitä niistä näin:
+
+1. Tee varmuuskopio komennolla `sudo lfm-backup`. Julkaisussa 0.5.1 ja sitä vanhemmissa [tee se käsin](#tee-varmuuskopio-julkaisussa-051-tai-vanhemmassa).
+2. Aseta haluamasi versio tiedoston `/etc/lfmconnect/control.env` riville `LFM_IMAGE`.
+3. Suorita `sudo lfm-update` ilman numeroa.
+4. [Asenna palvelimen uusimmat komennot](#asenna-palvelimen-uusimmat-komennot). Siitä lähtien yksi komento riittää.
+
+**Ohjelmalla on uusi osoite.** Julkaisun 0.4.0 jälkeiset julkaisut ovat vain osoitteessa `ghcr.io/lfmsoftware/lfm-control`. Jos rivillä `LFM_IMAGE` on vielä `ghcr.io/khuopio/lfm-control`, muuta se kohta käsin. Muuten ohjaussolmu pysyy julkaisussa 0.4.0, vaikka rivin lopussa olisi `latest`. Julkaisut 0.4.0:aan asti pysyvät vanhassa osoitteessa, joten käytä sitä, jos sinun on palattava niihin.
+
+Päivitys katkaisee kaiken äänen hetkeksi samalla tavalla kuin uudelleenkäynnistys. Ihmiset pysyvät kirjautuneina. Avoimet sivut kertovat, että ohjaussolmu on päivitetty, ja tarjoavat sivun lataamista uudelleen.
+
+**Radiosolmut seuraavat perässä.** Julkaisusta 0.4.0 alkaen ohjaussolmu tuo päivitykset myös niille radiosolmuille, jotka on asennettu levykuvasta. Se päivittää solmut yksi kerrallaan, kunkin silloin, kun sen radiot ovat olleet hiljaa 10 minuuttia. Solmut eivät palaa vanhaan versioon, vaikka sinä palaisit vanhempaan julkaisuun.
+
+- Kerro radiosolmujen ylläpitäjille ennen päivitystä.
+- Lataus on noin 280 Mt aiempaa suurempi, koska siinä ovat mukana nämä päivitykset. Tarkista ensin levytila.
+- Jos haluat pysäyttää nämä päivitykset, lisää rivi `LFM_NODE_UPDATES=` tiedostoon `/etc/lfmconnect/control.env` ja käynnistä ohjaussolmu uudelleen. Käynnistä päivitykset taas poistamalla rivi. Ilman niitä radiosolmut jäävät myös ilman tietoturvakorjauksia, joten älä jätä riviä paikalleen.
+- Päivitä vähintään kerran kuussa, jos uusi julkaisu on saatavilla, koska näiden radiosolmujen tietoturvakorjaukset tulevat vain tätä kautta.
+
+**Vanhempaan julkaisuun ei aina voi palata.** Silloin paluutie on ennen päivitystä tehty varmuuskopio.
+
+- **Julkaisussa 0.10.0** jokaisella käyttäjällä voi olla todennussovellus. Kun joku muu kuin ensimmäinen klusterin pääkäyttäjä on ottanut sen käyttöön, ohjaussolmussa ei voi palata julkaisuun 0.9.0 tai vanhempaan. Ne eivät myöskään tunne sääntöä, että käyttäjältä vaaditaan sovellus.
+- **Julkaisu 0.5.1** tuo radioiden ja niiden kanavien tiedot. Kun joku on tallentanut niitä, ohjaussolmussa ei voi palata julkaisuun 0.5.0 tai vanhempaan.
+- **Julkaisu 0.4.0** tuo puheaikarajat. Kun joku on asettanut sellaisen, ohjaussolmussa ei voi palata julkaisuun 0.3.0 tai vanhempaan. Puheenvuorot päättyvät silloin 1 minuuttiin, ellei pääkäyttäjä muuta rajaa, joten kerro päivystäjille ennen päivitystä.
+- **Julkaisu 0.3.0** tuo oikeat radioiden liitäntäkortit. Kun joku on lisännyt radiosolmun tai muuttanut radiota siinä, ohjaussolmussa ei voi palata julkaisuun 0.2.0 tai vanhempaan. Sen jälkeen jokainen radio tarvitsee liitäntäkortin, joten kerro radiosolmujen ylläpitäjälle ennen päivitystä.
+- **Julkaisu 0.1.2.** Kun joku on lisännyt TEST-puheryhmän tai papukaijan tai muuttanut käyttäjän oikeuksia, ohjaussolmussa ei voi enää palata julkaisuun 0.1.0 tai 0.1.1, koska ne eivät tunne näitä muutoksia. Niiden sivut eivät näytä versiota eivätkä ilmoitusta päivityksestä, joten pyydä päivystäjiä lataamaan sivu uudelleen, kun olet päivittänyt niistä.
+
+### Poista vanha GitHub-avain
+
+Ohjelma on ollut julkinen 23.12.2026 alkaen, joten palvelin ei tarvitse avainta (token) sen hakemiseen. Aiemmin asennetulla palvelimella voi vielä olla sellainen. **Poista se**, koska vanhentunut avain voi estää lataukset, ja verkkosivu varoittaa siitä 7 päivää ennen vanhenemista:
+
+```sh
+sudo docker logout ghcr.io
+sudo lfm-token-check
+```
+
+Toinen komento poistaa varoituksen. Poista sitten avain myös GitHubista, jos mikään muu ei käytä sitä.
+
+Vain vanhassa osoitteessa olevat julkaisut 0.4.0:aan asti tarvitsevat vielä avaimen. Säilytä se, jos sinun on ehkä palattava niihin.
+
+### Asenna palvelimen uusimmat komennot
+
+`lfm-update` vaihtaa vain ohjaussolmun ohjelman. Julkaisu 0.5.1 tuo komennon `lfm-token-check`, julkaisu 0.6.0 komennon `lfm-backup` ja julkaisu 0.9.0 komennon `lfm-update` versionumeron kanssa. Asenna palvelimen uusimmat komennot aina, kun olet päivittänyt johonkin näistä. Tee se myös uudella palvelimella:
+
+```sh
+sudo docker cp "$(sudo docker ps -qf name=control):/server/." /root/lfm-server
+sudo sh /root/lfm-server/install
+```
+
+## Varmuuskopioi
+
+Yksi komento tekee varmuuskopion ja näyttää kaikkien varmuuskopioiden tilan:
+
+```sh
+sudo lfm-backup
+```
+
+**Julkaisussa 0.5.1 ja sitä vanhemmissa komentoa ei ole.** Jos julkaisu on 0.6.0 tai uudempi mutta palvelin ei tunne komentoa, [asenna ensin palvelimen uusimmat komennot](#asenna-palvelimen-uusimmat-komennot).
+
+- **Mitä tallennetaan:** käynnissä oleva LFMconnect-ohjelma, sen asetukset ja kaikki tiedot, kuten käyttäjät, radiot ja klusterin yksityinen avain. Palvelimen GitHub-avainta ei tallenneta.
+- **10 uusinta varmuuskopiota säilyy** kansiossa `/var/backups/lfmconnect`. Kun yhdestoista on valmis, vanhin poistetaan.
+- **Ääni pysähtyy noin kymmenesosasekunniksi.** Kenenkään yhteys ei katkea, joten voit tehdä varmuuskopion milloin tahansa.
+- **Tilasta** näkyy, milloin kukin varmuuskopio on tehty, sen kansio, sen koko ja onko se ehjä vai vioittunut, ja lopuksi vapaa levytila. `sudo lfm-backup status` näyttää saman tekemättä varmuuskopiota.
+
+Tee varmuuskopio ennen jokaista päivitystä sekä käyttäjiin tai radiosolmuihin tehtyjen suurten muutosten jälkeen.
+
+**Kopioi varmuuskopiot pois palvelimelta.** Jos palvelin menetetään, nekin menetetään. Suorita tämä omalla tietokoneellasi Linuxissa, macOS:ssä tai Windowsin komentokehotteessa (ei PowerShellissä, joka voi vioittaa tiedoston) ja tallenna tiedosto salatulle levylle:
+
+```sh
+ssh lfmadmin@cn1.lfmconnect.example.com "sudo tar c -C /var/backups lfmconnect" > lfm-backups.tar
+```
+
+**Kuka tahansa, jolla on kopio, voisi esiintyä klusterinasi**, joten älä koskaan säilytä sitä salaamattomana. Säilytä myös täytetty asetustiedostosi.
+
+### Tee varmuuskopio julkaisussa 0.5.1 tai vanhemmassa
+
+Tämä pysäyttää ohjaussolmun hetkeksi, joten kerro ensin päivystäjille:
+
+```sh
+sudo systemctl stop lfm-control
+sudo sh -c 'umask 077; tar czf /root/lfm-backup.tar.gz -C /var/lib lfmconnect'
+sudo systemctl start lfm-control
+```
+
+Siirrä tiedosto salatulle levylle pois palvelimelta. Palauta se näin: pysäytä ohjaussolmu, siirrä `/var/lib/lfmconnect` sivuun, suorita tiedoston kansiossa `sudo tar xzpf lfm-backup.tar.gz -C /var/lib` ja käynnistä ohjaussolmu uudelleen samalla julkaisulla, jolla varmuuskopio tehtiin.
+
+## Palauta
+
+Nämä vaiheet koskevat komennolla `lfm-backup` tehtyjä varmuuskopioita. Jos palaat vanhaan tilaan samalla palvelimella, aloita vaiheesta 3. Varmuuskopiot ovat siellä jo.
+
+1. Asenna uusi palvelin samalla asetustiedostolla, jotta ohjaussolmun nimi säilyy. Varmista, että vanha palvelin on sammutettu. Älä koskaan käytä kahta kopiota samasta ohjaussolmusta.
+2. Kopioi `lfm-backups.tar` uudelle palvelimelle ja pura se:
+
+```sh
+scp lfm-backups.tar lfmadmin@cn1.lfmconnect.example.com:
+ssh lfmadmin@cn1.lfmconnect.example.com
+sudo tar xpf lfm-backups.tar -C /var/backups
+rm lfm-backups.tar
+```
+
+3. Siirry pääkäyttäjäksi (root), luettele varmuuskopiot ja siirry haluamasi varmuuskopion kansioon. Tässä nimi on esimerkki:
+
+```sh
+sudo -i
+ls /var/backups/lfmconnect
+cd /var/backups/lfmconnect/20261223-064833-v0.5.0
+```
+
+4. Tarkista varmuuskopio. Jatka vain, jos jokaisella rivillä lukee `OK`:
+
+```sh
+sha256sum -c SHA256SUMS
+```
+
+5. Pysäytä ohjaussolmu, laita varmuuskopio paikalleen ja käynnistä uudelleen:
+
+```sh
+systemctl stop lfm-control
+mv /var/lib/lfmconnect /var/lib/lfmconnect.old
+tar xzpf files.tar.gz -C / --numeric-owner var/lib/lfmconnect etc/lfmconnect
+docker load -i image.tar.gz
+systemctl start lfm-control
+```
+
+6. Jos palvelin on uusi, ohjaa DNS-tietueet siihen.
+7. Kun kaikki toimii, poista `/var/lib/lfmconnect.old`. Myös siinä on yksityinen avain.
+
+Varmuuskopion jälkeen tehdyt muutokset menetetään. Se koskee myös käytöstä poistettuja käyttäjiä, joten tarkista klusterin pääkäyttäjän kanssa, ettei kukaan ole saanut oikeuksiaan takaisin.
+
+Ohjelman, asetusten ja tietojen palauttaminen kopioidusta varmuuskopiosta on testattu testiympäristössä. Koko palautusta uudelle pilvipalvelimelle ei ole testattu, joten harjoittele sitä ennen kuin tarvitset sitä.
+
+## Jos jokin menee vikaan
+
+| Ongelma | Mitä tehdä |
+| --- | --- |
+| Verkkosivu ei avaudu, tai se näyttää varmennevirheen tai Cloudflaren virheen | Tarkista ensin molemmat nimet komennolla `nslookup` kuten vaiheessa 3. Vastauksena on oltava palvelimen oma osoite. Tarkista sitten TCP-portti 443 ja loki |
+| Varmennetta ei myönnetä | Verkkotunnuksen on osoitettava suoraan tähän palvelimeen eikä välityspalvelimeen, ja TCP-portin 443 on oltava auki kaikille |
+| Käyttäjät pääsevät sisään mutta eivät kuule mitään | Tarkista, että UDP-portti 8443 on auki. Jos palvelin on osoitteenmuunnoksen takana, aseta `LFM_PUBLIC_IP` |
+| Kaikissa radioissa lukee **Yhdistetty ilman UDP:tä** | Ne toimivat, mutta ääni pätkii herkemmin. Tarkista, että UDP-portti 8443 on auki myös palveluntarjoajan palomuurissa. Radiosolmut, joiden julkaisu on 0.7.2 tai vanhempi, näyttävät tämän aina |
+| Mihinkään radiosolmuun ei ole yhteyttä | Tarkista TCP-portti 8444 ja `LFM_NODE_HOST` ja se, ettei ohjaussolmun nimi ole välityspalvelimen takana |
+| Lokissa lukee tekstin sijasta `blob data` | Lisää komentoon `-a`: `sudo journalctl -a -u lfm-control`. Näin käy palvelimilla, jotka on asennettu version 0.1.0 asetustiedostolla |
+| Lokissa toistuu `unauthorized` tai `denied` | Tarkista rivin `LFM_IMAGE` osoite. Jos palvelimella on vanha GitHub-avain, [poista se](#poista-vanha-github-avain) |
+| Käyttöönottolinkki ei toimi | Jokaisella käynnistyksellä tehdään uusi linkki. Käytä uusinta ja tarkista, että tunneli on auki. Jos komento ei tulosta linkkiä, katso vaihe 5 |
+| Palvelimelle on ehkä murtauduttu | Pysäytä se, säilytä levy tutkimista varten ja kerro klusterin pääkäyttäjälle |
+
+## Suunnitteilla: kirjaa käyttäjä heti ulos
+
+Voit lopettaa kenen tahansa käyttäjän kirjautumisen ja katkaista hänen yhteytensä heti, esimerkiksi kun puhelin on kadonnut. Testiversiossa sen voi tehdä vain klusterin pääkäyttäjä kohdassa **Voimassa olevat kirjautumiset** sivulla **Hallinta**. Jos käyttäjä kertoo sinulle kadonneesta puhelimesta, ota heti yhteyttä klusterin pääkäyttäjään.
+
+## Suunnitteilla: useita ohjaussolmuja
+
+Useat ohjaussolmut toimivat yhdessä yhtenä klusterina, joten radioliikenne jatkuu, vaikka yksi niistä vikaantuu. Suositeltu määrä on kolme solmua eri paikoissa. Vähintään yhden pitäisi toimia laitteistolla, jota organisaatiosi hallitsee.
+
+Lisäät solmun asentamalla sen samalla tavalla ja lukemalla sen sormenjäljen eli lyhyen tunnistekoodin klusterin pääkäyttäjälle. Hän antaa sinulle liittymiskoodin ja hyväksyy solmun. Sen jälkeen uusi solmu kopioi klusterin tiedot, ennen kuin se ottaa vastaan käyttäjiä.

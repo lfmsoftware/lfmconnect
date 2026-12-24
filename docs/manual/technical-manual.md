@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/manual/technical-manual.md)
+
 # LFMconnect: technical manual
 
 Version 0.26 · 24 December 2026 · Kauto Huopio OH2LFM

@@ -1,3 +1,5 @@
+**English** | [Suomi](README.fi.md)
+
 # Radio node on an ESP32-S3: bench prototype
 
 This firmware makes a small ESP32-S3 board an LFMconnect radio node for one radio. The control node needs no changes. The [feasibility study](../../docs/design/esp32-s3-feasibility-study.md) tells why and what comes after.

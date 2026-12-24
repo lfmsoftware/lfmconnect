@@ -1,3 +1,5 @@
+**English** | [Suomi](fi/dependencies.md)
+
 # Dependencies and licences
 
 LFMconnect is under GPL-2.0-or-later, and everything below fits it. The one

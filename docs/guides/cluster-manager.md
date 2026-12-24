@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/guides/cluster-manager.md)
+
 # LFMconnect: cluster manager guide
 
 Version 0.18 · 24 December 2026 · Kauto Huopio OH2LFM

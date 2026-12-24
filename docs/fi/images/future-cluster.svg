@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="625" viewBox="0 0 1260 625">
+<!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+     SPDX-License-Identifier: GPL-2.0-or-later -->
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#4AA3FF"/></marker></defs>
+<rect width="1260" height="625" rx="20" fill="#0B1F3A"/>
+<text x="630" y="34" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#A9BBD3" text-anchor="middle">SUUNNITTEILLA, EI VIELÄ TEHTY</text>
+<text x="40" y="108" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFD21F" text-anchor="start">IHMISET</text>
+<text x="40" y="308" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFD21F" text-anchor="start">OHJAUS</text>
+<text x="40" y="508" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="700" fill="#FFD21F" text-anchor="start">RADIOPAIKAT</text>
+<rect x="200" y="210" width="1020" height="180" rx="16" fill="none" stroke="#4AA3FF" stroke-width="2"/>
+<text x="710" y="242" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#A9BBD3" text-anchor="middle">Yksi klusteri: mikä tahansa ohjaussolmu voi ottaa toisen tehtävät tai toimia yksin</text>
+<path d="M500 142C500 180 340 180 340 258" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<path d="M920 142C920 180 1080 180 1080 258" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<rect x="390" y="60" width="220" height="80" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="500.0" y="96.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Verkkosivu</text><text x="500.0" y="120.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">mikä tahansa uusi selain</text>
+<rect x="810" y="60" width="220" height="80" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="920.0" y="96.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Android-sovellus</text><text x="920.0" y="120.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">päivystyspääte taskussa</text>
+<rect x="230" y="262" width="220" height="96" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="340.0" y="306.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Ohjaussolmu A</text><text x="340.0" y="330.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">pilvessä</text>
+<rect x="600" y="262" width="220" height="96" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="710.0" y="306.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Ohjaussolmu B</text><text x="710.0" y="330.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">yhdessä paikassa</text>
+<rect x="970" y="262" width="220" height="96" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="1080.0" y="306.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Ohjaussolmu C</text><text x="1080.0" y="330.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">toisessa paikassa</text>
+<path d="M452 310H598" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<path d="M822 310H968" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="525" y="298" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#A9BBD3" text-anchor="middle">ajan tasalla</text>
+<text x="895" y="298" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#A9BBD3" text-anchor="middle">ajan tasalla</text>
+<path d="M340 360V466" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<path d="M710 360V466" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<path d="M1080 360V466" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<path d="M380 466C380 420 670 420 670 360" fill="none" stroke="#A9BBD3" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M750 466C750 420 1040 420 1040 360" fill="none" stroke="#A9BBD3" stroke-width="2" stroke-dasharray="7 6"/>
+<path d="M1040 466C1040 440 750 400 750 360" fill="none" stroke="#A9BBD3" stroke-width="2" stroke-dasharray="7 6"/>
+<rect x="230" y="470" width="220" height="80" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="340.0" y="506.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Radiosolmu 1</text><text x="340.0" y="530.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">radioineen</text>
+<rect x="600" y="470" width="220" height="80" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="710.0" y="506.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Radiosolmu 2</text><text x="710.0" y="530.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">radioineen</text>
+<rect x="970" y="470" width="220" height="80" rx="12" fill="#12294A" stroke="#2B4672" stroke-width="2"/><text x="1080.0" y="506.0" font-family="Inter, Arial, sans-serif" font-size="20" font-weight="700" fill="#F2F6FB" text-anchor="middle">Radiosolmu 3</text><text x="1080.0" y="530.0" font-family="Inter, Arial, sans-serif" font-size="15" font-weight="400" fill="#A9BBD3" text-anchor="middle">radioineen</text>
+<path d="M400 595H450" fill="none" stroke="#4AA3FF" stroke-width="3" marker-start="url(#a)" marker-end="url(#a)"/>
+<text x="462" y="600" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#A9BBD3" text-anchor="start">käytössä oleva yhteys</text>
+<path d="M680 595H730" fill="none" stroke="#A9BBD3" stroke-width="2" stroke-dasharray="7 6"/>
+<text x="742" y="600" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#A9BBD3" text-anchor="start">radiosolmun toinen yhteys, valmiina ottamaan tehtävän</text>
+</svg>

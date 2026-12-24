@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/guides/README.md)
+
 # User guides
 
 One guide for each role. They say what works in the test version and what is

@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/guides/control-node-admin.md)
+
 # LFMconnect: control node admin guide
 
 Version 0.22 · 24 December 2026 · Kauto Huopio OH2LFM

@@ -1,6 +1,8 @@
 <!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
      SPDX-License-Identifier: GPL-2.0-or-later -->
 
+**English** | [Suomi](README.fi.md)
+
 # Android app
 
 A mobile dispatcher terminal for Android 8 and newer. It signs in to a control

@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/design/radio-node-computer-considerations.md)
+
 # LFMconnect: radio node computer considerations
 
 Version 0.3 · Dec 22, 2026 · Kauto Huopio OH2LFM

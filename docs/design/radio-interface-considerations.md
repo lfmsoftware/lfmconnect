@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/design/radio-interface-considerations.md)
+
 # LFMconnect: radio interface considerations
 
 Version 0.9 · Dec 22, 2026 · Kauto Huopio OH2LFM

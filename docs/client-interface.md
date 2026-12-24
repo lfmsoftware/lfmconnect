@@ -1,3 +1,5 @@
+**English** | [Suomi](fi/client-interface.md)
+
 # Client interface
 
 How a client, such as the web dispatcher or a phone app, signs in, listens and

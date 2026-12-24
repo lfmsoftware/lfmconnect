@@ -1,3 +1,5 @@
+**English** | [Suomi](README.fi.md)
+
 # Installing a radio node
 
 Each release has two ready-made images. They contain everything the radio node
