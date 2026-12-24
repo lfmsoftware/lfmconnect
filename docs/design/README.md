@@ -9,6 +9,7 @@
 | [Radio interface considerations](radio-interface-considerations.md) | 0.9 | [PDF](<pdf/LFMconnect radio interface considerations v0.9.pdf>) |
 | [Radio node computer considerations](radio-node-computer-considerations.md) | 0.3 | [PDF](<pdf/LFMconnect radio node computer considerations v0.3.pdf>) |
 | [ESP32-S3 radio node feasibility study](esp32-s3-feasibility-study.md) | 0.1 | [PDF](<pdf/LFMconnect ESP32-S3 radio node feasibility study v0.1.pdf>) |
+| [Control node hardening](control-node-hardening.md) | 0.1 | [PDF](<pdf/LFMconnect control node hardening v0.1.pdf>) |
 
 When a document changes, update the Markdown and replace its PDF in the same
 commit. The PDF file name carries the version.
