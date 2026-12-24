@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="docs/images/banner.png" alt="LFMconnect: your radios, from anywhere. Listen, talk and manage radios over the network, from a web browser or an Android phone." width="100%">
+  <img src="docs/images/banner.png" alt="LFMconnect: Tactical radio networks, from anywhere. Listen, talk and manage radios over the network, from a web browser or an Android phone." width="100%">
 </h1>
 
 <p align="center">
