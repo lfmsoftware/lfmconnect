@@ -23,8 +23,11 @@ web browser or an Android phone.
 >   Builder RIM-Lite, has never been used with a real card. The
 >   [first test with a real radio](docs/first-radio-test.md) must be done on a
 >   dummy load.
+> - **The ready-made radio node images have not been tried on real computers**, only
+>   in virtual machines, and Wi-Fi only with a simulated chip.
 > - **Passkeys are missing.** Everyone signs in with a password, and managers
->   also with a one-time code.
+>   also with a one-time code. Other users can use one too, and a manager can
+>   require it.
 > - **You cannot reset a forgotten password yourself.** A cluster manager has to
 >   send a new invitation. There can be only one cluster manager, and nothing
 >   accepts the recovery key yet, so a manager who loses access cannot get back in.
@@ -32,6 +35,25 @@ web browser or an Android phone.
 > - **Nobody outside the project has reviewed its security.**
 >
 > The technical manual lists [what is missing](docs/manual/technical-manual.md#limits-and-plans).
+
+## Latest developments
+
+As of 24 December 2026, the newest release is
+[0.12.0](https://github.com/lfmsoftware/lfmconnect/releases/tag/v0.12.0).
+
+- **Raspberry Pi Zero 2 W and Wi-Fi.** The same memory card image now fits the
+  Raspberry Pi 4, 5 and Zero 2 W, and each of them can use
+  [Wi-Fi](deploy/node/README.md#wi-fi) instead of a cable.
+- **A radio node on a microcontroller.** Bench firmware for the
+  [ESP32-S3](firmware/esp32-s3/README.md), with a parts list and wiring. It works
+  with the control node as it is. It has run only in an emulator, so what comes next
+  is the first test on a real board.
+- **Authenticator apps for everyone.** Any user can protect their sign-in with one,
+  and a cluster manager can require it.
+- **Radio nodes behind NAT.** Their speech now travels over UDP, always started by
+  the node, so the site needs no open ports.
+- **Updating a control node with one command:**
+  [`sudo lfm-update 0.12.0`](deploy/control/README.md#updating).
 
 ## What it looks like
 
@@ -58,6 +80,7 @@ The radios in these pictures are simulated.
 | --- | --- | --- |
 | Control node | `lfm-control` | Signs users in, routes talkgroup audio, decides who may transmit, serves the web dispatcher |
 | Radio node | `lfm-node` | Sits next to one or more radios and handles their audio, PTT and squelch through radio interface cards |
+| Radio node on an ESP32-S3 | `firmware/esp32-s3/` | The same for one radio, on a microcontroller. A prototype for the bench only |
 | Android app | `android/` | A mobile dispatcher terminal: listen, talk and change channels |
 
 Some of what works in this version:
@@ -97,6 +120,8 @@ Other plans:
 - **Emergency cross-connect** between talkgroups, for a limited time and only by
   specially authorised people.
 - **An iPhone and iPad app.**
+- **An open LFMconnect board** with an ESP32-S3, a low-cost radio node for one radio.
+  It will be designed only after the bench prototype has worked with a real radio.
 - **More kinds of radios:** full-duplex repeaters, DMR and others.
 - **SIP**, to connect telephone systems.
 
@@ -113,7 +138,9 @@ make check   # linters and tests, before a pull request
 `make build-all` builds for x86-64 (such as the Dell Wyse 3040) and arm64
 (Raspberry Pi). Each program is one file that needs no other libraries.
 
-The Android app is built separately. See [android/README.md](android/README.md).
+The Android app and the ESP32-S3 firmware are built separately. See
+[android/README.md](android/README.md) and
+[firmware/esp32-s3/README.md](firmware/esp32-s3/README.md#build).
 
 ## Folders
 
@@ -125,6 +152,7 @@ The Android app is built separately. See [android/README.md](android/README.md).
 | `android/` | The Android app |
 | `deploy/control/` | Installing a control node (container) |
 | `deploy/node/` | Installing a radio node (Debian) |
+| `firmware/esp32-s3/` | The bench prototype of a radio node on an ESP32-S3 |
 | `docs/` | Technical manual, user guides and design documents |
 
 The [technical manual](docs/manual/technical-manual.md) explains how everything
@@ -150,5 +178,7 @@ details.
 
 This covers everything in this repository, unless a file says otherwise. The
 Gradle start scripts in `android/` are the work of others, under Apache-2.0.
+The source code of the ESP32-S3 firmware is under the same licence as the rest, but
+the finished firmware contains parts of others and can only be passed on under GPLv3.
 [Dependencies and licences](docs/dependencies.md) lists what our programs
 contain from others.
