@@ -7,6 +7,7 @@
 #
 #   an enrolment code      a text file with "enrol" in its name
 #   admin-password.txt     lets the user lfmadmin sign in with a keyboard
+#   lfmconnect-wifi.txt    name and password of a Wi-Fi network (Raspberry Pi)
 #
 # The installer uses it too, with the new disk at /data.
 set -u
@@ -20,16 +21,24 @@ mkdir -p $media
 for dev in $(lsblk -rnpo PATH,FSTYPE,PARTLABEL | awk '$2 == "vfat" && $3 != "lfm-esp" { print $1 }'); do
 	# Read-only first, so that other people's drives stay untouched.
 	mount -t vfat -o ro,nodev,nosuid,noexec "$dev" $media || continue
-	enrol='' password=''
+	enrol='' password='' wifi=''
 	for f in "$media"/*; do
 		[ -f "$f" ] || continue
 		[ "$(stat -c %s "$f")" -le 4096 ] || continue
 		case $(basename "$f" | tr '[:upper:]' '[:lower:]') in
 		*enrol*.txt) if tr -d '\357\273\277\r' <"$f" | grep -q '^ *lfm1\.'; then enrol=$f; fi ;;
 		admin-password*.txt) password=$f ;;
+		lfmconnect-wifi*.txt) [ ! -x /usr/lib/lfmconnect/take-wifi ] || wifi=$f ;;
 		esac
 	done
-	if [ -n "$enrol$password" ] && mount -o remount,rw $media; then
+	if [ -n "$wifi" ]; then
+		# It also fails when nobody has filled the file in.
+		if ! (umask 077 && /usr/lib/lfmconnect/take-wifi "$wifi" >/data/system/wifi.new); then
+			wifi=''
+			rm -f /data/system/wifi.new
+		fi
+	fi
+	if [ -n "$enrol$password$wifi" ] && mount -o remount,rw $media; then
 		if [ -n "$enrol" ]; then
 			tr -d '\357\273\277\r' <"$enrol" | grep -m1 '^ *lfm1\.' | tr -d ' \n' >/data/system/enrol.new
 			chown "$id" /data/system/enrol.new
@@ -46,6 +55,10 @@ for dev in $(lsblk -rnpo PATH,FSTYPE,PARTLABEL | awk '$2 == "vfat" && $3 != "lfm
 			else
 				echo "the administrator's password in $dev is shorter than 12 characters, so it was not used"
 			fi
+		fi
+		if [ -n "$wifi" ]; then
+			mv /data/system/wifi.new /data/system/wifi.conf && sync && rm "$wifi"
+			echo "took over the Wi-Fi settings from $dev"
 		fi
 	fi
 	umount $media

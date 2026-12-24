@@ -18,6 +18,12 @@ every node: it holds no code, password or name of any network.
   sign in as `lfmadmin`.
 - **A Raspberry Pi 4 needs a bootloader from 25 November 2022 or later** on its board,
   because older ones cannot choose between two systems. Every Raspberry Pi 5 has it.
+- **A Raspberry Pi Zero 2 W has no start program on its board.** It is the file
+  `bootcode.bin` on the drive LFMCONNECT.
+- **Wi-Fi** works only with the Raspberry Pi's own chip. `setup` reads
+  `lfmconnect-wifi.txt` and keeps in `/data/system/wifi.conf` the key that is made
+  from the password, not the password itself. The chip's power saving is off, because
+  it would break up speech.
 - **A new enrolment code** is taken from the drive LFMCONNECT or any USB stick when
   the node starts, from a file with `enrol` in its name.
 
@@ -48,8 +54,17 @@ needed for them**. Make one at least once a month.
 
 Set `LFM_NODE_UPDATES` to nothing on the control node to stop all updates.
 
-The boot loader on a PC, and the firmware on the Raspberry Pi 5's board, are not
-updated.
+The boot loader on a PC, the firmware on the Raspberry Pi 5's board, and
+`bootcode.bin` of the Zero 2 W are not updated.
+
+On a Raspberry Pi, `autoboot.txt` names the system that starts, and it changes only
+when a new version is kept. The first start of a new version is asked from the
+firmware for one time only: with *tryboot* on the Raspberry Pi 4 and 5, and with the
+partition's number on the Zero 2 W, where
+[tryboot has been seen not to work](https://github.com/symmatree/dotfiles-symm/pull/69).
+The number is forgotten in a power cut and in an ordinary restart, but not when the
+hardware watchdog restarts a computer that hangs. That is why the updater goes back if
+a version starts a second time during its trial.
 
 ## The key for updates
 
@@ -145,5 +160,8 @@ Only real hardware can show these:
 - what the Raspberry Pi's own firmware does: the first start, the start of a new
   version, and going back. Linux from the card has been started only in an emulated
   Raspberry Pi 3, which skips the firmware
+- on a Raspberry Pi Zero 2 W, all of it: also its Wi-Fi chip, the speed of its
+  processor, and sound through its USB port. Joining a Wi-Fi network has been tried
+  only with a simulated chip
 - the hardware watchdog of each computer, and coming back after a power cut
 - sound from a USB card under Linux on these computers

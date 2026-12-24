@@ -1,0 +1,40 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Reads a Wi-Fi network's name, password and country from the file that a person
+# wrote, and prints the settings for wpa_supplicant. setup uses it.
+#   take-wifi FILE
+# It fails without a message if the file has not been filled in.
+set -eu
+file=${1:?the file}
+value() { # value NAME, from a line such as "name = My network"
+	tr -d '\357\273\277\r' <"$file" |
+		sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" | head -n 1 | sed 's/[[:space:]]*$//'
+}
+refuse() { echo "the Wi-Fi settings were not used: $1" >&2 && exit 1; }
+
+name=$(value name) password=$(value password)
+country=$(value country | tr '[:lower:]' '[:upper:]')
+[ -n "$name" ] || exit 1
+[ "$(printf %s "$name" | wc -c)" -le 32 ] || refuse "the name is longer than 32 characters"
+echo "$country" | grep -qxE '[A-Z]{2}' || refuse "the country must have two letters, such as FI"
+if printf %s "$password" | grep -qxE '[0-9A-Fa-f]{64}'; then
+	psk=$password
+else
+	# Kept only in the form that the network itself uses, which is not readable.
+	psk=$(printf '%s\n' "$password" | wpa_passphrase "$name" 2>/dev/null | sed -n 's/^[[:space:]]*psk=//p')
+	[ -n "$psk" ] || refuse "the password must have 8 to 63 ordinary characters"
+fi
+# The name in hexadecimal, so that no character in it has a meaning here.
+# scan_ssid also finds a network that hides its name.
+cat <<CONF
+country=$country
+network={
+	ssid=$(printf %s "$name" | od -An -v -tx1 | tr -d ' \n')
+	scan_ssid=1
+	key_mgmt=WPA-PSK
+	proto=RSN
+	psk=$psk
+}
+CONF

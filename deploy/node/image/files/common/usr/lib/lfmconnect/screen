@@ -10,6 +10,16 @@ while :; do
 	update=$(cat /run/lfmconnect/update 2>/dev/null)
 	if [ -e /data/node/update/linked ]; then
 		state='Connected to the control node. Everything is fine.'
+	elif [ -z "$address" ] && [ -e /data/system/wifi.conf ] && [ -e /sys/class/net/wifi0 ]; then
+		if iw dev wifi0 link 2>/dev/null | grep -q '^Connected'; then
+			state='Joined the Wi-Fi network. Waiting for an address...'
+		else
+			state='No connection to the Wi-Fi network. If this stays, copy a new
+  lfmconnect-wifi.txt with the right name and password to the memory card.'
+		fi
+	elif [ -z "$address" ] && [ -e /sys/class/net/wifi0 ]; then
+		state='No network. Connect a network cable, or give the Wi-Fi settings in the
+  file lfmconnect-wifi.txt on the memory card.'
 	elif [ -z "$address" ]; then
 		state='No network. Check the network cable.'
 	elif [ -e /data/node/enrol.txt ]; then
@@ -39,7 +49,7 @@ while :; do
 		echo "  Address: ${address:-none}"
 		echo
 		echo "Latest messages:"
-		journalctl -t lfm-node -t setup -t updater -n 8 -o cat --no-pager 2>/dev/null |
+		journalctl -t lfm-node -t setup -t updater -t wifi -n 8 -o cat --no-pager 2>/dev/null |
 			sed 's/time=[^ ]* //' | tr -cd '[:print:]\n' | cut -c1-110
 	)
 	if [ "$text" != "$shown" ]; then

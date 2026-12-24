@@ -8,7 +8,7 @@
 #   deploy/node/image/build.sh pc|rpi VERSION CERTIFICATE
 #
 #   pc    USB stick that installs x86-64 computers with UEFI
-#   rpi   memory card for the Raspberry Pi 4 and 5
+#   rpi   memory card for the Raspberry Pi 4, 5 and Zero 2 W
 #
 # CERTIFICATE belongs to the key that signs updates. Nodes installed from the
 # image accept only updates signed with that key. The key itself is not needed
@@ -38,7 +38,7 @@ packages=$packages,nftables,netbase,ca-certificates,openssl,rauc,rauc-service,fd
 packages=$packages,sudo,iproute2,iputils-ping,usbutils,alsa-utils,procps,less
 case $platform in
 pc) packages=$packages,linux-image-amd64,firmware-realtek,intel-microcode,amd64-microcode,grub-common,shim-signed,grub-efi-amd64-signed ;;
-rpi) packages=$packages,linux-image-rpi-v8,raspi-firmware ;;
+rpi) packages=$packages,linux-image-rpi-v8,raspi-firmware,firmware-brcm80211,wireless-regdb,wpasupplicant,iw ;;
 esac
 
 # DEBIAN_MIRROR replaces Debian's own server.
@@ -87,6 +87,11 @@ chroot "$root" systemctl enable systemd-networkd systemd-resolved systemd-timesy
 	data.mount lfm-setup lfm-boot lfm-screen lfm-node \
 	lfm-update-install.path lfm-update-restart.path
 [ "$platform" != pc ] || chroot "$root" systemctl enable efi.mount
+if [ "$platform" = rpi ]; then
+	chroot "$root" systemctl enable lfm-wifi
+	# Debian's own service would only wait for a program that is not here.
+	chroot "$root" systemctl mask wpa_supplicant.service >/dev/null
+fi
 # Updates come as whole images, so the parts are never updated one by one.
 chroot "$root" systemctl mask getty@tty1.service apt-daily.timer apt-daily-upgrade.timer \
 	dpkg-db-backup.timer e2scrub_all.timer fstrim.timer systemd-firstboot.service ldconfig.service >/dev/null
@@ -95,10 +100,19 @@ chroot "$root" systemctl mask getty@tty1.service apt-daily.timer apt-daily-upgra
 # Drivers that a radio node has no use for.
 kernel=$(basename "$(echo "$root"/usr/lib/modules/*)")
 (cd "$root/usr/lib/modules/$kernel/kernel/drivers" &&
-	rm -rf media infiniband isdn iio staging bluetooth net/wireless \
+	rm -rf media infiniband isdn iio staging bluetooth \
 		gpu/drm/amd gpu/drm/nouveau gpu/drm/radeon gpu/drm/xe gpu/drm/i915 \
 		net/ethernet/mellanox net/ethernet/chelsio net/ethernet/qlogic net/ethernet/netronome \
 		scsi/lpfc scsi/qla2xxx scsi/qla4xxx scsi/bfa)
+# The Raspberry Pi's own Wi-Fi is the only one in use.
+wireless=$root/usr/lib/modules/$kernel/kernel/drivers/net/wireless
+if [ "$platform" = rpi ]; then
+	find "$wireless" -mindepth 1 -maxdepth 1 ! -name broadcom -exec rm -rf {} +
+	find "$wireless/broadcom" -mindepth 1 -maxdepth 1 ! -name brcm80211 -exec rm -rf {} +
+	find "$root/usr/lib/firmware/brcm" "$root/usr/lib/firmware/cypress" ! -type d ! -name '*mac434[35]*' -delete
+else
+	rm -rf "$wireless"
+fi
 rm -rf "${root:?}"/usr/lib/firmware/rtw8* "${root:?}"/usr/lib/firmware/rtlwifi "${root:?}"/usr/lib/firmware/rtl_bt
 chroot "$root" depmod "$kernel"
 # Raspberry Pi's package would copy the boot files to a partition of its own.

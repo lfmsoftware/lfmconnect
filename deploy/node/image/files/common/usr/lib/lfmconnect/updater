@@ -38,11 +38,11 @@ keep() {
 	rauc status mark-good booted
 	/usr/lib/lfmconnect/keep-slot "$slot"
 	save "$LFM_IMAGE_VERSION" "$state/confirmed-$slot"
-	rm -f "$state/pending" "$state/installed" "$state/attempted"
+	rm -f "$state/pending" "$state/installed" "$state/attempted" "$state/tried"
 }
 failed() { # failed VERSION
 	save "$1 $(date +%s)" "$state/failed"
-	rm -f "$state/pending" "$state/installed" "$state/attempted"
+	rm -f "$state/pending" "$state/installed" "$state/attempted" "$state/tried"
 	say failed "$1"
 }
 
@@ -53,6 +53,20 @@ boot)
 	other=B
 	[ "$slot" = B ] && other=A
 	if [ -n "$pending" ] && [ "$pending" = "$LFM_IMAGE_VERSION" ] && [ -f "$state/confirmed-$other" ]; then
+		if [ "$LFM_PLATFORM" = rpi ]; then
+			# When the hardware watchdog restarts a Raspberry Pi Zero 2 W that
+			# hangs, it starts the same version again, so this goes back.
+			# A power cut in keep, above, can also lead here. The mark is
+			# removed first, so that the version then gets a new trial.
+			if [ -f "$state/tried" ]; then
+				echo "version $LFM_IMAGE_VERSION stopped during its trial; going back"
+				rm "$state/tried"
+				save "$LFM_IMAGE_VERSION" "$state/attempted"
+				/usr/lib/lfmconnect/restart-into-old
+				exit 0
+			fi
+			save "$LFM_IMAGE_VERSION" "$state/tried"
+		fi
 		echo "version $LFM_IMAGE_VERSION is on trial"
 		say trial "$LFM_IMAGE_VERSION"
 		systemctl start --no-block lfm-update-trial.service
@@ -118,7 +132,7 @@ install)
 	fi
 	other=B
 	[ "$slot" = B ] && other=A
-	rm -f "$state/confirmed-$other" "$state/installed" "$state/attempted" "$state/failed"
+	rm -f "$state/confirmed-$other" "$state/installed" "$state/attempted" "$state/tried" "$state/failed"
 	# With this written first, a power cut after RAUC has finished still
 	# counts as a trial.
 	save "$version" "$state/pending"

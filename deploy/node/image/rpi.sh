@@ -2,10 +2,10 @@
 # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Part of build.sh: makes the memory card for the Raspberry Pi 4 and 5. The
-# partitions are:
+# Part of build.sh: makes the memory card for the Raspberry Pi 4, 5 and Zero 2 W.
+# The partitions are:
 #
-#   1  LFMCONNECT  autoboot.txt, and the enrolment code from the user
+#   1  LFMCONNECT  bootcode.bin, autoboot.txt, and the files from the user
 #   2  boot A      kernel and firmware
 #   3  boot B
 #   5  system A
@@ -18,10 +18,15 @@ root=${1:?} work=${2:?} kernel=${3:?}
 mkdir "$work/boot" "$work/drive"
 cp "$root/boot/vmlinuz-$kernel" "$work/boot/kernel8.img"
 cp "$root/boot/initrd.img-$kernel" "$work/boot/initramfs8"
-# The Raspberry Pi 4 needs these. The 5 has its firmware on the board.
-cp "$root"/usr/lib/raspi-firmware/start4*.elf "$root"/usr/lib/raspi-firmware/fixup4*.dat "$root"/usr/lib/raspi-firmware/LICENCE.broadcom "$work/boot/"
+# The Raspberry Pi 4 needs start4 and fixup4, and the Zero 2 W the ones without a
+# number. The 5 has its firmware on the board.
+firmware=$root/usr/lib/raspi-firmware
+cp "$firmware"/start4*.elf "$firmware"/fixup4*.dat "$firmware/start.elf" "$firmware/fixup.dat" "$firmware/LICENCE.broadcom" "$work/boot/"
+# The Zero 2 W has no start program on its board, so it is on the first partition,
+# which updates do not touch.
+cp "$firmware/bootcode.bin" "$work/drive/"
 boards=$root/usr/lib/modules/$kernel/dtb
-cp "$boards"/broadcom/bcm2711*.dtb "$boards"/broadcom/bcm2712*.dtb "$work/boot/"
+cp "$boards"/broadcom/bcm2711*.dtb "$boards"/broadcom/bcm2712*.dtb "$boards"/broadcom/bcm2710-rpi-zero-2*.dtb "$work/boot/"
 cp -r "$boards/overlays" "$work/boot/"
 cp "$here/card/config.txt" "$work/boot/"
 sh "$root/usr/lib/lfmconnect/cmdline" A >"$work/boot/cmdline.txt"
@@ -34,7 +39,9 @@ mkfs.vfat -F 32 -n LFM-BOOT "$work/bundle/boot.img" >/dev/null
 mcopy -s -i "$work/bundle/boot.img" "$work"/boot/* ::
 
 sh "$root/usr/lib/lfmconnect/autoboot" A >"$work/drive/autoboot.txt"
-sed '/^# SPDX/d; s/$/\r/' "$here/card/README.txt" >"$work/drive/README.txt"
+for text in README.txt lfmconnect-wifi.txt; do
+	sed '/^# SPDX/d; s/$/\r/' "$here/card/$text" >"$work/drive/$text"
+done
 truncate -s 64M "$work/fat"
 mkfs.vfat -F 32 -n LFMCONNECT "$work/fat" >/dev/null
 mcopy -i "$work/fat" "$work"/drive/* ::
