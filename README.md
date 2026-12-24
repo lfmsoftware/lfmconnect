@@ -3,6 +3,10 @@
 </h1>
 
 <p align="center">
+  <b>English</b> · <a href="README.fi.md">Suomi</a>
+</p>
+
+<p align="center">
   <a href="docs/test-setup.md"><b>Try it without a radio</b></a> ·
   <a href="docs/guides/README.md">User guides</a> ·
   <a href="docs/manual/technical-manual.md">Technical manual</a> ·

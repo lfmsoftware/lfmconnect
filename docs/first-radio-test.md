@@ -1,3 +1,5 @@
+**English** | [Suomi](fi/first-radio-test.md)
+
 # First test with a real radio
 
 Version 0.4 · 22 December 2026 · Kauto Huopio OH2LFM

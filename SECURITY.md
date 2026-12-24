@@ -1,3 +1,5 @@
+**English** | [Suomi](SECURITY.fi.md)
+
 # Reporting a security problem
 
 LFMconnect controls real transmitters, so please tell us about a weakness before

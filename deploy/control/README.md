@@ -1,3 +1,5 @@
+**English** | [Suomi](README.fi.md)
+
 # Installing a control node on a cloud server
 
 This turns a new Debian 13 server into a control node: operating system

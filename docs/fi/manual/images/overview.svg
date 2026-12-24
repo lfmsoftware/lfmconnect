@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="560" viewBox="0 0 1080 560">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1F5FA8"/></marker></defs>
+<rect width="100%" height="100%" fill="#fff"/>
+<rect x="20" y="70" width="180" height="80" rx="6" fill="#EEF3F9" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="110" y="105" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Verkkosivu</text>
+<text x="110" y="128" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#5A6472" text-anchor="middle">päivystäjän selaimessa</text>
+<rect x="20" y="210" width="180" height="80" rx="6" fill="#EEF3F9" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="110" y="245" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Android-sovellus</text>
+<text x="110" y="268" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#5A6472" text-anchor="middle">Go-kielinen ydin</text>
+<rect x="20" y="430" width="180" height="80" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="110" y="463" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Käyttöönotto</text>
+<text x="110" y="486" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#5A6472" text-anchor="middle">kerran, SSH:n kautta</text>
+<rect x="400" y="30" width="300" height="500" rx="10" fill="#EEF3F9" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="550" y="58" font-family="DejaVu Sans, Arial, sans-serif" font-size="16" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Ohjaussolmu: lfm-control</text>
+<rect x="420" y="80" width="260" height="66" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="550" y="108" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Verkko-osoite</text>
+<text x="550" y="129" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">sivut, kirjautuminen, jatkuva yhteys</text>
+<rect x="420" y="170" width="260" height="66" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="550" y="198" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Ääniportti</text>
+<text x="550" y="219" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">yksi UDP-portti kaikille</text>
+<rect x="420" y="260" width="260" height="66" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="550" y="288" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Jakaja</text>
+<text x="550" y="309" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">puhumisen säännöt, äänen jakelu</text>
+<rect x="420" y="350" width="260" height="66" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="550" y="378" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Tallennus</text>
+<text x="550" y="399" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">allekirjoitettu muutosloki, tapahtumaloki</text>
+<rect x="420" y="440" width="260" height="66" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="550" y="468" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Käyttöönotto-ohjelma</text>
+<text x="550" y="489" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">kunnes klusteri on perustettu</text>
+<line x1="200" y1="105" x2="418" y2="105" stroke="#1F5FA8" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="309" y="96" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B1F3A" text-anchor="middle">HTTPS + WebSocket</text>
+<text x="309" y="122" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">TCP 443</text>
+<line x1="200" y1="232" x2="418" y2="130" stroke="#1F5FA8" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="200" y1="140" x2="418" y2="192" stroke="#1F5FA8" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="200" y1="258" x2="418" y2="214" stroke="#1F5FA8" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="300" y="262" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B1F3A" text-anchor="middle">Opus-ääni</text>
+<text x="300" y="279" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">UDP 8443</text>
+<line x1="200" y1="470" x2="418" y2="470" stroke="#1F5FA8" stroke-width="2" marker-end="url(#a)"/>
+<text x="309" y="461" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B1F3A" text-anchor="middle">HTTP, vain paikallisesti</text>
+<text x="309" y="487" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">TCP 8445</text>
+<rect x="870" y="200" width="190" height="150" rx="6" fill="#EEF3F9" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="965" y="228" font-family="DejaVu Sans, Arial, sans-serif" font-size="14" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Radiosolmu: lfm-node</text>
+<rect x="885" y="244" width="160" height="40" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="965" y="269" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#0B1F3A" text-anchor="middle">Lähetyksen suojat</text>
+<rect x="885" y="296" width="160" height="40" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="965" y="321" font-family="DejaVu Sans, Arial, sans-serif" font-size="13" fill="#0B1F3A" text-anchor="middle">Korttien ajurit</text>
+<line x1="870" y1="293" x2="682" y2="293" stroke="#1F5FA8" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="776" y="264" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B1F3A" text-anchor="middle">WebSocketit ja UDP</text>
+<text x="776" y="281" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B1F3A" text-anchor="middle">käynnistys, ohjaus, ääni</text>
+<text x="776" y="311" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">TCP 8444, UDP 8443</text>
+<rect x="870" y="420" width="190" height="70" rx="6" fill="#fff" stroke="#0B1F3A" stroke-width="1.5"/>
+<text x="965" y="450" font-family="DejaVu Sans, Arial, sans-serif" font-size="15" fill="#0B1F3A" text-anchor="middle" font-weight="bold">Radiot</text>
+<text x="965" y="472" font-family="DejaVu Sans, Arial, sans-serif" font-size="11" fill="#5A6472" text-anchor="middle">yksi tai useampi, omat kortit</text>
+<line x1="965" y1="350" x2="965" y2="418" stroke="#1F5FA8" stroke-width="2" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="955" y="390" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#0B1F3A" text-anchor="end">ääni, PTT, kohinasalpa</text>
+<text x="776" y="336" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">aina solmu yhdistää</text>
+<text x="776" y="352" font-family="DejaVu Sans, Arial, sans-serif" font-size="12" fill="#5A6472" text-anchor="middle">ohjaussolmuun</text>
+</svg>

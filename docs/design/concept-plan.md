@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/design/concept-plan.md)
+
 # LFMconnect: high-level concept plan (draft)
 
 Version 0.32 · Dec 22, 2026 · Kauto Huopio OH2LFM

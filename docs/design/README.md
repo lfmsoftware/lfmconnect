@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/design/README.md)
+
 # Design documents
 
 | Document | Version | A4 document |

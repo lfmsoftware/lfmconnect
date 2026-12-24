@@ -1,3 +1,5 @@
+**English** | [Suomi](README.fi.md)
+
 # Updates for radio nodes
 
 The release workflow puts the signed update files here before it builds the

@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/design/esp32-s3-feasibility-study.md)
+
 # LFMconnect: ESP32-S3 radio node feasibility study
 
 Version 0.1 · Dec 24, 2026 · Kauto Huopio OH2LFM

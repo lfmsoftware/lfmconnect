@@ -1,3 +1,5 @@
+**English** | [Suomi](README.fi.md)
+
 # Radio node images
 
 [Installing a radio node](../README.md) tells how to use the images. This page

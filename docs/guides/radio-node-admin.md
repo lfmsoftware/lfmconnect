@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/guides/radio-node-admin.md)
+
 # LFMconnect: radio node admin guide
 
 Version 0.14 · 24 December 2026 · Kauto Huopio OH2LFM

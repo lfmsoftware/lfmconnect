@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/guides/dispatcher.md)
+
 # LFMconnect: dispatcher guide
 
 Version 0.23 · 24 December 2026 · Kauto Huopio OH2LFM

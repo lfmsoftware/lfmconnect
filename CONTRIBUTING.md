@@ -1,3 +1,5 @@
+**English** | [Suomi](CONTRIBUTING.fi.md)
+
 # Contributing to LFMconnect
 
 ## Workflow

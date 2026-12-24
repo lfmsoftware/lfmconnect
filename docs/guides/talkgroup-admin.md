@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/guides/talkgroup-admin.md)
+
 # LFMconnect: talkgroup admin guide
 
 Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
