@@ -79,10 +79,23 @@ type User struct {
 	Networks     []string `json:"networks"`
 	Grants       []Grant  `json:"grants"`
 	Disabled     bool     `json:"disabled,omitempty"`
+	// RequireAuthenticator is set when a manager has decided that the user must
+	// use an authenticator app. Users with management rights always must.
+	RequireAuthenticator bool `json:"requireAuthenticator,omitempty"`
 	// InviteHash is the SHA-256 of an unused invitation.
 	InviteHash    []byte    `json:"inviteHash,omitempty"`
 	InviteExpires time.Time `json:"inviteExpires,omitzero"`
 }
+
+// MustUseAuthenticator reports whether the user may not sign in with a password
+// only.
+func (u User) MustUseAuthenticator() bool {
+	return u.RequireAuthenticator || slices.ContainsFunc(u.Grants, func(g Grant) bool { return g.Right.Management() })
+}
+
+// LacksAuthenticator reports whether the user must set up an authenticator app
+// before anything else.
+func (u User) LacksAuthenticator() bool { return u.MustUseAuthenticator() && len(u.TOTPSecret) == 0 }
 
 // Talkgroup is a named group of radios and users that hear each other.
 type Talkgroup struct {
@@ -238,6 +251,8 @@ type Change struct {
 	SetTalkgroupLimit *TalkLimit `json:"setTalkgroupLimit,omitempty"`
 	SetRadioLimit     *TalkLimit `json:"setRadioLimit,omitempty"`
 	SetDetails        *Details   `json:"setDetails,omitempty"`
+
+	SetAuthenticator *Authenticator `json:"setAuthenticator,omitempty"`
 }
 
 // Founded creates the cluster and its first manager.
@@ -252,7 +267,14 @@ type Accept struct {
 	PasswordHash string `json:"passwordHash"`
 }
 
-// Invite lets a user choose a new password. It ends the current one.
+// Authenticator saves the secret that a user's authenticator app has.
+type Authenticator struct {
+	User   string `json:"user"`
+	Secret []byte `json:"secret"`
+}
+
+// Invite lets a user choose a new password. It ends the current one, and the
+// authenticator app has to be set up again.
 type Invite struct {
 	User      string    `json:"user"`
 	TokenHash []byte    `json:"tokenHash"`
@@ -272,6 +294,8 @@ type Access struct {
 	RHA68Handle string   `json:"rha68Handle,omitempty"`
 	Networks    []string `json:"networks"`
 	Grants      []Grant  `json:"grants"`
+	// RequireAuthenticator is missing when the rule stays as it is.
+	RequireAuthenticator *bool `json:"requireAuthenticator,omitempty"`
 }
 
 // Parrot adds a parrot to a talkgroup or removes it.
@@ -364,7 +388,17 @@ func (s *State) apply(c Change) (*State, error) {
 		if !ok {
 			return nil, errors.New("no such user")
 		}
-		u.PasswordHash, u.InviteHash, u.InviteExpires = "", c.Reinvite.TokenHash, c.Reinvite.Expires
+		u.PasswordHash, u.TOTPSecret, u.InviteHash, u.InviteExpires = "", nil, c.Reinvite.TokenHash, c.Reinvite.Expires
+		n.Users[u.ID] = u
+	case c.SetAuthenticator != nil:
+		u, ok := n.Users[c.SetAuthenticator.User]
+		if !ok {
+			return nil, errors.New("no such user")
+		}
+		if len(u.TOTPSecret) > 0 || len(c.SetAuthenticator.Secret) == 0 {
+			return nil, errors.New("the authenticator app has already been set up")
+		}
+		u.TOTPSecret = c.SetAuthenticator.Secret
 		n.Users[u.ID] = u
 	case c.AddTalkgroup != nil:
 		return n, n.addTalkgroup(*c.AddTalkgroup)
@@ -507,6 +541,9 @@ func (s *State) setAccess(a Access) error {
 		return errors.New("no such user")
 	}
 	u.Callsign, u.RHA68Handle, u.Networks = a.Callsign, a.RHA68Handle, a.Networks
+	if a.RequireAuthenticator != nil {
+		u.RequireAuthenticator = *a.RequireAuthenticator
+	}
 	var grants []Grant
 	for _, g := range u.Grants {
 		if g.Right.Management() {

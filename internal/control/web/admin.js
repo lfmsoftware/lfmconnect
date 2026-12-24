@@ -46,7 +46,7 @@ function showCode(r) {
 
 function showInvite(name, token) {
   result(el('h2', {}, `Invitation for ${name}`),
-    el('p', {}, 'Send this link to the user. It works once, for 7 days, and lets them choose a password.'),
+    el('p', {}, 'Send this link to the user. It works once, for 7 days, and lets them choose a password and set up an authenticator app.'),
     el('textarea', { readOnly: true, value: `${location.origin}/#invite=${token}`, ariaLabel: 'Invitation link' }));
 }
 
@@ -102,7 +102,7 @@ function draw(d) {
     onSubmit(tgForm, async (v) => { await api('POST', '/api/admin/talkgroups', v); await showAdmin(); });
     parts.push(el('p'), tgForm);
 
-    parts.push(el('h3', {}, 'Users'), table(['Handle', 'Name', 'Email', 'Phone', 'Networks', 'State', ''], d.users.map((u) => {
+    parts.push(el('h3', {}, 'Users'), table(['Handle', 'Name', 'Email', 'Phone', 'Networks', 'Authenticator app', 'State', ''], d.users.map((u) => {
       const button = el('button', { type: 'button' }, u.disabled ? 'Enable' : 'Disable');
       button.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/users/disable', { user: u.id, disabled: !u.disabled });
@@ -112,7 +112,7 @@ function draw(d) {
       invite.addEventListener('click', () => {
         if (!invite.dataset.sure && !u.invited) {
           invite.dataset.sure = '1';
-          invite.textContent = 'End the current password?';
+          invite.textContent = u.authenticator ? 'End the password and authenticator app?' : 'End the current password?';
           return;
         }
         run(async () => {
@@ -124,7 +124,7 @@ function draw(d) {
       const access = el('button', { type: 'button', ariaLabel: `Change the access of ${u.handle}` }, 'Change access');
       access.addEventListener('click', () => { say(''); result(accessForm(d, u)); });
       const buttons = el('div', { className: 'buttons' }, access, u.self ? null : button, u.self || u.disabled ? null : invite);
-      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active', buttons];
+      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), appState(u), u.disabled ? 'Disabled' : u.invited ? 'Invited' : 'Active', buttons];
     })));
     parts.push(el('p'), userForm(d));
 
@@ -432,6 +432,23 @@ async function follow(n, r, form, live, meter) {
   if (form.isConnected && document.hidden) document.addEventListener('visibilitychange', () => follow(n, r, form, live, meter), { once: true });
 }
 
+// authenticatorField decides whether the user may sign in with a password only.
+function authenticatorField(u) {
+  const manager = u.grants.some((g) => ['cluster_manager', 'radio_node_manager'].includes(g.right));
+  const box = check('Must use an authenticator app to sign in', 'requireAuthenticator', u.requireAuthenticator);
+  box.querySelector('input').disabled = manager;
+  const effect = manager ? 'Always required for a user with management rights.'
+    : `Strongly recommended for every role. Without the tick, the user is only advised to use one.${
+      u.id && !u.authenticator ? ' If you tick it now, the user is signed out at once and sets up the app when they next sign in on the web page.' : ''}`;
+  return [box, el('p', { className: 'dim' }, effect)];
+}
+
+// ruleOf leaves the rule out where the form cannot change it.
+const ruleOf = (form) => {
+  const box = form.elements.requireAuthenticator;
+  return box.disabled ? {} : { requireAuthenticator: box.checked };
+};
+
 // accessFields asks what a user may use. With a user, it shows their access now.
 function accessFields(d, u = { networks: [], grants: [] }) {
   const grants = u.grants.filter((g) => ['listen', 'talk', 'channel'].includes(g.right));
@@ -455,8 +472,13 @@ function accessFields(d, u = { networks: [], grants: [] }) {
     el('label', {}, 'Where ', select('scope', grants[0]?.scope, [
       option('All talkgroups of the chosen network types', 'cluster'),
       ...d.talkgroups.map((t) => option(`Only ${t.name} (${t.network})`, `talkgroup:${t.id}`))])),
+    ...authenticatorField(u),
   ];
 }
+
+// appState tells whether a user has an authenticator app, and must have one.
+const appState = (u) => (u.authenticator ? u.requireAuthenticator ? 'In use, required' : 'In use'
+  : u.requireAuthenticator ? 'Required, not set up yet' : 'Not in use');
 
 function accessForm(d, u) {
   const cancel = el('button', { type: 'button' }, 'Cancel');
@@ -465,7 +487,7 @@ function accessForm(d, u) {
     el('p', { className: 'dim' }, 'Management rights stay as they are.'), ...accessFields(d, u),
     el('div', { className: 'buttons' }, el('button', { className: 'primary' }, 'Save access'), cancel));
   onSubmit(form, async (v) => {
-    await api('POST', '/api/admin/users/access', { ...v, user: u.id, networks: new FormData(form).getAll('networks') });
+    await api('POST', '/api/admin/users/access', { ...v, ...ruleOf(form), user: u.id, networks: new FormData(form).getAll('networks') });
     $('result').hidden = true;
     await showAdmin();
   });
@@ -482,7 +504,7 @@ function userForm(d) {
     el('button', { className: 'primary' }, 'Add and make an invitation'));
   onSubmit(form, async (v) => {
     v.networks = new FormData(form).getAll('networks');
-    const r = await api('POST', '/api/admin/users', v);
+    const r = await api('POST', '/api/admin/users', { ...v, ...ruleOf(form) });
     await showAdmin();
     showInvite(v.name, r.invite);
   });

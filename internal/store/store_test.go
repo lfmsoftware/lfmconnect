@@ -270,6 +270,42 @@ func TestChangesFromV013StillWork(t *testing.T) {
 	}
 }
 
+func TestAuthenticatorRules(t *testing.T) {
+	s := founded(t, t.TempDir())
+	yes, no := true, false
+	access := func(rule *bool) Change {
+		return Change{SetAccess: &Access{User: "anna", Networks: []string{NetworkTEST}, RequireAuthenticator: rule}}
+	}
+	commit(t, s, Change{AddUser: &User{ID: "anna", Name: "A", Email: "a@example.com", Phone: "1", Handle: "anna"}})
+	if s.State().Users["anna"].LacksAuthenticator() {
+		t.Error("an ordinary user must use an app without a decision")
+	}
+	commit(t, s, access(&yes))
+	commit(t, s, access(nil)) // an older page does not know the rule
+	if !s.State().Users["anna"].LacksAuthenticator() {
+		t.Error("the rule was lost")
+	}
+	set := Change{SetAuthenticator: &Authenticator{User: "anna", Secret: []byte("secret")}}
+	commit(t, s, set)
+	if u := s.State().Users["anna"]; u.LacksAuthenticator() || !u.MustUseAuthenticator() {
+		t.Errorf("after setting up: %+v", u)
+	}
+	if err := s.Commit("test", set, nil); err == nil {
+		t.Error("the app was replaced without a new invitation")
+	}
+	commit(t, s, Change{Reinvite: &Invite{User: "anna", TokenHash: []byte("x")}})
+	if u := s.State().Users["anna"]; !u.LacksAuthenticator() {
+		t.Error("a new invitation keeps the lost phone, or drops the rule")
+	}
+	commit(t, s, access(&no))
+	if s.State().Users["anna"].MustUseAuthenticator() {
+		t.Error("the rule cannot be taken away")
+	}
+	if err := s.Commit("test", Change{SetAuthenticator: &Authenticator{User: "anna"}}, nil); err == nil {
+		t.Error("an empty secret was saved")
+	}
+}
+
 func TestRadiosAndTheirInterfaces(t *testing.T) {
 	s := founded(t, t.TempDir())
 	commit(t, s, Change{AddNode: &Node{ID: "n", Name: "N"}})

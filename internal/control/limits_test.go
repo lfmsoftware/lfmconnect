@@ -31,6 +31,8 @@ func startWithPassword(t *testing.T) (*Server, http.Handler) {
 	}
 	s.change(t, store.Change{Reinvite: &store.Invite{User: "boss", TokenHash: []byte("x"), Expires: time.Now().Add(time.Hour)}})
 	s.change(t, store.Change{AcceptInvite: &store.Accept{User: "boss", PasswordHash: hash}})
+	// The new invitation took the authenticator app away.
+	s.change(t, store.Change{SetAuthenticator: &store.Authenticator{User: "boss", Secret: auth.RandomToken(20)}})
 	return s, s.webHandler()
 }
 

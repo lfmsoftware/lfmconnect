@@ -47,6 +47,7 @@ func (s *Server) webHandler() http.Handler {
 	mux.HandleFunc("POST /api/login", s.login)
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/invite", s.acceptInvite)
+	mux.HandleFunc("POST /api/authenticator", s.setUpAuthenticator)
 	s.adminRoutes(mux)
 	return secureHeaders(http.NewCrossOriginProtection().Handler(mux))
 }
@@ -151,7 +152,7 @@ func (s *Server) signedIn(r *http.Request) (store.User, auth.Session, bool) {
 		return store.User{}, auth.Session{}, false
 	}
 	u, ok := s.store.State().Users[sess.User]
-	return u, sess, ok && !u.Disabled && time.Now().Before(s.expires(u, sess))
+	return u, sess, ok && !u.Disabled && !u.LacksAuthenticator() && time.Now().Before(s.expires(u, sess))
 }
 
 func (s *Server) expires(u store.User, sess auth.Session) time.Time {
@@ -169,6 +170,34 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &req) {
 		return
 	}
+	u, ok := s.checkPassword(w, r, req.Name, req.Password, func(u store.User, network string, now time.Time) (bool, string) {
+		if len(u.TOTPSecret) == 0 {
+			return true, ""
+		}
+		return s.checkCode(u, req.Code, network, now)
+	})
+	if !ok {
+		return
+	}
+	if u.LacksAuthenticator() {
+		s.audit(u.ID, "sign-in stopped", "authenticator app not set up, from "+s.clientIP(r))
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusForbidden)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"error":              "You must use an authenticator app. Sign in on the web page of your cluster to set it up.",
+			"setUpAuthenticator": true,
+		})
+		return
+	}
+	s.startSession(w, r, u, req.Device, req.Phone)
+}
+
+// checkPassword checks a name and password, and then what second checks. It
+// slows down guessing, and answers the client itself when something is wrong.
+// second also tells the audit log why it failed.
+func (s *Server) checkPassword(w http.ResponseWriter, r *http.Request, typed, password string,
+	second func(u store.User, network string, now time.Time) (ok bool, why string),
+) (store.User, bool) {
 	now := time.Now()
 	ip := s.clientIP(r)
 	network := networkOf(ip)
@@ -181,31 +210,37 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		defer func() { <-places }()
 	default:
 		fail(w, http.StatusServiceUnavailable, "Too many people are signing in right now. Try again in a moment.")
-		return
+		return store.User{}, false
 	}
-	name := cleanLine(req.Name, maxSignInName)
+	name := cleanLine(typed, maxSignInName)
 	keys := []string{"login|" + network + "|" + strings.ToLower(name), "login|" + network}
 	if !s.limiter.Try(now, keys...) {
 		fail(w, http.StatusTooManyRequests, "Too many tries. Wait a while and try again.")
-		return
+		return store.User{}, false
 	}
-	u, found := s.store.State().FindUser(req.Name)
-	ok := auth.CheckPassword(req.Password, u.PasswordHash) && found && !u.Disabled
+	u, found := s.store.State().FindUser(typed)
+	ok := auth.CheckPassword(password, u.PasswordHash) && found && !u.Disabled
 	why := ""
-	if ok && len(u.TOTPSecret) > 0 {
-		ok, why = s.checkCode(u, req.Code, network, now)
+	if ok {
+		ok, why = second(u, network, now)
 	}
 	if !ok {
 		s.audit("unknown", "sign-in failed", name+" from "+ip+why)
 		fail(w, http.StatusUnauthorized, "The name, password or one-time code is wrong. If you use an authenticator app, wait for a new code.")
-		return
+		return store.User{}, false
 	}
 	s.limiter.Succeeded(keys...)
-	device := cleanText(req.Device)
+	return u, true
+}
+
+// startSession signs a user in after every check.
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, device string, phone bool) {
+	ip := s.clientIP(r)
+	device = cleanText(device)
 	if device == "" {
 		device = "Web browser"
 	}
-	token, sess, err := s.sessions.Create(u.ID, device, network, req.Phone)
+	token, sess, err := s.sessions.Create(u.ID, device, networkOf(ip), phone)
 	if err != nil {
 		s.log.Error("could not save a sign-in", "error", err)
 		fail(w, http.StatusInternalServerError, "The sign-in could not be saved.")
@@ -310,7 +345,9 @@ func (s *Server) acceptInvite(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusForbidden, sentence(err))
 		return
 	}
-	writeJSON(w, struct{}{})
+	// The page goes on to the authenticator app with these.
+	u := s.store.State().Users[user]
+	writeJSON(w, map[string]any{"handle": u.Handle, "mustUseAuthenticator": u.MustUseAuthenticator()})
 }
 
 var errBadInvite = errors.New("this invitation has been used or has expired. Ask for a new one")

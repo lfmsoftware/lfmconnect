@@ -7,7 +7,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/subtle"
-	"encoding/base32"
 	"encoding/base64"
 	"fmt"
 	"net"
@@ -134,11 +133,7 @@ func (st *setup) manager(w http.ResponseWriter, r *http.Request) {
 	}
 	st.pending = &store.Founded{Cluster: store.Cluster{Name: strings.TrimSpace(req.Cluster)}, Manager: u}
 	st.challenge = nil
-	link := auth.TOTPURL(st.pending.Cluster.Name, u.Handle, u.TOTPSecret)
-	writeJSON(w, map[string]string{
-		"qr":     qrImage(link),
-		"secret": base32.StdEncoding.WithPadding(base32.NoPadding).EncodeToString(u.TOTPSecret),
-	})
+	writeJSON(w, forAuthenticator(st.pending.Cluster.Name, u.Handle, u.TOTPSecret))
 }
 
 func (st *setup) recovery(w http.ResponseWriter, r *http.Request) {

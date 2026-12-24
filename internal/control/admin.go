@@ -101,6 +101,9 @@ type adminUser struct {
 	Disabled bool          `json:"disabled"`
 	Invited  bool          `json:"invited"`
 	Self     bool          `json:"self"`
+	// Authenticator tells whether the user has set up an authenticator app.
+	Authenticator        bool `json:"authenticator"`
+	RequireAuthenticator bool `json:"requireAuthenticator"`
 }
 
 type adminSession struct {
@@ -212,6 +215,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 				ID: x.ID, Name: x.Name, Email: x.Email, Phone: x.Phone, Handle: x.Handle,
 				Callsign: x.Callsign, RHA68: x.RHA68Handle,
 				Networks: x.Networks, Grants: x.Grants, Disabled: x.Disabled, Invited: len(x.InviteHash) > 0, Self: x.ID == u.ID,
+				Authenticator: len(x.TOTPSecret) > 0, RequireAuthenticator: x.MustUseAuthenticator(),
 			})
 		}
 		slices.SortFunc(out.Users, func(a, b adminUser) int { return strings.Compare(a.Handle, b.Handle) })
@@ -319,6 +323,8 @@ func (s *Server) setAccess(w http.ResponseWriter, r *http.Request, u store.User)
 		Networks    []string `json:"networks"`
 		Role        string   `json:"role"`
 		Scope       string   `json:"scope"`
+		// Missing keeps the rule as it is.
+		RequireAuthenticator *bool `json:"requireAuthenticator"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -330,10 +336,20 @@ func (s *Server) setAccess(w http.ResponseWriter, r *http.Request, u store.User)
 	}
 	access := store.Access{
 		User: req.User, Callsign: strings.TrimSpace(req.Callsign), RHA68Handle: strings.TrimSpace(req.RHA68Handle),
-		Networks: req.Networks, Grants: g,
+		Networks: req.Networks, Grants: g, RequireAuthenticator: req.RequireAuthenticator,
 	}
-	detail := s.store.State().Users[req.User].Handle + ": " + req.Role + ", " + strings.Join(req.Networks, ", ")
+	before := s.store.State().Users[req.User]
+	detail := before.Handle + ": " + req.Role + ", " + strings.Join(req.Networks, ", ")
+	if now := req.RequireAuthenticator; now != nil && *now != before.RequireAuthenticator {
+		detail += map[bool]string{true: ", authenticator app required", false: ", authenticator app no longer required"}[*now]
+	}
 	if s.commit(w, u, store.RightClusterManager, store.Change{SetAccess: &access}, "changed access", detail) {
+		if s.store.State().Users[req.User].LacksAuthenticator() {
+			// Otherwise a sign-in with only a password would work again later.
+			if err := s.sessions.EndUser(req.User); err != nil {
+				s.log.Error("could not delete a sign-in", "error", err)
+			}
+		}
 		writeJSON(w, struct{}{})
 	}
 }
@@ -349,6 +365,8 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request, u store.User) {
 		Networks    []string `json:"networks"`
 		Role        string   `json:"role"`
 		Scope       string   `json:"scope"`
+
+		RequireAuthenticator bool `json:"requireAuthenticator"`
 	}
 	if !readJSON(w, r, &req) {
 		return
@@ -364,14 +382,20 @@ func (s *Server) addUser(w http.ResponseWriter, r *http.Request, u store.User) {
 		Phone: strings.TrimSpace(req.Phone), Callsign: strings.TrimSpace(req.Callsign),
 		RHA68Handle: strings.TrimSpace(req.RHA68Handle), Handle: strings.TrimSpace(req.Handle),
 		Networks: req.Networks, Grants: g, InviteHash: auth.Hash(token), InviteExpires: time.Now().Add(inviteLife).UTC(),
+		RequireAuthenticator: req.RequireAuthenticator,
 	}
-	if s.commit(w, u, store.RightClusterManager, store.Change{AddUser: &nu}, "added user", nu.Handle) {
+	detail := nu.Handle
+	if nu.RequireAuthenticator {
+		detail += ", authenticator app required"
+	}
+	if s.commit(w, u, store.RightClusterManager, store.Change{AddUser: &nu}, "added user", detail) {
 		writeJSON(w, map[string]string{"invite": base64.RawURLEncoding.EncodeToString(token)})
 	}
 }
 
 // reinviteUser makes a new invitation for an existing user, because the first
-// one was lost or the password was forgotten.
+// one was lost, the password was forgotten or the phone with the authenticator
+// app is gone.
 func (s *Server) reinviteUser(w http.ResponseWriter, r *http.Request, u store.User) {
 	var req struct {
 		User string `json:"user"`
