@@ -2,7 +2,7 @@
 
 # LFMconnect: dispatcher guide
 
-Version 0.24 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.25 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -10,7 +10,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes the first release after 0.12.0. Releases 0.10.0 to 0.12.0 are only in English, but otherwise they work in the same way. In release 0.9.0 and older ones, dispatchers also cannot set up an authenticator app. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes release 0.13.0. Releases 0.10.0 to 0.12.0 are only in English, but otherwise they work in the same way. In release 0.9.0 and older ones, dispatchers also cannot set up an authenticator app. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 

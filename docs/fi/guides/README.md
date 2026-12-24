@@ -7,11 +7,11 @@ vasta suunnitteilla.
 
 | Ohje | Mihin | A4-asiakirja |
 | --- | --- | --- |
-| [Päivystäjä](dispatcher.md) | Kuuntelu, puhuminen ja kanavan vaihto selaimessa tai Android-puhelimella | [PDF](<pdf/LFMconnect päivystäjän ohje v0.24.pdf>) |
-| [Klusterin pääkäyttäjä](cluster-manager.md) | Klusterin luominen, käyttäjät ja oikeudet | [PDF](<pdf/LFMconnect klusterin pääkäyttäjän ohje v0.18b.pdf>) |
+| [Päivystäjä](dispatcher.md) | Kuuntelu, puhuminen ja kanavan vaihto selaimessa tai Android-puhelimella | [PDF](<pdf/LFMconnect päivystäjän ohje v0.25.pdf>) |
+| [Klusterin pääkäyttäjä](cluster-manager.md) | Klusterin luominen, käyttäjät ja oikeudet | [PDF](<pdf/LFMconnect klusterin pääkäyttäjän ohje v0.18c.pdf>) |
 | [Puheryhmän ylläpitäjä](talkgroup-admin.md) | Puheryhmien suunnittelu ja niiden käyttäjät | [PDF](<pdf/LFMconnect puheryhmän ylläpitäjän ohje v0.7.pdf>) |
-| [Ohjaussolmun ylläpitäjä](control-node-admin.md) | Ohjaussolmujen asennus, päivitys ja varmuuskopiointi | [PDF](<pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.22.pdf>) |
-| [Radiosolmujen ylläpitäjä](radio-node-admin.md) | Radiosolmujen lisääminen, asennus ja vaihto | [PDF](<pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.16.pdf>) |
+| [Ohjaussolmun ylläpitäjä](control-node-admin.md) | Ohjaussolmujen asennus, päivitys ja varmuuskopiointi | [PDF](<pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.23.pdf>) |
+| [Radiosolmujen ylläpitäjä](radio-node-admin.md) | Radiosolmujen lisääminen, asennus ja vaihto | [PDF](<pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.17.pdf>) |
 
 Kun kortti tai radio kytketään ensimmäistä kertaa, avuksi on myös
 [Ensimmäinen koe oikealla radiolla](../first-radio-test.md)

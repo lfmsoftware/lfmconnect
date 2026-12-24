@@ -2,7 +2,7 @@
 
 # LFMconnect: control node admin guide
 
-Version 0.22 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.23 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -46,7 +46,7 @@ Copy `cloud-init.yaml` and change the values marked `CHANGE`:
 | `LFM_NAME` | The control node's permanent name |
 | `LFM_DOMAINS` | The users' address first, then the control node's own name |
 | `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.com:8444` |
-| `admin4` | The network addresses that may use SSH |
+| `admin4` | The network addresses that may use SSH. Start with your own current address, and see [Protect SSH](#protect-ssh) |
 
 Do not put passwords in the file, because the provider stores it. Keep your copy private and out of the project's repository.
 
@@ -139,6 +139,147 @@ sudo journalctl -a -u lfm-control |
 The cluster manager opens the link in a browser on that computer and follows the *cluster manager guide*. Do not look at or copy the recovery key.
 
 When setup is complete, the page closes for good. Check that users can open the web address. The first visit can take some seconds, while the server gets its certificate.
+
+## Protect SSH
+
+SSH opens the whole server, so do not leave it open to every address. How you limit it is your choice. These are common ways:
+
+| Way | How it works | Good to know |
+| --- | --- | --- |
+| Access service, such as Cloudflare | The server connects out to the service, and you sign in there first | No open SSH port. Works from any network |
+| WireGuard | Your computer joins a private network with the server | Depends on no other company |
+| Fixed address | The firewall lets in only your own address | Works only if your address never changes |
+| Opened when needed | The provider's firewall keeps port 22 closed, and you open it in the provider's control panel for a moment | Good as a second way |
+
+**Always have two ways in, and test both.** If the only one fails, you cannot reach the server. The provider's console does not help, because the server's accounts have no password. The document *control node hardening* in `docs/design` compares the ways and gives the firewall settings for each.
+
+### Example: SSH through Cloudflare
+
+This is one example. LFMconnect does not need Cloudflare, and you can remove it later without reinstalling the server.
+
+A small program on the server, `cloudflared`, connects out to Cloudflare. You sign in to Cloudflare first, and then to the server with your own SSH key as before. Cloudflare carries the connection but cannot read it.
+
+You need:
+
+- A working SSH connection to the server, made as in [step 4](#4-start-the-control-node).
+- A domain whose DNS is at Cloudflare, and Cloudflare's Zero Trust turned on for the account. The free plan is enough for a small team.
+- Two-step sign-in on the Cloudflare account itself.
+- A new name for SSH, directly under the domain. The example uses `ssh-cn1.example.com`. **Do not use the names of LFMconnect.** Their proxy must stay off.
+
+Cloudflare changes its pages now and then, so a button can have another name than here.
+
+**1. Say who may connect.** Do this first, so that the new name is never open to others. In the Cloudflare dashboard:
+
+1. Go to **Zero Trust**, **Access controls**, **Access settings**. Under **Allow multi-factor authentication (MFA)**, choose the methods you accept, such as a security key, and save.
+2. Go to **Access controls**, **Applications** and choose **Create new application**.
+3. Choose **Self-hosted and private**, then **Add public hostname**, and give the name `ssh-cn1.example.com`.
+4. Add an access policy with the action **Allow** that lists the email address of each control node admin. Everybody else is refused.
+5. Set the application to require MFA. If you do not see the choice, create the application, open it again with **Edit**, and look for the **MFA** tab under **Authentication**.
+6. Each admin then opens `https://YOUR-TEAM.cloudflareaccess.com/AddMfaDevice` and adds their own device. `YOUR-TEAM` is your team name in Zero Trust.
+
+**2. Create the tunnel on your own computer.** Install `cloudflared` from [Cloudflare's download page](https://developers.cloudflare.com/tunnel/downloads/). Then run:
+
+```sh
+cloudflared tunnel login
+cloudflared tunnel create lfm-cn1
+cloudflared tunnel route dns lfm-cn1 ssh-cn1.example.com
+```
+
+The first command opens a browser, where you choose the domain. The second shows the tunnel's ID and the name of its key file, which ends with `.json`. Copy that file to the server, with the ID in place of `TUNNEL-ID`:
+
+```sh
+scp ~/.cloudflared/TUNNEL-ID.json lfmadmin@cn1.lfmconnect.example.com:tunnel.json
+```
+
+**Keep these files secret.** The `.json` file can run your tunnel, and `cert.pem` in the same folder can manage all tunnels of the account. Delete both from your computer when everything works. You get a new `cert.pem` by signing in again.
+
+**3. Install the program on the server.** These commands come from [Cloudflare's package page](https://pkg.cloudflare.com/). The last one adds the program to the automatic updates, because Debian's own do not cover it:
+
+```sh
+sudo mkdir -p --mode=0755 /usr/share/keyrings
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' | sudo tee /etc/apt/sources.list.d/cloudflared.list
+sudo apt-get update && sudo apt-get install cloudflared
+echo 'Unattended-Upgrade::Origins-Pattern:: "site=pkg.cloudflare.com";' | sudo tee /etc/apt/apt.conf.d/53cloudflared
+```
+
+**4. Start the tunnel.** Put the key file in its place:
+
+```sh
+sudo install -d -m 700 /etc/cloudflared
+sudo install -m 600 tunnel.json /etc/cloudflared/tunnel.json
+rm tunnel.json
+```
+
+Create the file `/etc/cloudflared/config.yml`, for example with `sudo nano /etc/cloudflared/config.yml`. It lets the tunnel reach only SSH:
+
+```yaml
+tunnel: TUNNEL-ID
+credentials-file: /etc/cloudflared/tunnel.json
+ingress:
+  - hostname: ssh-cn1.example.com
+    service: ssh://localhost:22
+  - service: http_status:404
+```
+
+Check the file and start the service. The first command must say `OK`:
+
+```sh
+sudo cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+sudo cloudflared --config /etc/cloudflared/config.yml service install
+systemctl status cloudflared
+```
+
+**5. Connect through it.** On your own computer, add this to the file `~/.ssh/config`:
+
+```
+Host cn1-admin
+  HostName ssh-cn1.example.com
+  HostKeyAlias cn1.lfmconnect.example.com
+  User lfmadmin
+  ProxyCommand cloudflared access ssh --hostname %h
+```
+
+If your computer does not find `cloudflared`, write its full path there. The line `HostKeyAlias` makes your computer expect the same server key as before. If it warns about a changed key, stop and find out why.
+
+```sh
+ssh cn1-admin
+```
+
+A browser opens for the sign-in to Cloudflare, and then the server answers. From now on, use `cn1-admin` in place of `lfmadmin@cn1.lfmconnect.example.com` in the commands of this guide. The tunnel to the setup page works too:
+
+```sh
+ssh -L 8445:localhost:8445 cn1-admin
+```
+
+**6. Close the direct way.** First choose and test your second way in. If it is a fixed address, keep that address in the file below. If it is WireGuard, first add its lines from the hardening document. If you open port 22 only when needed, close it in the provider's firewall and leave this file open to every address, because otherwise the server itself would still refuse you.
+
+To close direct SSH in the server's own firewall, set these values in `/etc/lfmconnect/admin-addresses.nft`:
+
+```
+define admin4 = { 127.0.0.1/32 }
+define admin6 = { ::1/128 }
+```
+
+Keep your SSH session open, and take the change into use:
+
+```sh
+sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables
+```
+
+Then try both ways in another window. `ssh cn1-admin` must work, and this must fail:
+
+```sh
+ssh -o ConnectTimeout=5 lfmadmin@cn1.lfmconnect.example.com
+```
+
+**Afterwards:**
+
+- **When an admin leaves,** remove them from the policy in Cloudflare, and their key from `~/.ssh/authorized_keys` on the server.
+- **If Cloudflare is out of order,** the radio traffic goes on. Use your second way in.
+- **`lfm-backup` does not save the folder `/etc/cloudflared`.** On a new server, repeat the example from the start with a new tunnel.
+
+These steps follow Cloudflare's instructions of December 2026. The settings file, the SSH settings and the firewall have been tested in a simulated network, but the whole example **not yet with a real Cloudflare account**.
 
 ## Install without cloud-init
 

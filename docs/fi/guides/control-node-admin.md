@@ -2,11 +2,11 @@
 
 # LFMconnect: ohjaussolmun ylläpitäjän ohje
 
-Versio 0.22 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.23 · 24.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.22. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.23. Englanninkielinen asiakirja on ensisijainen.*
 
 Ohjaussolmun ylläpitäjä asentaa tietokoneet, joissa LFMconnectin ohjaussolmut toimivat, ja pitää niistä huolta. Linuxin komentorivin käytön pitäisi olla sinulle tuttua.
 
@@ -48,7 +48,7 @@ Kopioi `cloud-init.yaml` ja muuta arvot, joiden kohdalla lukee `CHANGE`:
 | `LFM_NAME` | Ohjaussolmun pysyvä nimi |
 | `LFM_DOMAINS` | Ensin käyttäjien osoite, sitten ohjaussolmun oma nimi |
 | `LFM_NODE_HOST` | Radiosolmujen käyttämä osoite ja portti, esimerkiksi `cn1.lfmconnect.example.com:8444` |
-| `admin4` | Verkko-osoitteet, joista SSH on sallittu |
+| `admin4` | Verkko-osoitteet, joista SSH on sallittu. Aloita omasta nykyisestä osoitteestasi ja katso [Suojaa SSH](#suojaa-ssh) |
 
 Älä kirjoita tiedostoon salasanoja, koska palveluntarjoaja säilyttää sen. Pidä kopiosi yksityisenä ja poissa projektin tietovarastosta.
 
@@ -141,6 +141,147 @@ sudo journalctl -a -u lfm-control |
 Klusterin pääkäyttäjä avaa linkin kyseisen tietokoneen selaimessa ja noudattaa *klusterin pääkäyttäjän ohjetta*. Älä katso äläkä kopioi palautusavainta.
 
 Kun käyttöönotto on valmis, sivu sulkeutuu lopullisesti. Tarkista, että käyttäjät voivat avata verkko-osoitteen. Ensimmäinen käynti voi kestää muutaman sekunnin, kun palvelin hakee varmenteensa.
+
+## Suojaa SSH
+
+SSH avaa koko palvelimen, joten älä jätä sitä auki kaikille osoitteille. Voit itse valita, miten rajaat sen. Tavallisia tapoja ovat nämä:
+
+| Tapa | Miten se toimii | Hyvä tietää |
+| --- | --- | --- |
+| Pääsypalvelu, esimerkiksi Cloudflare | Palvelin ottaa yhteyden palveluun, ja sinä kirjaudut ensin sinne | Avointa SSH-porttia ei ole. Toimii mistä tahansa verkosta |
+| WireGuard | Tietokoneesi liittyy palvelimen kanssa samaan yksityiseen verkkoon | Ei riipu mistään muusta yrityksestä |
+| Kiinteä osoite | Palomuuri päästää läpi vain oman osoitteesi | Toimii vain, jos osoitteesi ei koskaan muutu |
+| Avataan tarvittaessa | Palveluntarjoajan palomuuri pitää portin 22 kiinni, ja avaat sen hetkeksi palveluntarjoajan hallintasivulla | Hyvä toiseksi tavaksi |
+
+**Pidä aina kaksi tapaa päästä palvelimelle ja testaa molemmat.** Jos ainoa tapa pettää, et pääse palvelimelle. Palveluntarjoajan konsolista ei ole apua, koska palvelimen tunnuksilla ei ole salasanaa. Kansion `docs/fi/design` asiakirja *ohjaussolmun koventaminen* vertaa tapoja ja kertoo kunkin palomuuriasetukset.
+
+### Esimerkki: SSH Cloudflaren kautta
+
+Tämä on yksi esimerkki. LFMconnect ei tarvitse Cloudflarea, ja voit poistaa sen myöhemmin asentamatta palvelinta uudelleen.
+
+Palvelimella oleva pieni ohjelma `cloudflared` ottaa yhteyden Cloudflareen. Kirjaudut ensin Cloudflareen ja sitten palvelimelle omalla SSH-avaimellasi kuten ennenkin. Cloudflare välittää yhteyden mutta ei voi lukea sitä.
+
+Tarvitset:
+
+- Toimivan SSH-yhteyden palvelimelle [vaiheen 4](#4-käynnistä-ohjaussolmu) mukaan.
+- Verkkotunnuksen, jonka DNS on Cloudflaressa, ja tilin, jossa on otettu käyttöön Cloudflaren Zero Trust. Ilmainen taso riittää pienelle ryhmälle.
+- Kaksivaiheisen kirjautumisen itse Cloudflaren tilille.
+- Uuden nimen SSH:lle suoraan verkkotunnuksen alle. Esimerkissä se on `ssh-cn1.example.com`. **Älä käytä LFMconnectin nimiä.** Niiden välityksen on pysyttävä pois käytöstä.
+
+Cloudflare muuttaa sivujaan silloin tällöin, joten painikkeen nimi voi olla toinen kuin tässä.
+
+**1. Määritä, kuka saa ottaa yhteyden.** Tee tämä ensin, jotta uusi nimi ei ole hetkeäkään auki muille. Tee Cloudflaren hallintanäkymässä näin:
+
+1. Avaa **Zero Trust**, **Access controls**, **Access settings**. Valitse kohdassa **Allow multi-factor authentication (MFA)** hyväksymäsi tavat, esimerkiksi fyysinen turva-avain, ja tallenna.
+2. Avaa **Access controls**, **Applications** ja valitse **Create new application**.
+3. Valitse **Self-hosted and private** ja sitten **Add public hostname**, ja anna nimi `ssh-cn1.example.com`.
+4. Lisää pääsysääntö (access policy), jonka toiminto on **Allow** ja jossa on jokaisen ohjaussolmun ylläpitäjän sähköpostiosoite. Kaikki muut torjutaan.
+5. Aseta sovellus vaatimaan MFA. Jos et näe valintaa, luo sovellus, avaa se uudelleen painikkeella **Edit** ja etsi kohdasta **Authentication** välilehti **MFA**.
+6. Sen jälkeen jokainen ylläpitäjä avaa osoitteen `https://YOUR-TEAM.cloudflareaccess.com/AddMfaDevice` ja lisää oman laitteensa. `YOUR-TEAM` on ryhmäsi nimi Zero Trustissa.
+
+**2. Luo tunneli omalla tietokoneellasi.** Asenna `cloudflared` [Cloudflaren lataussivulta](https://developers.cloudflare.com/tunnel/downloads/). Aja sitten:
+
+```sh
+cloudflared tunnel login
+cloudflared tunnel create lfm-cn1
+cloudflared tunnel route dns lfm-cn1 ssh-cn1.example.com
+```
+
+Ensimmäinen komento avaa selaimen, jossa valitset verkkotunnuksen. Toinen näyttää tunnelin tunnisteen ja sen avaintiedoston nimen, jonka lopussa on `.json`. Kopioi tiedosto palvelimelle ja kirjoita tunniste kohtaan `TUNNEL-ID`:
+
+```sh
+scp ~/.cloudflared/TUNNEL-ID.json lfmadmin@cn1.lfmconnect.example.com:tunnel.json
+```
+
+**Pidä nämä tiedostot salassa.** Tiedostolla `.json` voi käyttää tunneliasi, ja saman kansion tiedostolla `cert.pem` voi hallita kaikkia tilin tunneleita. Poista molemmat tietokoneeltasi, kun kaikki toimii. Saat uuden tiedoston `cert.pem` kirjautumalla uudelleen.
+
+**3. Asenna ohjelma palvelimelle.** Nämä komennot ovat [Cloudflaren pakettisivulta](https://pkg.cloudflare.com/). Viimeinen lisää ohjelman automaattisiin päivityksiin, koska Debianin omat päivitykset eivät kata sitä:
+
+```sh
+sudo mkdir -p --mode=0755 /usr/share/keyrings
+curl -fsSL https://pkg.cloudflare.com/cloudflare-main.gpg | sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' | sudo tee /etc/apt/sources.list.d/cloudflared.list
+sudo apt-get update && sudo apt-get install cloudflared
+echo 'Unattended-Upgrade::Origins-Pattern:: "site=pkg.cloudflare.com";' | sudo tee /etc/apt/apt.conf.d/53cloudflared
+```
+
+**4. Käynnistä tunneli.** Siirrä avaintiedosto paikalleen:
+
+```sh
+sudo install -d -m 700 /etc/cloudflared
+sudo install -m 600 tunnel.json /etc/cloudflared/tunnel.json
+rm tunnel.json
+```
+
+Luo tiedosto `/etc/cloudflared/config.yml`, esimerkiksi komennolla `sudo nano /etc/cloudflared/config.yml`. Sen ansiosta tunneli pääsee vain SSH:hon:
+
+```yaml
+tunnel: TUNNEL-ID
+credentials-file: /etc/cloudflared/tunnel.json
+ingress:
+  - hostname: ssh-cn1.example.com
+    service: ssh://localhost:22
+  - service: http_status:404
+```
+
+Tarkista tiedosto ja käynnistä palvelu. Ensimmäisen komennon on vastattava `OK`:
+
+```sh
+sudo cloudflared tunnel --config /etc/cloudflared/config.yml ingress validate
+sudo cloudflared --config /etc/cloudflared/config.yml service install
+systemctl status cloudflared
+```
+
+**5. Ota yhteys sen kautta.** Lisää omalla tietokoneellasi tämä tiedostoon `~/.ssh/config`:
+
+```
+Host cn1-admin
+  HostName ssh-cn1.example.com
+  HostKeyAlias cn1.lfmconnect.example.com
+  User lfmadmin
+  ProxyCommand cloudflared access ssh --hostname %h
+```
+
+Jos tietokoneesi ei löydä ohjelmaa `cloudflared`, kirjoita siihen sen koko polku. Rivin `HostKeyAlias` ansiosta tietokoneesi odottaa palvelimelta samaa avainta kuin ennenkin. Jos se varoittaa muuttuneesta avaimesta, keskeytä ja selvitä syy.
+
+```sh
+ssh cn1-admin
+```
+
+Selain avautuu Cloudflareen kirjautumista varten, ja sitten palvelin vastaa. Käytä tästä lähtien tämän ohjeen komennoissa nimeä `cn1-admin` osoitteen `lfmadmin@cn1.lfmconnect.example.com` tilalla. Myös tunneli käyttöönottosivulle toimii:
+
+```sh
+ssh -L 8445:localhost:8445 cn1-admin
+```
+
+**6. Sulje suora yhteys.** Valitse ja testaa ensin toinen tapa päästä palvelimelle. Jos se on kiinteä osoite, pidä osoite alla olevassa tiedostossa. Jos se on WireGuard, lisää ensin sen rivit koventamisen asiakirjasta. Jos avaat portin 22 vain tarvittaessa, sulje se palveluntarjoajan palomuurissa ja jätä tämä tiedosto auki kaikille osoitteille, koska muuten palvelin itse torjuisi sinut silti.
+
+Kun haluat sulkea suoran SSH:n palvelimen omassa palomuurissa, aseta nämä arvot tiedostoon `/etc/lfmconnect/admin-addresses.nft`:
+
+```
+define admin4 = { 127.0.0.1/32 }
+define admin6 = { ::1/128 }
+```
+
+Pidä SSH-istuntosi auki ja ota muutos käyttöön:
+
+```sh
+sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables
+```
+
+Kokeile sitten molempia tapoja toisessa ikkunassa. Komennon `ssh cn1-admin` on toimittava, ja tämän on epäonnistuttava:
+
+```sh
+ssh -o ConnectTimeout=5 lfmadmin@cn1.lfmconnect.example.com
+```
+
+**Jälkeenpäin:**
+
+- **Kun ylläpitäjä jättää tehtävän,** poista hänet Cloudflaren pääsysäännöstä ja hänen avaimensa palvelimen tiedostosta `~/.ssh/authorized_keys`.
+- **Jos Cloudflare on epäkunnossa,** radioliikenne jatkuu. Käytä toista tapaa päästä palvelimelle.
+- **`lfm-backup` ei tallenna kansiota `/etc/cloudflared`.** Tee esimerkki uudella palvelimella alusta asti uudella tunnelilla.
+
+Nämä vaiheet noudattavat Cloudflaren ohjeita joulukuulta 2026. Asetustiedosto, SSH-asetukset ja palomuuri on testattu simuloidussa verkossa, mutta koko esimerkkiä **ei ole vielä testattu oikealla Cloudflare-tilillä**.
 
 ## Asenna ilman cloud-initiä
 

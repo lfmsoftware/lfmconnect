@@ -105,7 +105,7 @@ def page(document):
     # A line in bold only is a heading in all but name.
     html = re.sub(r'<p>(?=<strong>[^<]*</strong></p>)', '<p class="heading">', html)
     # Names and paths may break after a mark, not in the middle of a word.
-    html = re.sub(r'<code>(.*?)</code>', lambda m: re.sub(r'(?<=\w)([/_-])(?=[^\W\d])', r'\1<wbr>', m[0]), html)
+    html = re.sub(r'<code>(.*?)</code>', lambda m: re.sub(r'(?<=\w)([/_|-])(?=[^\W\d])', r'\1<wbr>', m[0]), html)
     # Without the widths that pandoc takes from the dashes of the Markdown.
     html = re.sub(r'<colgroup>.*?</colgroup>', '', html, flags=re.S)
     # A table with many columns gets a page of its own on its side. Otherwise its
