@@ -33,17 +33,20 @@ menu "LFMconnect radio node"
     config LFM_I2C_SCL
         int "Codec control clock (SCL)"
         default 6
+    config LFM_I2S_MCLK
+        int "Codec master clock (MCLK)"
+        default 13
     config LFM_I2S_BCLK
         int "Codec bit clock (BCLK)"
         default 40
     config LFM_I2S_LRCLK
-        int "Codec frame clock (DACLRC)"
+        int "Codec frame clock (LRCLK)"
         default 41
     config LFM_I2S_DOUT
-        int "Sound to the codec (DACDAT)"
+        int "Sound to the codec (DIN)"
         default 42
     config LFM_I2S_DIN
-        int "Sound from the codec (ADCDAT)"
+        int "Sound from the codec (DOUT)"
         default 4
     config LFM_ETH_MISO
         int "Network chip MISO"
