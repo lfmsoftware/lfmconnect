@@ -10,7 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net"
 	"net/http"
+	"net/netip"
 	"slices"
 	"strings"
 	"sync"
@@ -20,6 +22,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/pion/ice/v4"
 	"github.com/pion/rtp"
+	"github.com/pion/transport/v5/stdnet"
 	"github.com/pion/webrtc/v4"
 
 	"github.com/lfmsoftware/lfmconnect/internal/auth"
@@ -37,9 +40,15 @@ const (
 )
 
 // newMedia prepares browser audio. All browsers share one UDP port, so a
-// firewall needs only one opening.
-func newMedia(port int, publicIP string) (*webrtc.API, error) {
-	mux, err := ice.NewMultiUDPMuxFromPort(port, ice.UDPMuxFromPortWithLoopback())
+// firewall needs only one opening. onNodePacket gets the packets that come from
+// radio nodes.
+func newMedia(port int, publicIP string, onNodePacket func(*net.UDPConn, netip.AddrPort, []byte)) (*webrtc.API, error) {
+	system, err := stdnet.NewNet()
+	if err != nil {
+		return nil, err
+	}
+	mux, err := ice.NewMultiUDPMuxFromPort(port, ice.UDPMuxFromPortWithLoopback(),
+		ice.UDPMuxFromPortWithNet(sharedNet{system, onNodePacket}))
 	if err != nil {
 		return nil, err
 	}
@@ -407,6 +416,9 @@ func (b *browser) Audio(talkgroup string, spurt uint64, opus []byte) {
 	}
 	o.seq++
 	o.ts += samplesPerPacket
+	if len(opus) == 0 {
+		return // lost on the way here; the browser sees the gap and covers it up
+	}
 	first := spurt != o.spurt
 	if first {
 		// The clock must keep running through silence. Otherwise the browser

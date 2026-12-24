@@ -5,6 +5,7 @@
 package node
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,7 +13,10 @@ import (
 	"log/slog"
 	"math"
 	"math/rand/v2"
+	"net"
 	"net/http"
+	"net/http/httptrace"
+	"net/netip"
 	"net/url"
 	"sync"
 	"sync/atomic"
@@ -45,6 +49,8 @@ type Agent struct {
 
 	// out holds messages for the current connection.
 	out chan outMessage
+	// media is the current connection's UDP side, or nil without one.
+	media atomic.Pointer[media]
 
 	// These belong to the radio loop.
 	squelch    bool // open, as the card reports it
@@ -53,6 +59,7 @@ type Agent struct {
 	releasedAt time.Time
 	meter      meter
 	encoded    []byte
+	call       uint64 // numbers the calls that the radio receives
 
 	// looped is when the radio loop last ran, in Unix nanoseconds.
 	looped atomic.Int64
@@ -173,7 +180,14 @@ func (id *Identity) dial(ctx context.Context, client *http.Client, path string) 
 }
 
 func (a *Agent) connect(ctx context.Context, client *http.Client) error {
-	conn, err := a.id.dial(ctx, client, link.NodePath+"?"+link.RadioParam+"="+url.QueryEscape(a.radioID))
+	// Speech over UDP goes to the same computer as this connection.
+	var host netip.Addr
+	dialCtx := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(c httptrace.GotConnInfo) {
+		if addr, ok := c.Conn.RemoteAddr().(*net.TCPAddr); ok {
+			host = addr.AddrPort().Addr().Unmap()
+		}
+	}})
+	conn, err := a.id.dial(dialCtx, client, link.NodePath+"?"+link.RadioParam+"="+url.QueryEscape(a.radioID))
 	if err != nil {
 		return err
 	}
@@ -183,13 +197,27 @@ func (a *Agent) connect(ctx context.Context, client *http.Client) error {
 	for len(a.out) > 0 {
 		<-a.out // left over from the previous connection
 	}
-	a.send(link.FromNode{Hello: &link.Hello{Version: version.Version, Capabilities: a.caps, MaxTX: int(a.keyer.maxTX / time.Second)}})
+	a.send(link.FromNode{Hello: &link.Hello{Version: version.Version, Capabilities: a.caps, MaxTX: int(a.keyer.maxTX / time.Second), UDP: true}})
 	a.log.Info("connected to the control node", "address", a.id.Address)
 
 	ctx, cancel := context.WithCancelCause(ctx)
+	var wg sync.WaitGroup
+	defer wg.Wait()
 	defer cancel(nil)
+	defer a.media.Store(nil)
 	go func() { cancel(a.write(ctx, conn)) }()
-	err = a.read(ctx, conn)
+	var dog link.Watchdog
+	go func() { cancel(dog.Run(ctx, func() bool { m := a.media.Load(); return m != nil && m.path.Up() })) }()
+	err = a.read(ctx, conn, &dog, func(offer *link.Media) {
+		m, err := newMedia(a, offer, host)
+		if err != nil {
+			a.log.Warn("cannot use UDP", "error", err)
+			return
+		}
+		if a.media.CompareAndSwap(nil, m) {
+			wg.Go(func() { m.run(ctx) })
+		}
+	})
 	if cause := context.Cause(ctx); cause != nil {
 		return cause
 	}
@@ -204,6 +232,7 @@ func (a *Agent) write(ctx context.Context, conn *websocket.Conn) error {
 		defer cancel()
 		return conn.Write(wctx, m.kind, m.data)
 	}
+	var ticked time.Time
 	for {
 		var m outMessage
 		select {
@@ -211,6 +240,10 @@ func (a *Agent) write(ctx context.Context, conn *websocket.Conn) error {
 			return ctx.Err()
 		case m = <-a.out:
 		case <-ticker.C:
+			if u := a.media.Load(); u != nil && u.path.Up() && a.keyer.current() == 0 && time.Since(ticked) < link.RelaxedInterval {
+				continue
+			}
+			ticked = time.Now()
 			m = encode(link.FromNode{Tick: a.keyer.nextTick()})
 		}
 		if err := write(m); err != nil {
@@ -219,20 +252,26 @@ func (a *Agent) write(ctx context.Context, conn *websocket.Conn) error {
 	}
 }
 
-func (a *Agent) read(ctx context.Context, conn *websocket.Conn) error {
+func (a *Agent) read(ctx context.Context, conn *websocket.Conn, dog *link.Watchdog, useMedia func(*link.Media)) error {
 	var (
 		dec      opus.Decoder
 		decSpurt uint64
 		pcm      = make([]int16, maxPacketSamples)
 	)
 	for {
-		rctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
-		kind, b, err := conn.Read(rctx)
-		cancel()
+		kind, b, err := conn.Read(ctx)
 		if err != nil {
 			return err
 		}
-		if kind == websocket.MessageBinary {
+		dog.Heard()
+		if kind == websocket.MessageBinary && len(b) > 0 {
+			if b[0] == link.PacketMark {
+				p, err := link.DecodePacket(b)
+				if u := a.media.Load(); err == nil && u != nil {
+					u.receive(p)
+				}
+				continue
+			}
 			spurt, packet, err := link.DecodeAudio(b)
 			if err != nil || spurt == 0 || spurt != a.keyer.current() {
 				continue
@@ -243,14 +282,7 @@ func (a *Agent) read(ctx context.Context, conn *websocket.Conn) error {
 				}
 				decSpurt = spurt
 			}
-			n, err := dec.DecodeToInt16(packet, pcm)
-			if err != nil {
-				a.log.Debug("dropped a damaged audio packet", "error", err)
-				continue
-			}
-			for i := 0; i+radio.FrameSamples <= n; i += radio.FrameSamples {
-				_ = a.port.Transmit(radio.Frame(pcm[i : i+radio.FrameSamples])) // a lost card is reported as an event
-			}
+			a.transmit(&dec, packet, pcm)
 			continue
 		}
 		var m link.ToNode
@@ -260,6 +292,8 @@ func (a *Agent) read(ctx context.Context, conn *websocket.Conn) error {
 		switch {
 		case m.Beat != nil:
 			a.keyer.beat(*m.Beat)
+		case m.Media != nil:
+			useMedia(m.Media)
 		case m.SetChannel != 0:
 			if a.keyer.current() != 0 {
 				a.log.Warn("ignored a channel change while transmitting")
@@ -267,6 +301,26 @@ func (a *Agent) read(ctx context.Context, conn *websocket.Conn) error {
 				a.log.Warn("could not change channel", "error", err)
 			}
 		}
+	}
+}
+
+// transmit decodes a packet and gives it to the radio. A lost packet is empty,
+// and is covered up. pcm is a buffer.
+func (a *Agent) transmit(dec *opus.Decoder, packet []byte, pcm []int16) {
+	n := radio.FrameSamples
+	var err error
+	if len(packet) > 0 {
+		n, err = dec.DecodeToInt16(packet, pcm)
+	} else if err = dec.DecodePLC(pcm[:n]); err != nil {
+		clear(pcm[:n])
+		err = nil
+	}
+	if err != nil {
+		a.log.Debug("dropped a damaged audio packet", "error", err)
+		return
+	}
+	for i := 0; i+radio.FrameSamples <= n; i += radio.FrameSamples {
+		_ = a.port.Transmit(radio.Frame(pcm[i : i+radio.FrameSamples])) // a lost card is reported as an event
 	}
 }
 
@@ -291,6 +345,9 @@ func (a *Agent) radioLoop(ctx context.Context) {
 			a.note("transmitting", ptt)
 		}
 		if s.Receiving != last.Receiving {
+			if a.receiving {
+				a.call++
+			}
 			a.note(fmt.Sprintf("receiving, sound at %.0f dB, peak %.0f dB", a.meter.level, a.meter.peak), a.receiving)
 		}
 		if always || s != last {
@@ -408,6 +465,13 @@ func (a *Agent) sendAudio(f *radio.Frame) {
 	n, err := a.enc.EncodeFloat32(pcm[:], a.encoded)
 	if err != nil {
 		a.log.Error("could not encode audio", "error", err)
+		return
+	}
+	if m := a.media.Load(); m != nil {
+		select {
+		case m.speech <- speech{a.call, bytes.Clone(a.encoded[:n])}:
+		default:
+		}
 		return
 	}
 	a.queue(outMessage{websocket.MessageBinary, link.EncodeAudio(0, a.encoded[:n])})

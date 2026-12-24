@@ -40,6 +40,7 @@ type keyer struct {
 	fresh   time.Time
 	blocked uint64
 	heard   time.Time
+	beats   uint64 // the newest beat of this connection
 }
 
 // frame notes that the card has delivered audio.
@@ -76,8 +77,16 @@ func (k *keyer) nextTick() uint64 {
 func (k *keyer) beat(b link.Beat) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	if b.N != 0 {
+		if b.N <= k.beats {
+			// A later beat has already told what to do. If it said to
+			// transmit, only beats after it can keep that going.
+			return
+		}
+		k.beats = b.N
+	}
 	if b.Spurt == 0 {
-		// Releasing is always allowed, however old the message is.
+		// Releasing is allowed however old the tick is.
 		k.release("released")
 		return
 	}
@@ -141,6 +150,7 @@ func (k *keyer) drop() {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.release("link lost")
+	k.beats = 0
 }
 
 func (k *keyer) release(why string) {

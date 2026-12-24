@@ -27,7 +27,7 @@ addresses do not belong here.
 | --- | --- |
 | TCP 443 | Web dispatcher, and proving the domain to Let's Encrypt |
 | TCP 8444 | Radio nodes |
-| UDP 8443 | Audio to and from browsers |
+| UDP 8443 | Audio to and from browsers, phones and radio nodes |
 | TCP 22 | Administration over SSH |
 
 ## 2. Add the DNS records

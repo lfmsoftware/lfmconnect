@@ -8,11 +8,11 @@ rules are in [CONTRIBUTING.md](../CONTRIBUTING.md#dependencies-and-licences).
 | Dependency | Used for | Licence |
 | --- | --- | --- |
 | Go standard library | Everything | BSD-3-Clause |
-| github.com/pion/webrtc, ice, rtp | Audio for browsers and phone apps | MIT |
+| github.com/pion/webrtc, ice, rtp, transport | Audio for browsers and phone apps | MIT |
 | github.com/pion/opus | Opus encoding and decoding in the radio node and the phone apps | MIT |
 | github.com/coder/websocket | Links to browsers, phone apps and radio nodes | ISC |
 | go.etcd.io/bbolt | Database file | MIT |
-| golang.org/x/crypto | Password hashing and Let's Encrypt certificates | BSD-3-Clause |
+| golang.org/x/crypto | Password hashing, Let's Encrypt certificates and encryption of radio nodes' audio | BSD-3-Clause |
 | rsc.io/qr | QR codes | BSD-3-Clause |
 
 The packages that these bring along are MIT or BSD too. Checked on 22 December

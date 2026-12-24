@@ -141,3 +141,17 @@ func TestReturningCardWaitsForTheNextSpurt(t *testing.T) {
 	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 8})
 	k.want(t, true, "in the next spurt")
 }
+
+func TestOvertakenBeatsChangeNothing(t *testing.T) {
+	k := newKeyerTest(t, time.Minute)
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7, N: 2})
+	k.beat(link.Beat{Tick: k.nextTick(), N: 1})
+	k.want(t, true, "after a release from before the turn")
+	k.beat(link.Beat{Tick: k.nextTick(), N: 4})
+	k.want(t, false, "after a release")
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7, N: 3})
+	k.want(t, false, "after a beat from before the release")
+	k.drop()
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 8, N: 1})
+	k.want(t, true, "on a new connection, whose beats start from 1")
+}

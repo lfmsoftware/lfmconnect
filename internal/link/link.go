@@ -5,7 +5,9 @@
 // each other, and the code that enrols a radio node.
 //
 // The radio node dials out over TLS with client certificates. Control messages
-// are JSON text messages; audio travels in binary messages.
+// are JSON text messages. Audio and heartbeats go over UDP when both ends know
+// how and the network lets them through; see Path. Otherwise audio travels in
+// binary messages.
 //
 // Transmit safety rests on ticks. The radio node numbers a tick every
 // BeatInterval, and each Beat from the control node repeats the newest tick it
@@ -49,6 +51,8 @@ type Hello struct {
 	// MaxTX is the radio's time-out timer in seconds. Older nodes do
 	// not tell it.
 	MaxTX int `json:"maxTx,omitempty"`
+	// UDP is set by nodes that can use Media.
+	UDP bool `json:"udp,omitempty"`
 }
 
 // Status is the radio's actual state, sent on every change.
@@ -63,6 +67,8 @@ type Status struct {
 type ToNode struct {
 	Beat       *Beat `json:"beat,omitempty"`
 	SetChannel int   `json:"setChannel,omitempty"`
+	// Media lets the node use UDP too.
+	Media *Media `json:"media,omitempty"`
 }
 
 // Beat is the control node's heartbeat.
@@ -70,7 +76,14 @@ type Beat struct {
 	Tick uint64 `json:"tick"`
 	// Spurt is the talk spurt to transmit, or 0 to release PTT.
 	Spurt uint64 `json:"spurt"`
+	// N numbers the beats of a connection. Beats come by two ways, and one that
+	// was overtaken must not undo a later one. Older control nodes send 0.
+	N uint64 `json:"n,omitempty"`
 }
+
+// RelaxedInterval is the time between ticks and beats on the WebSocket while
+// UDP works and nothing is transmitted.
+const RelaxedInterval = time.Second
 
 // NodeSetup tells a node which radios to run, and asks for facts about them.
 type NodeSetup struct {
