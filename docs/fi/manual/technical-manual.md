@@ -2,15 +2,15 @@
 
 # LFMconnect: tekninen käsikirja
 
-Versio 0.24 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.26 · 24.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.24. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.26. Englanninkielinen asiakirja on ensisijainen.*
 
 LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksesta. Ohjaussolmu (`lfm-control`) kirjaa ihmiset sisään, päättää, kuka saa puhua, ja lähettää äänen eteenpäin. Radiosolmu (`lfm-node`) on yhden tai useamman radion vieressä, ja vain se voi kytkeä niiden lähettimet päälle. Tämä käsikirja selittää, miten ne toimivat sisältä.
 
-**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.10.0. Radiosolmujen [valmiiden levykuvien](#radiosolmun-tietokone) Wi-Fi ja Raspberry Pi Zero 2 W ovat uudempia kuin tämä julkaisu. Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
+**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.12.0. Kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet) ovat uudempia kuin tämä julkaisu. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
 
 **Kenelle se on.** Niille, jotka kehittävät tai asentavat LFMconnectia tai selvittävät sen vikoja. Arkikäyttöön lue oman roolisi ohje kansiosta `docs/fi/guides`. Suunnittelun perustelut ovat yleissuunnitelmassa kansiossa `docs/fi/design`.
 
@@ -24,11 +24,12 @@ LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksest
 | --- | --- | --- |
 | Ohjaussolmu, `lfm-control` | Palvelimella, konttina | `cmd/lfm-control`, `internal/control`, `internal/core`, `internal/store`, `internal/auth` |
 | Radiosolmu, `lfm-node` | Pienessä tietokoneessa yhden tai useamman radion vieressä, Debian-palveluna | `cmd/lfm-node`, `internal/node`, `internal/radio` |
+| Radiosolmu ESP32-S3:lla, prototyyppi | Pienellä piirilevyllä yhden radion vieressä | `firmware/esp32-s3` |
 | Verkkosivu päivystäjälle | Käyttäjän selaimessa. Tiedostot ovat `lfm-control`-ohjelman sisällä | `internal/control/web` |
 | Android-sovellus | Puhelimessa, jossa on Android 8 tai uudempi | `phone` (yhteinen ydin, Go), `android` (näyttö ja ääni, Java) |
 | Ohjaussolmun ja radiosolmun väliset viestit | Molemmissa ohjelmissa | `internal/link` |
 
-Molemmat ohjelmat ovat yksittäisiä tiedostoja, jotka eivät tarvitse muita kirjastoja. Ne on käännetty x86-64- ja arm64-suorittimille. Erillistä tietokantaa, verkkopalvelinta tai viestinvälittäjää ei ole.
+`lfm-control` ja `lfm-node` ovat yksittäisiä tiedostoja, jotka eivät tarvitse muita kirjastoja. Ne on käännetty x86-64- ja arm64-suorittimille. Erillistä tietokantaa, verkkopalvelinta tai viestinvälittäjää ei ole.
 
 ### Verkon portit
 
@@ -630,6 +631,22 @@ Radioliitännässä on kolme kerrosta, jotta uusi kortti tarvitsee mahdollisimma
 
 **Raportti.** Hallintasivun **Tallenna raportti** antaa tekstitiedoston solmusta, sen korteista ja viimeisimmistä tapahtumista. Siinä ei ole nimiä, osoitteita, sarjanumeroita eikä avaimia, joten sen voi lähettää auttajalle.
 
+### Radiosolmu ESP32-S3:lla
+
+`firmware/esp32-s3` on toisenlainen radiosolmu: C-kielinen ohjelma pienelle ESP32-S3-piirilevylle, joka palvelee yhtä radiota. **Se on prototyyppi työpöytäkokeisiin, eikä sitä ole vielä ajettu oikealla piirilevyllä.** Sen verkko-osuus on testattu Espressifin emulaattorissa simuloidulla radiolla. Osat, kytkentä, asennus ja työpöytäkoe ovat [laiteohjelmiston omalla sivulla](../../../firmware/esp32-s3/README.fi.md).
+
+Ohjaussolmuun ei tarvita muutoksia, ja se näkee tavallisen radiosolmun. Liittäminen, yhteydet, UDP ja tasot toimivat samalla tavalla. Nämä asiat ovat toisin:
+
+- **Avaintimella** (`core/keyer.c`) on samat neljä sääntöä. Testi antaa sille ja Go-kieliselle avaintimelle samat syötteet, ja molempien on toimittava samoin. Lähetysaikaraja on 2 minuuttia, ja se asetetaan laiteohjelmistoa käännettäessä.
+- **Työ on jaettu kolmelle tehtävälle.** Äänisilmukka seuraa koodekin äänikelloa. Suojatehtävä soveltaa avaintimen sääntöjä 10 ms:n välein eikä koskaan odota verkkoa tai koodekkia. Yhteystehtävä hoitaa verkon ja puheen koodauksen.
+- **PTT on jono pulsseja, ei tasainen jännite.** Ajastinkeskeytys tekee ne ja lopettaa 60 ms sen jälkeen, kun suojatehtävä viimeksi salli ne. Piirin ulkopuolinen suojapiiri pitää radion lähetyksellä vain, kun pulsseja tulee. Jumiutuva tai pysähtyvä ohjelma vapauttaa siis PTT:n, jäipä nasta mihin tilaan tahansa.
+- **Aika.** Piirilevyllä ei ole kelloa, joka kävisi ilman virtaa, ja varmenteet tarvitsevat ajan. Se kysyy ajan ohjaussolmulta jokaisella käynnistyksellä ja silloin, kun se yhdistää uudelleen yli päivän jälkeen. Se tarkistaa varmenteen päivämääriä lukuun ottamatta ja ottaa ajan vastauksesta. Se hylkää ajan, joka on yli päivän ennen laiteohjelmiston kääntämistä tai yli päivän ennen aikaa, jonka se viimeksi tallensi. Se tallentaa ajan vasta tavallisen kirjautumisen jälkeen.
+- **Tunnistetiedot.** Avain, varmenteet ja ohjaussolmun osoite ovat piirin flash-muistissa, jota ei vielä salata. Avaimen voi lukea varastetusta piirilevystä, joten poista solmu hallintasivulla, jos piirilevy katoaa. Komento `forget` piirilevyn USB-konsolissa poistaa ne.
+- **Ääni** käsitellään 16 kHz:n näytetaajuudella.
+- **Vielä puuttuu:** päivitykset ohjaussolmun kautta, kanavalinjat ja CTCSS-tulo. Piirilevy päivitetään USB:n kautta. Valitse sille hallintasivulla tyyppi **Muu CM108/CM119-kortti**.
+
+GitHub kääntää laiteohjelmiston jokaisesta muutoksesta. Se ei ole julkaisun tiedostojen joukossa.
+
 ## Verkkosivu päivystäjälle
 
 Sivu on tavallista HTML:ää, CSS:ää ja JavaScriptiä ilman kehystä tai ulkopuolista koodia.
@@ -801,7 +818,7 @@ Jokainen asetus toimii ympäristömuuttujana tai valitsimena. Valitsin menee muu
 | Ei ole | `-debug` | Pois | Kirjoittaa lokiin enemmän |
 | Ei ole | `-version` | | Tulostaa version, tekijänoikeuden ja lisenssin ja pysähtyy |
 
-Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.10.0`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
+Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.12.0`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
 
 ### Radiosolmun asetukset
 
@@ -990,6 +1007,7 @@ Koko LFMconnect, tämä käsikirja mukaan lukien, on lisenssillä GNU General Pu
 - Jokaisen verkkosivun alareunassa on rivi, jossa ovat tekijänoikeus ja lisenssi. Rivin avaaminen näyttää koko tiedon ja lähdekoodin osoitteen. `-version` tulostaa samat tiedot.
 - Kontissa teksti on tiedostossa `/LICENSE`. Paketissa `lfm-node` on tiedote tiedostossa `/usr/share/doc/lfm-node/copyright`.
 - `docs/dependencies.md` luettelee ohjelmien käyttämät muiden kirjastot. `deploy/licences.sh` kerää niiden lisenssitekstit koonnin aikana, ja puuttuva teksti pysäyttää sen. Ne ovat kontissa kansiossa `/licences` ja paketissa tiedostossa `/usr/share/doc/lfm-node/libraries.txt`. Sovellus näyttää ne tietosivullaan lisenssien kohdalla.
+- Valmiissa ESP32-S3-laiteohjelmistossa ovat myös wolfSSL (GPLv3) ja ESP-IDF (Apache-2.0), joten sitä saa levittää vain GPLv3:n ehdoilla. Sen oma lähdekoodimme on samalla lisenssillä kuin muukin.
 
 ## Rajoitukset ja suunnitelmat
 
@@ -1007,6 +1025,7 @@ Näitä asioita ei ole tässä versiossa. Yleissuunnitelma kuvaa tavoitellun rak
 | Hallintaoikeuksien muuttaminen, uudelleennimeäminen sekä käyttäjien ja puheryhmien poisto | Käyttäjän voi poistaa käytöstä ja hänen muita oikeuksiaan voi muuttaa. Radiosolmut ja radiot voi poistaa |
 | Radiosolmun varmenteen uusiminen | Solmu on liitettävä uudelleen 2 vuoden kuluttua |
 | Muiden kuin levykuvasta asennettujen radiosolmujen päivitys | Asenna uusi paketti käsin |
+| ESP32-S3-radiosolmun koe oikealla piirilevyllä | Sitä on ajettu vain emulaattorissa simuloidulla radiolla. Käytä sitä vain työpöydällä ja keinokuormaan |
 | Levykuvien koe oikeissa tietokoneissa | Niitä on kokeiltu vain virtuaalikoneissa ja Wi-Fiä vain simuloidulla piirillä. Oikean Raspberry Pi Zero 2 W:n käynnistys, nopeus ja USB-ääni ovat testaamatta |
 | Tallennus, yhteenkytkennät, hätäristikytkentä, usean puhujan sekoitus | Ei saatavilla |
 | Toistimet ja dupleksi | Ajurirajapinta sallii ne. Puhumisen säännöt eivät |

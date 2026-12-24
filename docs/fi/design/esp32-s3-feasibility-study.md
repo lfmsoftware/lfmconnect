@@ -2,7 +2,7 @@
 
 # LFMconnect: ESP32-S3-radiosolmun toteutettavuusselvitys
 
-Versio 0.1 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.1b · 24.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai uudempi (GPL-2.0-or-later).
 
@@ -52,7 +52,7 @@ Ohjaussolmu ei huomaa eroa, kunhan laiteohjelmisto noudattaa samoja sääntöjä
 | Puheen koodaus | Opus, koodataan 16 kHz:n eikä 48 kHz:n näytetaajuudella; jokainen Opus-vastaanotin osaa molemmat | Ei muutosta |
 | Tila, tasot ja vikaraportti | Samat viestit; tasoja ja raporttia ei testattu tarkemmin | Ei muutosta |
 | Kanavan vaihto | Sama; testattu ohjaussolmun käskyyn asti | Ei muutosta |
-| Liitännän valinta Hallinta-sivulla | Toimii jo nyt nimellä ”Other CM108/CM119 card” | Yksi uusi kohta luetteloon, jotta näkyy oikea nimi |
+| Liitännän valinta Hallinta-sivulla | Toimii jo nyt nimellä ”Muu CM108/CM119-kortti” | Yksi uusi kohta luetteloon, jotta näkyy oikea nimi |
 | Päivitykset ohjaussolmun kautta | Sama menetelmä; lataus testattu, asennus ei | Ei muutosta ohjelmaan. Jokaisessa julkaisussa on lisäksi koottava, allekirjoitettava ja toimitettava ESP32-tiedosto |
 
 Jotkin asiat ovat luonnostaan erilaisia:
