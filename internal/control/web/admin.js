@@ -167,7 +167,7 @@ function nodeCard(d, n) {
     const what = !x ? 'Not set up' : !n.online ? '' : card ? card.name : 'Card not found';
     const now = r.details.channels?.find((c) => c.number === r.channel);
     return [r.details.model ? el('span', {}, r.name, el('br'), el('span', { className: 'dim' }, r.details.model)) : r.name,
-      `${r.talkgroup} (${r.network})`, r.online ? 'Connected' : 'Not connected', what,
+      `${r.talkgroup} (${r.network})`, !r.online ? 'Not connected' : r.udp ? 'Connected' : 'Connected without UDP', what,
       now ? `${now.number}: ${channelName(now)}` : r.channel ? `Channel ${r.channel}` : 'Not known',
       d.radioManager ? limitSelect(`Talk time limit of ${r.name}`, r.talkLimit, 'As the talkgroup', async (seconds) => {
         await api('POST', '/api/admin/radios/limit', { radio: r.id, seconds });

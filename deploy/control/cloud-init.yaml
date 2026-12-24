@@ -65,7 +65,7 @@ write_files:
           ip6 saddr $admin6 tcp dport 22 ct state new limit rate 10/minute burst 10 packets accept
           tcp dport 443 accept comment "web dispatcher"
           tcp dport 8444 accept comment "radio nodes"
-          udp dport 8443 accept comment "browser audio"
+          udp dport 8443 accept comment "audio"
         }
         chain forward {
           type filter hook forward priority filter; policy drop;

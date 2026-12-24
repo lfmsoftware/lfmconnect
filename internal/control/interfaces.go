@@ -171,6 +171,8 @@ type adminRadio struct {
 	// the number of the channel in use, or 0 if it is not known.
 	Selectable int `json:"selectable"`
 	Channel    int `json:"channel"`
+	// UDP is false while the radio's speech has to go over TCP.
+	UDP bool `json:"udp"`
 }
 
 func (s *Server) adminNodes(st *store.State) []adminNode {
@@ -206,6 +208,8 @@ func (s *Server) adminNodes(st *store.State) []adminNode {
 			}
 			if rl != nil {
 				hello, status := rl.snapshot()
+				m := rl.udp()
+				ar.UDP = m != nil && m.path.Up()
 				ar.Channel = channelInUse(r.Details, hello, status)
 				if hello.Capabilities.Channels > 1 {
 					ar.Selectable = hello.Capabilities.Channels

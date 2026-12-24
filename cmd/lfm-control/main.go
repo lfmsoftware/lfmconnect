@@ -45,7 +45,7 @@ func run() error {
 		nodes     = setting("nodes", "LFM_NODE_ADDR", ":8444", "address for radio nodes")
 		nodeHost  = setting("node-host", "LFM_NODE_HOST", "", "host and port that radio nodes connect to; the default is the first domain, or localhost")
 		setup     = setting("setup", "LFM_SETUP_ADDR", "127.0.0.1:8445", "loopback address for the setup wizard")
-		media     = setting("media-port", "LFM_MEDIA_PORT", "8443", "UDP port for browser audio")
+		media     = setting("media-port", "LFM_MEDIA_PORT", "8443", "UDP port for the audio of browsers and radio nodes")
 		publicIP  = setting("public-ip", "LFM_PUBLIC_IP", "", "public IP address, if this computer is behind address translation")
 		domains   = setting("domains", "LFM_DOMAINS", "", "names of the web address, separated by commas; certificates come from Let's Encrypt, which needs port 443")
 		tlsCert   = setting("tls-cert", "LFM_TLS_CERT", "", "certificate file for the web address, instead of Let's Encrypt")

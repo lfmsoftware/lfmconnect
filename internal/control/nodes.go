@@ -4,6 +4,7 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"crypto/subtle"
 	"crypto/tls"
@@ -122,10 +123,12 @@ type radioLink struct {
 	conn    *websocket.Conn
 	cancel  context.CancelCauseFunc
 
-	audio chan []byte
+	audio chan []byte // messages for the WebSocket
 	beat  chan struct{}
 
 	mu     sync.Mutex
+	media  *nodeMedia // nil without UDP
+	beats  uint64
 	tick   uint64
 	spurt  uint64
 	hello  link.Hello
@@ -174,10 +177,53 @@ func (l *radioLink) beatNow() {
 	case l.beat <- struct{}{}:
 	default:
 	}
+	if m := l.udp(); m != nil {
+		select {
+		case m.beat <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// udp returns the radio's UDP side, or nil without one.
+func (l *radioLink) udp() *nodeMedia {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.media
+}
+
+// ticked notes a tick from the node. Ticks can overtake each other.
+func (l *radioLink) ticked(tick uint64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.tick = max(l.tick, tick)
+}
+
+// nextBeat tells the node what to transmit now.
+func (l *radioLink) nextBeat() link.Beat {
+	listenOnly := l.listenOnly()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.beats++
+	b := link.Beat{Tick: l.tick, Spurt: l.spurt, N: l.beats}
+	if listenOnly {
+		b.Spurt = 0
+	}
+	return b
 }
 
 // Audio implements core.Sink.
 func (l *radioLink) Audio(_ string, spurt uint64, opus []byte) {
+	if m := l.udp(); m != nil {
+		select {
+		case m.speech <- speech{spurt, bytes.Clone(opus)}:
+		default:
+		}
+		return
+	}
+	if len(opus) == 0 {
+		return
+	}
 	select {
 	case l.audio <- link.EncodeAudio(spurt, opus):
 	default: // the link is stuck; late audio would be useless
@@ -269,7 +315,9 @@ func (s *Server) serveRadio(w http.ResponseWriter, r *http.Request) {
 	log := s.log.With("radio", l.radio.Name)
 	log.Info("radio connected", "from", s.clientIP(r))
 	go func() { cancel(l.write(ctx)) }()
-	err = s.readRadio(ctx, l)
+	var dog link.Watchdog
+	go func() { cancel(dog.Run(ctx, func() bool { m := l.udp(); return m != nil && m.path.Up() })) }()
+	err = s.readRadio(ctx, l, &dog)
 	if cause := context.Cause(ctx); cause != nil {
 		err = cause
 	}
@@ -293,15 +341,11 @@ func (l *radioLink) write(ctx context.Context) error {
 		defer cancel()
 		return l.conn.Write(wctx, kind, b)
 	}
+	var sent time.Time
 	beat := func() error {
-		listenOnly := l.listenOnly()
-		l.mu.Lock()
-		m := link.ToNode{Beat: &link.Beat{Tick: l.tick, Spurt: l.spurt}}
-		l.mu.Unlock()
-		if listenOnly {
-			m.Beat.Spurt = 0
-		}
-		b, err := json.Marshal(m)
+		sent = time.Now()
+		next := l.nextBeat()
+		b, err := json.Marshal(link.ToNode{Beat: &next})
 		if err != nil {
 			return err
 		}
@@ -317,6 +361,9 @@ func (l *radioLink) write(ctx context.Context) error {
 		case <-l.beat:
 			err = beat()
 		case <-ticker.C:
+			if l.relaxed() && time.Since(sent) < link.RelaxedInterval {
+				continue
+			}
 			err = beat()
 		case b := <-l.audio:
 			// Send a waiting beat first, so that the first syllable is not
@@ -336,17 +383,50 @@ func (l *radioLink) write(ctx context.Context) error {
 	}
 }
 
-func (s *Server) readRadio(ctx context.Context, l *radioLink) error {
+// relaxed reports whether UDP carries the heartbeats and nothing is transmitted.
+func (l *radioLink) relaxed() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.media != nil && l.spurt == 0 && l.media.path.Up()
+}
+
+// startMedia offers UDP to the node. It must run before anything is sent in
+// the format that goes with it.
+func (l *radioLink) startMedia(ctx context.Context) error {
+	m, offer, err := l.s.offerMedia(l)
+	if err != nil {
+		return err
+	}
+	b, err := json.Marshal(link.ToNode{Media: offer})
+	if err != nil {
+		return err
+	}
+	wctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
+	defer cancel()
+	if err := l.conn.Write(wctx, websocket.MessageText, b); err != nil {
+		return err
+	}
+	l.mu.Lock()
+	l.media = m
+	l.mu.Unlock()
+	go m.run(ctx)
+	return nil
+}
+
+func (s *Server) readRadio(ctx context.Context, l *radioLink, dog *link.Watchdog) error {
 	joined := false
 	for {
-		rctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
-		kind, b, err := l.conn.Read(rctx)
-		cancel()
+		kind, b, err := l.conn.Read(ctx)
 		if err != nil {
 			return err
 		}
+		dog.Heard()
 		if kind == websocket.MessageBinary {
-			if _, packet, err := link.DecodeAudio(b); err == nil && joined {
+			if m := l.udp(); m != nil && len(b) > 0 && b[0] == link.PacketMark {
+				if p, err := link.DecodePacket(b); err == nil {
+					m.receive(p)
+				}
+			} else if _, packet, err := link.DecodeAudio(b); err == nil && joined {
 				s.hub.Audio(l.radio.Talkgroup, l.member(), packet)
 			}
 			continue
@@ -360,6 +440,11 @@ func (s *Server) readRadio(ctx context.Context, l *radioLink) error {
 			l.mu.Lock()
 			l.hello = *m.Hello
 			l.mu.Unlock()
+			if m.Hello.UDP {
+				if err := l.startMedia(ctx); err != nil {
+					return err
+				}
+			}
 			err := s.hub.Join(l.radio.Talkgroup, core.Member{
 				ID: l.member(), Name: l.radio.Name, Kind: core.KindRadio,
 				Networks: []string{l.radio.Network}, CanTalk: true, Sink: l,
@@ -369,9 +454,7 @@ func (s *Server) readRadio(ctx context.Context, l *radioLink) error {
 			}
 			joined = true
 		case m.Tick != 0:
-			l.mu.Lock()
-			l.tick = m.Tick
-			l.mu.Unlock()
+			l.ticked(m.Tick)
 		case m.Status != nil:
 			l.mu.Lock()
 			changed := l.status != *m.Status

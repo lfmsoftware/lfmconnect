@@ -31,12 +31,12 @@ Both programs are single files with no other libraries, built for x86-64 and arm
 | Port | Default in the program | On a server installed with cloud-init | Used for |
 | --- | --- | --- | --- |
 | Web address | TCP 8443 | TCP 443 | Pages, sign-in, live connection, Let's Encrypt |
-| Radio nodes | TCP 8444 | TCP 8444 | Enrolment, control and audio of radio nodes |
-| Browser and phone audio | UDP 8443 | UDP 8443 | All WebRTC audio, for all users |
+| Radio nodes | TCP 8444 | TCP 8444 | Enrolment and control of radio nodes, and their audio if UDP does not get through |
+| Audio | UDP 8443 | UDP 8443 | All WebRTC audio, for all users, and the audio and heartbeats of radio nodes |
 | Setup wizard | TCP 8445, loopback only | The same | Founding the cluster, once |
 | SSH | Not part of LFMconnect | TCP 22 | Administration, and the tunnel to the wizard |
 
-A radio node needs no open ports. It only makes outgoing connections. Nothing listens on TCP port 80.
+A radio node needs no open ports. It only makes outgoing connections, so it works [behind address translation (NAT)](#behind-nat). Nothing listens on TCP port 80.
 
 ### Words used in the code
 
@@ -376,15 +376,16 @@ All audio is Opus at 48 kHz in packets of 20 ms. The control node never decodes 
 | 1 | The browser's echo cancelling, noise reduction and automatic level | The radio driver gives 20 ms frames |
 | 2 | The user's microphone level | The radio node drops them while the squelch is closed |
 | 3 | The browser encodes Opus | The radio node encodes Opus, mono, 32 kbit/s, tuned for voice |
-| 4 | WebRTC to the control node | WebSocket to the control node |
+| 4 | WebRTC to the control node | UDP to the control node, or WebSocket |
 | 5 | The hub copies the packet to each member | The hub copies the packet to each member |
-| 6 | WebSocket to the radio node | WebRTC to the browser |
+| 6 | UDP to the radio node, or WebSocket | WebRTC to the browser |
 | 7 | The radio node decodes it and hands it to the driver | The browser evens out the timing, decodes and plays |
 
-- **Encryption.** Browser and phone audio uses SRTP with keys agreed over DTLS. Radio node audio travels inside TLS. The control node itself handles the audio unencrypted, so it must be trusted.
+- **Encryption.** Browser and phone audio uses SRTP with keys agreed over DTLS. Radio node audio over UDP is encrypted with ChaCha20-Poly1305, and over the WebSocket it travels inside TLS. The control node itself handles the audio unencrypted, so it must be trusted.
 - **Bandwidth.** A call needs about 60 kbit/s, see [Network traffic](#network-traffic).
 - **Pauses.** The control node, radio nodes and the app send audio only while someone talks. The web page sends silence in between, and the control node throws it away. The control node lets the packets' clock run on through silence, so that a browser does not take the pause for network delay.
-- **Limits on the radio side.** Audio to the radio node uses TCP, so a lost packet delays the ones after it. The radio node does not cover up missing packets, and evens out the timing only at the start of a transmission and after a gap. The control node keeps at most 50 packets (1 second) waiting for a slow node and drops the rest.
+- **Lost packets on the radio side.** Each UDP packet to or from a radio node also carries a copy of the speech from 40 ms before. A single lost packet, or two in a row, is therefore replaced. The receiving end waits up to 45 ms for the copy, and only when something is missing. What is lost for good is covered up by the Opus decoder, at most 3 packets in a row.
+- **Timing on the radio side.** The interface card's driver evens out the timing only at the start of a transmission and after a gap. The control node keeps at most 50 packets (1 second) waiting for a slow node and drops the rest.
 
 ## Network traffic
 
@@ -392,12 +393,13 @@ A call needs about 60 kbit/s in one direction. That is little for any modern con
 
 ### How much each connection carries
 
-The figures are measured with the code of release 0.4.0 and count whole IP packets, with TLS, TCP and UDP included. The speech was synthetic. *Down* is from the control node, and *up* is towards it.
+The figures count whole IP packets, with TLS, TCP and UDP included. They were measured with release 0.4.0, except the row for a radio node over UDP, which is newer. The speech was synthetic. *Down* is from the control node, and *up* is towards it.
 
 | Connection | Idle, down / up | While the user or radio hears a call | While the user or radio talks |
 | --- | --- | --- | --- |
-| Radio node with 1 radio | 7 / 8 kbit/s | 71 / 17 kbit/s | 15 / 73 kbit/s |
-| Radio node with 4 radios | 27 / 27 kbit/s | 91 / 35 kbit/s | 35 / 92 kbit/s |
+| Radio node with 1 radio, over UDP | 5 / 6 kbit/s | 102 / 13 kbit/s | 5 / 95 kbit/s |
+| Radio node with 1 radio, without UDP | 7 / 8 kbit/s | 71 / 17 kbit/s | 15 / 73 kbit/s |
+| Radio node with 4 radios, without UDP | 27 / 27 kbit/s | 91 / 35 kbit/s | 35 / 92 kbit/s |
 | Android app, 1 talkgroup | 7 / 5 kbit/s | 62 / 5 kbit/s | 8 / 60 kbit/s |
 | Web page, 1 talkgroup | 13 / 45 kbit/s | 68 / 45 kbit/s | 14 / 61 kbit/s |
 
@@ -405,6 +407,7 @@ For a radio node, the middle column is a radio that transmits, and the last one 
 
 - **Where it comes from.** Opus takes 32 kbit/s. The rest is the packing of 50 small packets a second. When nobody talks, what remains is mostly the heartbeats, five a second in each direction for every radio and every client.
 - **The web page sends all the time.** Its microphone track is silent while nobody talks, but the browser still sends about 40 kbit/s of silence. The app sends no audio while it is quiet.
+- **The copies that replace lost speech** add about 30 kbit/s to a call to or from a radio node over UDP.
 - **Several calls at once.** Each talkgroup where someone talks adds one stream of about 55 kbit/s to a listener. Each further radio on a node adds about 6 kbit/s in both directions. Nine more talkgroups added 6 kbit/s to the app's upload.
 - **The control node** carries the sum of all connections. It sends one stream to every listener: with 20 listeners, one call is a little over 1 Mbit/s of upload.
 - **Starting the page** loads about 0.13 MB from the control node.
@@ -414,13 +417,14 @@ Data for a month of 30 days, calculated from the measurements, both directions t
 
 | Connection | Idle for a month | Each hour of calls adds |
 | --- | --- | --- |
-| Radio node with 1 radio | 5 GB | 0.03 GB |
+| Radio node with 1 radio, over UDP | 3 to 4 GB | 0.05 GB |
+| Radio node with 1 radio, without UDP | 5 GB | 0.03 GB |
 | Android app | 4 GB | 0.03 GB |
 | Web page, open all the time | 19 GB | 0.03 GB or less |
 
 ### Over a satellite connection such as Starlink
 
-**In short:** Starlink has far more speed than needed. Listening works well, and talking from the app mostly works. A radio node works too, but its audio breaks up for a moment now and then, and its transmitter can drop out briefly in the middle of a call. Do not make Starlink the only connection of an important radio node before its audio uses UDP. This has been tested on a simulated connection only, never on a real Starlink.
+**In short:** Starlink has far more speed than needed. Listening works well, and talking from the app mostly works. A radio node works well when its audio uses UDP: calls are not cut, and the transmitter stays on. This has been tested on a simulated connection only, never on a real Starlink. Try it there before you make it the only connection of an important radio node.
 
 **What is published about Starlink**
 
@@ -438,26 +442,38 @@ Data for a month of 30 days, calculated from the measurements, both directions t
 | --- | --- | --- |
 | App, listening | No interruptions | No interruptions |
 | App, talking | 4 of 4 calls went through | 5 of 6 calls went through, and 1 was cut |
-| Radio node, transmitting | PTT dropped once in 4 calls | PTT dropped 16 times in 6 calls, for 0.13 seconds at most |
-| Radio node, speech missing on the air | About 0.5 % | About 2 % |
-| Radio node, receiving | 1 of 4 calls broke in two | 5 of 6 calls broke into pieces |
+| Radio node without UDP, transmitting | PTT dropped once in 4 calls | PTT dropped 16 times in 6 calls, for 0.13 seconds at most |
+| Radio node without UDP, speech missing on the air | About 0.5 % | About 2 % |
+| Radio node without UDP, receiving | 1 of 4 calls broke in two | 5 of 6 calls broke into pieces |
 
 On a connection with the same delay and no losses, nothing of this happened to the radio node. With a longer delay (92 ms) and 1 % lost evenly, 1 of 4 calls from the app was cut, and the radio node's PTT did not drop. On a much worse connection (110 ms, 4 % lost), listening in the app still worked, but only 3 of 4 calls from the app started and all of those were cut, and the radio node's PTT dropped 37 times in 6 calls. The web page was not part of the test. Its audio uses UDP and its heartbeats TCP, as in the app.
 
-**Why the radio node suffers more.** Everything to and from it goes over TCP. When a packet is lost, TCP holds back all later ones until it has been sent again, heartbeats and speech alike. If the heartbeats are late by more than 0.8 seconds, the safety rule releases PTT, and the next one keys the radio again. The app's audio goes over UDP, where only the lost packet is missing and is covered up. Only its heartbeats use TCP, so a long enough delay cuts the call. The limits are part of the protection against a transmitter that stays on, so making them longer is not the right cure.
+**The radio node over UDP** was tested later on the same kinds of connection, behind a Linux router with NAT. Each case had calls of 50 seconds in each direction:
 
-**When the connection stops for a moment** in the middle of a call (each case tried once, with a delay of about 48 ms):
+| Connection | Transmitting: times PTT dropped | Short pauses in the transmitted speech, for each call | Receiving: calls that broke in pieces |
+| --- | --- | --- | --- |
+| No losses | 0 in 3 calls | None | 0 of 3 |
+| Losses spread evenly | 0 in 3 calls | About 0.1 s in all | 0 of 3 |
+| Losses mostly at the changes of satellite | 0 in 6 calls | About 0.2 s in all | 0 of 6 |
+| The same, and the router changes the node's port every 10 seconds | 0 in 3 calls | About 0.2 s in all | 0 of 3 |
+| Much worse, 110 ms and 4 % lost | 1 in 3 calls | About 0.2 s in all | 0 of 3 |
+
+The older version, tested again beside it, dropped PTT 4 times in 3 calls at the changes of satellite, had 0.5 to 1 second of pauses in each call, and all 3 received calls broke. The pauses that remain over UDP come from the longer delay at a change of satellite, not from lost packets.
+
+**Why UDP matters.** When a packet is lost, TCP holds back all later ones until it has been sent again, heartbeats and speech alike. If the heartbeats are late by more than 0.8 seconds, the safety rule releases PTT, and the next one keys the radio again. Over UDP only the lost packet is missing, and the copy in a later one replaces it. The app's audio uses UDP, but its heartbeats use TCP, so a long enough delay cuts its call. The limits are part of the protection against a transmitter that stays on, so making them longer is not the right cure.
+
+**When the connection stops for a moment** in the middle of a call (each case tried once or twice, with a delay of about 48 ms, and the radio node over UDP):
 
 | Interruption | Radio node | App |
 | --- | --- | --- |
 | 0.3 s | PTT stays on when transmitting. A received call breaks in two | Listening goes on. A call from the app is cut |
-| 0.6 to 3 s | PTT is released after about 0.5 s. It comes back within 0.3 seconds of the connection, or 1.5 s after a 3-second one | The same. The user must press again |
-| 6 s or more | The connection is closed and made again. This took 1 to 5 s after the interruption | The same. It took about 1 s, but 17 s or more after a 40-second interruption, because the app waits longer between tries |
+| 0.6 s | PTT stays on when transmitting. A received call breaks in two | The turn ends after about 0.5 s. The user must press again |
+| 1 to 3 s | PTT is released after about 0.7 s and comes back within 0.4 s of the connection. A received call goes on within 0.5 s | The same as after 0.6 s |
+| 6 s or more | The connection is closed and made again. This took 1 to 1.5 s after a 6-second interruption, and can take 15 s or more after a long one | The connection is closed and made again. It took about 1 s, but 17 s or more after a 40-second interruption, because the app waits longer between tries |
 
-In every case with an interruption of 0.6 s or more, the transmitter was released, as it should be.
+In every case with an interruption of 1 s or more, the transmitter was released, as it should be.
 
-
-**What would help:** heartbeats and audio over UDP for radio nodes, and heartbeats over WebRTC for the page and the app. Neither exists yet. Until then, give a radio node a fixed or mobile connection where there is one.
+**What would still help:** heartbeats over WebRTC for the page and the app. That does not exist yet.
 
 Sources, read on 22 December 2026:
 
@@ -495,11 +511,11 @@ The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the
 
 ### The links to the control node
 
-The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.2.0 connect, and they still work.
+All connections are made by the node. It opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for each of its radios, all with its certificate. The control node accepts only radios that belong to that node. Without `radio`, the radio has the same ID as the node. That is how nodes up to release 0.2.0 connect, and they still work.
 
 **The setup link** carries the list of radios from the control node, with each one's card and settings. The list always replaces the whole earlier list: a radio that is missing from it stops, and a radio whose settings changed starts again. PTT is released first. If the control node is lost, the radios keep their settings but cannot transmit. In the other direction go the node's version and model, its cards and the readings of each radio, every 2 seconds, or 5 times a second while a manager looks at them. The node also sends a report when a manager asks for one. The settings are not saved on the node.
 
-**The radio links** carry speech and transmission. If a connection fails, the node tries again after about 1 second, then doubles the wait up to 15 seconds. The wait is varied at random, so that many nodes do not return at the same moment.
+**The radio links** carry speech and transmission. Each has a WebSocket and, beside it, a [UDP path](#speech-and-heartbeats-over-udp). If a connection fails, the node tries again after about 1 second, then doubles the wait up to 15 seconds. The wait is varied at random, so that many nodes do not return at the same moment.
 
 | From the radio node | Meaning |
 | --- | --- |
@@ -512,10 +528,33 @@ The node opens one WebSocket at `/v1/setup`, and one at `/v1/node?radio=ID` for 
 | --- | --- |
 | `beat` | The newest tick, and the spurt to transmit (0 to release) |
 | `setChannel` | The channel to change to |
+| `media` | The UDP port, an ID and two keys. Sent once, to a node whose `hello` says that it can use UDP |
 
-Audio travels as binary messages: 8 bytes of spurt number and then the Opus packet. The radio node plays audio only if it belongs to the spurt that it is transmitting.
+The radio node plays audio only if it belongs to the spurt that it is transmitting.
 
 A channel change is refused while the radio transmits, both by the control node and by the radio node. The page shows the new channel only when the radio node reports it.
+
+#### Speech and heartbeats over UDP
+
+TCP holds back everything after a lost packet until that packet has been sent again. For speech and heartbeats this is worse than the loss itself, so they use UDP whenever it works. The code is in `internal/link/udp.go`, `internal/node/media.go` and `internal/control/media.go`.
+
+- **Port.** Radio nodes share UDP port 8443 with browsers and phones, so a firewall needs no new opening. The first byte of each packet is 12, which WebRTC never uses, and tells them apart. The node sends to the same IP address as its WebSocket goes to.
+- **Keys.** The control node makes two random keys for each connection, one for each direction, and sends them over the WebSocket. There, TLS has already shown both ends who the other one is. Every packet is encrypted and signed with ChaCha20-Poly1305 and has a counter. False, changed and repeated packets are thrown away.
+- **Contents.** Packets from the control node all carry the newest tick, the spurt to transmit and a number, so **every packet of speech is also a beat**. While a radio transmits, the node sends a tick every 100 ms. PTT therefore drops only if nothing gets through for about 0.8 seconds. The keyer's rules are the same as before.
+- **Order.** Beats still come over the WebSocket too, and can be overtaken. Each beat has a number, and the keyer ignores one that is older than the newest it has seen. A late "release" from before a turn can therefore not interrupt it.
+- **Fallback.** Each packet tells whether its sender hears the other end. If nothing has come for 1 second in either direction, speech goes over the WebSocket, and returns to UDP as soon as that works again. While UDP does not work, the node tries it twice a second, and from a new port every 10 seconds. The management page then shows **Connected without UDP**.
+- **The WebSocket stays open.** It carries everything else, and heartbeats too: one a second while UDP works and nobody talks, otherwise five. If it is lost, the UDP path ends and PTT is released. While UDP works, the WebSocket may be silent for 15 seconds instead of 5, because TCP needs more time to come back after an interruption.
+- **Older versions.** Nodes and control nodes without UDP use only the WebSocket. There, audio is 8 bytes of spurt number and then the Opus packet.
+
+#### Behind NAT
+
+A radio node can be behind a home router, a mobile connection or a provider's shared address (CGNAT). Nothing has to be set up there, and no port forwarded.
+
+- **The node starts everything.** It sends the first UDP packet, which opens the way back through the router. The control node answers to the address that the packet came from. It does not use an address that the node tells.
+- **The way stays open,** because packets go in both directions at least twice a second also when nobody talks. Routers usually close a way only after 30 seconds or more of silence.
+- **The address may change** in the middle of a call. The control node follows the newest genuine packet, and the log says `a radio node's UDP address changed`.
+- **If a network blocks UDP,** everything goes over TCP port 8444 as in older releases.
+- **The control node** is the one that others connect to. It needs a public address, or forwarded ports and `LFM_PUBLIC_IP`.
 
 ### Radio details and channels
 
@@ -715,7 +754,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | `LFM_WEB_ADDR` | `-web` | `:8443` | Address and port of the web pages |
 | `LFM_NODE_ADDR` | `-nodes` | `:8444` | Address and port that the control node opens for radio nodes |
 | `LFM_NODE_HOST` | `-node-host` | See right | Host and port written into enrolment codes. If it is not set, it is the first name in `LFM_DOMAINS`, or `localhost`, with the port of `LFM_NODE_ADDR`. Existing nodes keep the old value |
-| `LFM_MEDIA_PORT` | `-media-port` | `8443` | UDP port for browser and phone audio |
+| `LFM_MEDIA_PORT` | `-media-port` | `8443` | UDP port for the audio of browsers, phones and radio nodes |
 | `LFM_PUBLIC_IP` | `-public-ip` | Empty | The public address, if the server is behind address translation. Without it, clients are told an address that they usually cannot reach, and there is no sound |
 | `LFM_SETUP_ADDR` | `-setup` | `127.0.0.1:8445` | Where the setup wizard listens until the cluster is founded. It must be a loopback IP address. `localhost`, `0.0.0.0` and public addresses stop the program. Change only the port, and only if it is taken |
 | `LFM_TLS_CERT` | `-tls-cert` | Empty | Certificate file for the web address, instead of Let's Encrypt. Restart after replacing the file |
@@ -790,7 +829,7 @@ These values are part of the code and cannot be set. The last column is the exac
 | --- | --- | --- | --- |
 | Time between ticks | 200 ms | `internal/link/link.go` | `BeatInterval = 200 * time.Millisecond` |
 | Oldest tick that counts | 0.8 s | `internal/link/link.go` | `MaxAge = 800 * time.Millisecond` |
-| Silence that closes a connection | 5 s | `internal/link/link.go` | `DeadAfter = 5 * time.Second` |
+| Silence that closes a connection. For a radio, both UDP and WebSocket are silent | 5 s | `internal/link/link.go` | `DeadAfter = 5 * time.Second` |
 | Missing heartbeats that end a user's turn | 0.7 s | `internal/core/hub.go` | `userSilence = 700 * time.Millisecond` |
 | Missing audio that ends a radio's turn | 0.3 s | `internal/core/hub.go` | `radioHang = 300 * time.Millisecond` |
 | Longest talk time limit | 3 min | `internal/core/hub.go` | `MaxTalk = 3 * time.Minute` |
@@ -814,6 +853,14 @@ These values are part of the code and cannot be set. The last column is the exac
 | Quiet time before a radio node restarts into an update | 10 min | `internal/node/update.go` | `updateQuiet = 10 * time.Minute` |
 | Connection lost during a download, until the turn ends | 10 min | `internal/control/updates.go` | `updateGiveUp = 10 * time.Minute` |
 | Time before a failed update is tried again | 24 h | `internal/link/update.go` | `RetryUpdateAfter = 24 * time.Hour` |
+| Time between heartbeats on the WebSocket while UDP works | 1 s | `internal/link/link.go` | `RelaxedInterval = time.Second` |
+| Time between ticks over UDP while transmitting | 100 ms | `internal/node/media.go` | `keyedInterval = 100 * time.Millisecond` |
+| Time between tries of UDP while it does not work | 0.5 s | `internal/node/media.go` | `probeInterval = 500 * time.Millisecond` |
+| Silence before UDP is tried from a new port | 10 s | `internal/node/media.go` | `newSocketAfter = 10 * time.Second` |
+| Silence before speech leaves UDP | 1 s | `internal/link/udp.go` | `PathTimeout = time.Second` |
+| Silence of a radio's WebSocket that closes it although UDP works | 15 s | `internal/link/udp.go` | `DeadBesideUDP = 15 * time.Second` |
+| Longest wait for missing speech | 45 ms | `internal/link/udp.go` | `sortWait = 45 * time.Millisecond` |
+| Missing packets that are covered up in a row | 3 | `internal/link/udp.go` | `maxLost = 3` |
 | Longest wait before a radio node tries again | 15 s | `internal/node/agent.go` | `maxBackoff = 15 * time.Second` |
 | Sign-in | 12 h | `internal/auth/session.go` | `SessionLife = 12 * time.Hour` |
 | Sign-in on a phone | 30 days | `internal/auth/session.go` | `PhoneSessionLife = 30 * 24 * time.Hour` |
@@ -856,6 +903,8 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `browser disconnected` | Control | `why` gives the reason. Phones are called browsers here too |
 | `not repeating more radio calls for now` | Control | The parrot answered 5 radio calls in a row. A radio may be hearing a parrot |
 | `radio node connected`, `radio node disconnected` | Control | With the address, or the reason |
+| `radio's speech and heartbeats over UDP` | Control | `working` tells whether UDP gets through. The radio node writes a similar line |
+| `a radio node's UDP address changed` | Control | Its router gave it another address or port. The call goes on |
 | `found an update for radio nodes` | Control | The container has an update file for this platform |
 | `offering an update`, `update of the radio node` | Control | A node's update, with its state: downloading, installing, ready, restarting, trial or failed |
 | `refused an enrolment` | Control | The code was used, replaced or too old |
@@ -918,7 +967,7 @@ These things do not exist in this version. The concept plan describes the intend
 | A test of the images on real computers | They have been tried only in virtual machines |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |
 | Repeaters and full duplex | The driver interface allows for them. The talk rules do not |
-| Audio and heartbeats of radio nodes over UDP | They use TCP. On a connection that loses packets, audio breaks up and PTT can drop out for a moment, see [the satellite test](#over-a-satellite-connection-such-as-starlink) |
+| Heartbeats of the page and the app over UDP | They use TCP, so a call from them can be cut on a connection that loses packets, see [the satellite test](#over-a-satellite-connection-such-as-starlink) |
 | A test over a real satellite connection | Only a simulated one has been tried |
 
 ## Keeping this manual correct

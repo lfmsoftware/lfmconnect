@@ -62,6 +62,8 @@ type Floor struct {
 // lock, so implementations must return at once and must not call the hub.
 type Sink interface {
 	FloorChanged(talkgroup string, f Floor)
+	// Audio brings 20 ms of speech, or an empty opus in place of a packet that
+	// was lost on the way here.
 	Audio(talkgroup string, spurt uint64, opus []byte)
 	// RadioMuted tells that a radio received for too long and is not heard, or
 	// that its channel has cleared and it is heard again.
@@ -284,6 +286,7 @@ func (h *Hub) cleared(talkgroup string, g *group, member string, r *reception) {
 
 // Audio passes a packet from the talking member to everyone else. A radio takes
 // the floor by sending audio, because it sends only while its squelch is open.
+// An empty packet stands for one that was lost on the way.
 func (h *Hub) Audio(talkgroup, member string, opus []byte) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

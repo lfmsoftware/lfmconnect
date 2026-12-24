@@ -44,7 +44,7 @@ type Config struct {
 	SetupAddr string
 	// NodeHost is the host and port that radio nodes use to reach NodeAddr.
 	NodeHost string
-	// MediaPort is the UDP port for browser audio.
+	// MediaPort is the UDP port for the audio of browsers and radio nodes.
 	MediaPort int
 	// PublicIP is announced for browser audio when the computer is behind
 	// address translation.
@@ -77,9 +77,12 @@ type Server struct {
 	signInPlaces, knownPlaces chan struct{}
 	// nodeNetworks are where accepted radio nodes have connected from.
 	nodeNetworks sync.Map
-	totp         auth.TOTP
-	audits       chan [3]string
-	refresh      chan struct{}
+	// paths has the *nodeMedia of each connected radio that can use UDP, by
+	// its path ID.
+	paths   sync.Map
+	totp    auth.TOTP
+	audits  chan [3]string
+	refresh chan struct{}
 
 	mu       sync.Mutex
 	radios   map[string]*radioLink
@@ -133,7 +136,7 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 
 		signInPlaces: make(chan struct{}, maxSignIns), knownPlaces: make(chan struct{}, maxSignIns),
 	}
-	if s.media, err = newMedia(cfg.MediaPort, cfg.PublicIP); err != nil {
+	if s.media, err = newMedia(cfg.MediaPort, cfg.PublicIP, s.nodePacket); err != nil {
 		_ = st.Close()
 		return nil, fmt.Errorf("opening the audio port: %w", err)
 	}
