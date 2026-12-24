@@ -12,7 +12,7 @@ This firmware makes a small ESP32-S3 board an LFMconnect radio node for one radi
 | --- | --- |
 | Enrolment with a normal enrolment code | Updates through the control node. The board is updated over USB |
 | Encrypted links, speech and heartbeats over UDP, and over TCP when UDP is blocked | Locking the chip: the node's key can be read from a stolen board |
-| PTT with the same rules as the Go radio node, and a time-out timer of 2 minutes | Channel lines and the tone squelch line |
+| PTT with the same rules as the Go radio node, a time-out timer of 2 minutes, and a rest after 20 minutes on the air in all | Channel lines and the tone squelch line |
 | Talk time limits, levels and the fault report on the Management page | Its own name in the list of interface kinds |
 | Safe time from the control node at each start | |
 
@@ -91,7 +91,7 @@ Both outputs carry the same sound. Together they give the radio about 90 mV at f
 
 ## Install
 
-1. Get the firmware. Every pull request and every change to `main` builds it: open the **ESP32-S3** job in GitHub Actions and download **lfm-node-esp32s3**. Or [build it yourself](#build).
+1. Get the firmware. Every pull request and every change to `main` builds it: open the **ESP32-S3** job in GitHub Actions and download **lfm-node-esp32s3**. For the bench test, take **lfm-node-esp32s3-bench** instead, whose files have `-bench` in their names. It also has the commands `fault crash` and `fault hang`, which stop the program on purpose. Or [build it yourself](#build).
 2. Install [esptool](https://github.com/espressif/esptool/releases), connect the USB cable and write a new board:
 
    ```sh
@@ -108,11 +108,15 @@ Both outputs carry the same sound. Together they give the radio about 90 mV at f
 4. On the Management page, add a radio node and copy its enrolment code. Type `enrol`, a space and the code. The board enrols and starts again.
 5. Add a radio on the node, in a **TEST** talkgroup. Choose the card **ESP32-S3 bench interface** and the kind **Other CM108/CM119 card**, because the control node does not know this board by name yet.
 
+`forget` erases the enrolment and the key, for example before you give the board away.
+
+If you enrolled a board with a firmware from 24 December 2026 or before, type `forget` after the update and enrol it again with a new code. Those versions made the key before the chip's noise source for random numbers was on.
+
 `status` shows how the node is doing, with the processor load.
 
 ## Bench test
 
-Write down each result. The first five need no radio.
+Install the bench firmware for this, and the normal one after step 6. Write down each result. The first five steps need no radio.
 
 | Step | Pass |
 | --- | --- |
@@ -134,17 +138,24 @@ With Docker, from the top folder of the repository:
 docker run --rm -v "$PWD:/lfm" -w /lfm espressif/idf:v6.1.1 firmware/esp32-s3/build.sh board
 ```
 
-The result is in `build/board/out`. The pins and the time-out timer are settings in `main/Kconfig.projbuild`.
+The result is in `build/board/out`. `bench` instead of `board` makes the firmware for the bench test, in `build/bench/out`. The pins and the time-out timer are settings in `main/Kconfig.projbuild`.
 
 ## How it is built and tested
 
 - `core/` has everything that needs no hardware: the PTT rules, packets, speech order and enrolment codes. `go test -run ESP32 ./internal/node` gives it and the Go radio node the same input, and both must do the same. **A change to one must be made in the other.**
 - `main/` has the rest. `port_board.c` is the real hardware and `port_sim.c` a simulated radio, and a build has only one of them.
 - `internal/control/esp32_test.go` runs the simulated kind in Espressif's emulator against this repository's control node. GitHub Actions does it for every change.
+- `test/check.sh` needs no ESP-IDF. It builds the network and radio code as a program for Linux, with clang's checks for memory errors and undefined behaviour. The same `esp32_test.go` runs that program against the control node, and `esp32_tls_test.go` against false ones. The script also feeds four parts of the code with millions of damaged messages. GitHub Actions does all this for every change too:
+
+  ```sh
+  firmware/esp32-s3/test/check.sh build
+  firmware/esp32-s3/test/check.sh fuzz 30
+  LFM_ESP32_NODE=$PWD/firmware/esp32-s3/build/test/node/node go test -run ESP32 ./internal/control
+  ```
 
 Three tasks share the work. The audio loop follows the sound clock, which the ESP32-S3 makes for the codec. The guard checks the PTT rules every 10 ms and never waits for the network or the codec. The link task does the network and the speech coding. PTT pulses come from a timer interrupt, which stops by itself 60 ms after the guard last allowed them.
 
-The board has no clock that runs without power, and certificates need the time. At each start it therefore asks the control node. It checks the control node's certificate, and leaves out only its dates. It then takes the time from the answer, but never one from before the firmware was built, or more than a day before a time that it has seen.
+The board has no clock that runs without power, and certificates need the time. At each start it therefore asks the control node. It checks the control node's certificate, and leaves out only its dates. It then takes the time from the answer, but never one from before the firmware was built, or more than a day before one that it has stored. It stores a time only after a normal sign-in, which proves that the certificates are good at that time. If it cannot sign in, it asks for the time again.
 
 ## Licences
 

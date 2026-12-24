@@ -17,6 +17,7 @@ static const char TAG[] = "setup";
 #define WATCH_FOR_MS 5000
 #define CLOCK_MS (24 * 3600 * 1000LL)
 #define MAX_RADIOS 4
+#define MAX_AT_ONCE 16 // messages, before the other tasks get their turn
 
 static const identity *me;
 
@@ -113,16 +114,18 @@ static void send_state(websocket *w, bool report) {
     if (n < sizeof b - 1) ws_send(w, WS_TEXT, b, n);
 }
 
-static void run(websocket *w) {
+// run returns false if it could not sign in.
+static bool run(websocket *w) {
     static uint8_t msg[WS_MAX + 1];
-    if (!ws_open(w, me, "/v1/setup")) return;
+    if (!ws_open(w, me, "/v1/setup")) return false;
+    clock_keep(); // the certificate was good at this time
     ESP_LOGI(TAG, "connected to the control node");
     int64_t sent = 0, watched = -WATCH_FOR_MS;
     bool now = true, report = false;
     for (;;) {
         size_t n;
-        int kind;
-        while ((kind = ws_read(w, msg, &n)) > 0) {
+        int kind = WS_OTHER;
+        for (int left = MAX_AT_ONCE; left && (kind = ws_read(w, msg, &n)) > 0; left--) {
             if (kind != WS_TEXT) continue;
             const char *text = (const char *)msg, *list = lfm_json_get(text, "radios");
             if (list && *list == '[') apply(list);
@@ -130,13 +133,13 @@ static void run(websocket *w) {
             report = report || lfm_json_true(lfm_json_get(text, "report"));
             now = true;
         }
-        if (kind == WS_LOST) return;
+        if (kind == WS_LOST) return true;
         if (now || now_ms() - sent >= (now_ms() - watched < WATCH_FOR_MS ? WATCH_MS : STATE_MS)) {
             sent = now_ms();
             send_state(w, report);
             now = report = false;
         }
-        if (!ws_pump(w)) return;
+        if (!ws_pump(w)) return true;
         vTaskDelay(pdMS_TO_TICKS(20));
     }
 }
@@ -144,15 +147,19 @@ static void run(websocket *w) {
 static void setup_task(void *arg) {
     static websocket w;
     backoff again = {0};
-    int64_t set_at = -CLOCK_MS;
+    int64_t ask_at = 0;
+    bool have_clock = false;
     for (;;) {
         net_wait(-1);
         backoff_start(&again);
         // The board has no clock of its own that runs without power, and the
         // certificates need one.
-        if (now_ms() - set_at >= CLOCK_MS && clock_from_control(me)) set_at = now_ms();
-        if (set_at >= 0) {
-            run(&w);
+        if (now_ms() >= ask_at && clock_from_control(me)) {
+            ask_at = now_ms() + CLOCK_MS;
+            have_clock = true;
+        }
+        if (have_clock) {
+            if (!run(&w)) ask_at = 0; // the time may be what was wrong
             ws_close(&w);
         }
         ESP_LOGW(TAG, "not connected to the control node");
