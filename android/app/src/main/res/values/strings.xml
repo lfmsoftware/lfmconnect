@@ -72,6 +72,10 @@
     <string name="channel_of">Channel of %s</string>
     <string name="volume">Volume</string>
     <string name="volume_of">Volume of %s</string>
+    <string name="mute">Mute</string>
+    <string name="mute_of">Mute %s</string>
+    <string name="muted">Muted</string>
+    <string name="muted_of">%s is muted</string>
 
     <string name="ptt_hold">Hold to talk</string>
     <string name="ptt_press">Press to talk</string>

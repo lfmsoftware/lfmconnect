@@ -149,6 +149,30 @@ func TestMixerVolumeAndMute(t *testing.T) {
 	}
 }
 
+func TestMixerSilentTalkgroup(t *testing.T) {
+	m := newMixer()
+	m.setVolume("a", 0)
+	ps := tonePackets(t, 16, 0)
+	for _, p := range ps[:8] {
+		m.push("a", p)
+	}
+	if m.wait(0) {
+		t.Error("a silent talkgroup starts the loudspeaker")
+	}
+	// It is heard again from the middle of a call.
+	m.setVolume("a", 100)
+	for _, p := range ps[8:] {
+		m.push("a", p)
+	}
+	if !m.wait(0) {
+		t.Fatal("the talkgroup is still silent")
+	}
+	for range 3 {
+		m.read()
+	}
+	wantTone(t, m.read(), 6950)
+}
+
 func TestWebAddress(t *testing.T) {
 	for in, want := range map[string]string{
 		"radio.example.com":             "https://radio.example.com",

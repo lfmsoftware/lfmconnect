@@ -50,6 +50,10 @@ func (m *mixer) push(talkgroup string, p *rtp.Packet) {
 		return
 	}
 	m.mu.Lock()
+	if v, ok := m.volume[talkgroup]; ok && v == 0 {
+		m.mu.Unlock()
+		return // nobody hears it, so other apps need not pause for it
+	}
 	pl := m.players[talkgroup]
 	if pl == nil {
 		pl = newPlayer()
