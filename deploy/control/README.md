@@ -115,9 +115,20 @@ seconds longer, while the server gets its certificate.
 
 ## Updating
 
-Set the wanted version in `LFM_IMAGE` in `/etc/lfmconnect/control.env`, then run
-`sudo lfm-update`. An update cuts all audio for a moment, but
-people stay signed in.
+```sh
+sudo lfm-update 0.8.0
+```
+
+This fetches that version, makes a backup with `lfm-backup`, writes the version in
+`LFM_IMAGE` in `/etc/lfmconnect/control.env`, restarts and checks that the control
+node stays running. If the download or the backup fails, nothing is changed. An
+update cuts all audio for a moment, but people stay signed in.
+
+Without a version, `sudo lfm-update` fetches the version that `LFM_IMAGE` already
+names, and makes no backup. Releases up to 0.8.0 know only this form, so with them
+make the backup and change the line yourself. After updating to a newer release,
+[install its commands](#commands-on-a-server-that-was-installed-earlier) to get the
+new form.
 
 ### An old GitHub token
 
