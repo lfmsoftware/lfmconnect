@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.24 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.25 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.10.0. Wi-Fi and the Raspberry Pi Zero 2 W in the [ready-made images](#radio-node-computer) of radio nodes are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.12.0. The [limit of 20 minutes](#what-ends-a-transmission) on all time on the air is newer than that release. There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -20,11 +20,12 @@ LFMconnect is two Go programs, a web page and an Android app. The control node (
 | --- | --- | --- |
 | Control node, `lfm-control` | A server, as a container | `cmd/lfm-control`, `internal/control`, `internal/core`, `internal/store`, `internal/auth` |
 | Radio node, `lfm-node` | A small computer next to one or more radios, as a Debian service | `cmd/lfm-node`, `internal/node`, `internal/radio` |
+| Radio node on an ESP32-S3, a prototype | A small board next to one radio | `firmware/esp32-s3` |
 | Web dispatcher | The user's browser. The files are built into `lfm-control` | `internal/control/web` |
 | Android app | A phone with Android 8 or newer | `phone` (shared core in Go), `android` (screen and sound in Java) |
 | Messages between control node and radio node | Both programs | `internal/link` |
 
-Both programs are single files with no other libraries, built for x86-64 and arm64. There is no separate database, web server or message broker.
+`lfm-control` and `lfm-node` are single files with no other libraries, built for x86-64 and arm64. There is no separate database, web server or message broker.
 
 ### Network ports
 
@@ -626,6 +627,22 @@ The radio interface has three layers, so that a new card needs as little new cod
 
 **Report.** **Save a report** on the management page gives a text file about the node, its cards and the latest events. It has no names, addresses, serial numbers or keys, so it can be sent to somebody who helps.
 
+### A radio node on an ESP32-S3
+
+`firmware/esp32-s3` is a second kind of radio node: a program in C for a small ESP32-S3 board that serves one radio. **It is a prototype for the workbench and has not yet run on a real board.** Its network side has been tested in Espressif's emulator, with a simulated radio. The [firmware's README](../../firmware/esp32-s3/README.md) has the parts, wiring, installation and bench test.
+
+The control node needs no changes and sees an ordinary radio node. Enrolment, the links, UDP and the levels work in the same way. These things differ:
+
+- **The keyer** (`core/keyer.c`) has the same four rules. A test gives it and the Go keyer the same input, and both must do the same. The time-out timer is 2 minutes, set when the firmware is built.
+- **Three tasks share the work.** The audio loop follows the codec's sound clock. The guard applies the keyer's rules every 10 ms and never waits for the network or the codec. The link task does the network and the speech coding.
+- **PTT is a row of pulses, not a steady level.** A timer interrupt makes them, and stops 60 ms after the guard last allowed them. A guard circuit outside the chip keys the radio only while they come. A program that hangs or stops therefore releases PTT, whatever level it leaves on the pin.
+- **Time.** The board has no clock that runs without power, and certificates need the time. At each start and once a day it asks the control node. It checks the certificate, except its dates, and takes the time from the answer. It refuses a time that is more than a day before the firmware was built, or more than a day before the one that it last stored. It stores a time only after a normal sign-in.
+- **Identity.** The key, the certificates and the control node's address are in the chip's flash memory, which is not encrypted yet. The key can be read from a stolen board, so remove the node on the management page if a board is lost. The command `forget` on the board's USB console erases them.
+- **Sound** is handled at 16 kHz.
+- **Not there yet:** updates through the control node, channel lines and the tone squelch line. The board is updated over USB. On the management page, choose the kind **Other CM108/CM119 card** for it.
+
+GitHub builds the firmware for every change. It is not among the files of a release.
+
 ## The web dispatcher
 
 The page is plain HTML, CSS and JavaScript without a framework or outside code.
@@ -785,7 +802,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.10.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.12.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
@@ -974,6 +991,7 @@ All of LFMconnect, this manual included, is under the GNU General Public License
 - Every web page has a line at the bottom with the copyright and the licence. It opens to show the full notice and the address of the source code. `-version` prints the same facts.
 - The container has the text in `/LICENSE`. The `lfm-node` package has a notice in `/usr/share/doc/lfm-node/copyright`.
 - `docs/dependencies.md` lists the libraries of others that the programs use. `deploy/licences.sh` collects their licence texts during the build, and a missing text stops it. They are in `/licences` in the container and in `/usr/share/doc/lfm-node/libraries.txt` in the package. The app shows them under About, Licences.
+- The finished ESP32-S3 firmware also contains wolfSSL (GPLv3) and ESP-IDF (Apache-2.0), so it can only be passed on under GPLv3. Our source code for it has the same licence as the rest.
 
 ## Limits and plans
 
@@ -991,6 +1009,7 @@ These things do not exist in this version. The concept plan describes the intend
 | Changing management rights, renaming, and removing users or talkgroups | A user can be disabled, and their other rights changed. Radio nodes and radios can be removed |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
 | Updating radio nodes that were not installed from an image | Install the new package by hand |
+| A test of the ESP32-S3 radio node on a real board | It has run only in an emulator, with a simulated radio. Use it on the workbench only, with a dummy load |
 | A test of the images on real computers | They have been tried only in virtual machines, and Wi-Fi only with a simulated chip. The start, speed and USB sound of a real Raspberry Pi Zero 2 W are untested |
 | Recording, patches, emergency cross-connect, mixing several talkers | Not available |
 | Repeaters and full duplex | The driver interface allows for them. The talk rules do not |
