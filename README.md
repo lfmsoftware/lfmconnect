@@ -3,12 +3,6 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/lfmsoftware/lfmconnect/releases/latest"><img src="https://img.shields.io/github/v/release/lfmsoftware/lfmconnect?label=release&amp;color=1F5FA8" alt="Latest release"></a>
-  <a href="https://github.com/lfmsoftware/lfmconnect/actions/workflows/ci.yml"><img src="https://github.com/lfmsoftware/lfmconnect/actions/workflows/ci.yml/badge.svg?branch=main" alt="State of the tests"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--2.0--or--later-1F5FA8" alt="Licence: GPL-2.0-or-later"></a>
-</p>
-
-<p align="center">
   <a href="docs/test-setup.md"><b>Try it without a radio</b></a> ·
   <a href="docs/guides/README.md">User guides</a> ·
   <a href="docs/manual/technical-manual.md">Technical manual</a> ·
