@@ -2,7 +2,7 @@
 
 | Document | Version | A4 document |
 | --- | --- | --- |
-| [Concept plan](concept-plan.md) | 0.31 | [PDF](<pdf/LFMconnect concept plan v0.31.pdf>) |
+| [Concept plan](concept-plan.md) | 0.32 | [PDF](<pdf/LFMconnect concept plan v0.32.pdf>) |
 | [RoIP platforms analysis](roip-platforms-analysis.md) | 0.3 | [PDF](<pdf/LFMconnect RoIP platforms analysis v0.3.pdf>) |
 | [Radio interface considerations](radio-interface-considerations.md) | 0.9 | [PDF](<pdf/LFMconnect radio interface considerations v0.9.pdf>) |
 | [Radio node computer considerations](radio-node-computer-considerations.md) | 0.3 | [PDF](<pdf/LFMconnect radio node computer considerations v0.3.pdf>) |
