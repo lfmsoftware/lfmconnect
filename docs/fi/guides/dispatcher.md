@@ -281,7 +281,7 @@ Jos sovellus näyttää otsikon **Tuntematon varmenne**, valitse **Peruuta** ja 
 
 ![Android-sovellus](images/android-app.png)
 
-*Vasemmalla: vastaanotetaan radiota Mäki. Oikealla: sinä puhut, ja aikaa on jäljellä 24 sekuntia. Näissä kuvissa **Lukittuva puhepainike** on käytössä. Ilman sitä painikkeessa lukee **Pidä pohjassa ja puhu**.*
+*Vasemmalla: vastaanotetaan radiota Satama puheryhmässä Pelastus 2. Oikealla: sinä puhut puheryhmään Pelastus 1, ja aikaa on jäljellä 18 sekuntia. Jos **Lukittuva puhepainike** on käytössä, painikkeessa lukee **Paina ja puhu**.*
 
 1. Valitse puheryhmä napauttamalla sen paneelia. Ryhmän nimi näkyy suuren painikkeen yläpuolella.
 2. Pidä pohjassa painiketta **Pidä pohjassa ja puhu**. Odota lyhyttä ääntä ja tekstiä **Puhu nyt** ja puhu vasta sitten. Painike näyttää jäljellä olevan ajan.
@@ -295,7 +295,7 @@ Kunkin radion kanava on omalla rivillään. Siinä on samat nimet, taajuus ja �
 
 ![Kanavan vaihto Android-sovelluksessa](images/android-channel.png)
 
-*Vasemmalla: napauta radion Mäki kanavaa. Oikealla: valitse uusi kanava. Radion Satama kanavia ei ole kirjattu, joten siinä näkyy numero. Nimet ja taajuus ovat esimerkkejä.*
+*Vasemmalla: napauta radion Mäki kanavaa. Oikealla: valitse uusi kanava. Nimet ja taajuudet ovat esimerkkejä. Jos radion kanavia ei ole kirjattu, rivillä näkyy vain kanavan numero.*
 
 **Asetukset**
 
@@ -306,12 +306,13 @@ Valitse oikeasta yläreunasta **Asetukset**.
 | **Äänimerkki, kun voin puhua** | Lyhyt korkea ääni, kun vuorosi alkaa. Aluksi käytössä |
 | **Lukittuva puhepainike** | Yksi painallus aloittaa puheen ja seuraava lopettaa sen. Aluksi pois käytöstä |
 | **Sijainti tai tehtävä** | Mitä muut päivystäjät näkevät nimesi vieressä |
+| **English** | Vaihtaa sovelluksen kielen englanniksi |
 | **Tietoja** | Versio ja lisenssit |
 | **Kirjaudu ulos** | Lopettaa kuuntelun tällä puhelimella |
 
 ![Android-sovelluksen asetukset ja mykistetty radio](images/android-settings.png)
 
-*Vasemmalla: asetukset. Oikealla: radio Mäki on mykistetty.*
+*Vasemmalla: asetukset. Oikealla: radio Satama on mykistetty.*
 
 Kun **Lukittuva puhepainike** on käytössä, katso painiketta painalluksen jälkeen. Lähetyksesi jatkuu, kunnes painat uudelleen, aikasi loppuu tai poistut sovelluksesta. Kun puheenvuoro on päättynyt itsestään, sovellus ei reagoi painalluksiin 1 sekuntiin.
 
