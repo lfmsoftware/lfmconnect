@@ -1,6 +1,7 @@
 # Dependencies and licences
 
-LFMconnect is under GPL-2.0-or-later, and everything below fits it.
+LFMconnect is under GPL-2.0-or-later, and everything below fits it. The one
+exception is the [ESP32-S3 firmware](#esp32-s3-firmware).
 
 Every direct dependency that ends up in our programs, with its licence. The
 rules are in [CONTRIBUTING.md](../CONTRIBUTING.md#dependencies-and-licences).
@@ -37,6 +38,26 @@ network chips and updates for processors (Debian's `non-free-firmware`), Raspber
 Pi's boot firmware, and the firmware of its Wi-Fi chips.
 `packages.txt` in each release lists all packages. [The images' page](../deploy/node/image/README.md#build-them-yourself)
 tells where their source code is.
+
+## ESP32-S3 firmware
+
+The source code in `firmware/esp32-s3` is ours, under GPL-2.0-or-later. **The finished
+firmware can only be passed on under GPLv3**, because of the parts below. This is an
+[exception](../CONTRIBUTING.md#dependencies-and-licences) for this firmware alone.
+`get-deps.sh` there fetches the first three, each pinned to a commit.
+
+| Part | Used for | Licence |
+| --- | --- | --- |
+| wolfSSL 5.9.6 | Encrypted links with Ed25519 certificates | GPL-3.0 |
+| libopus 1.6.1 | Opus encoding and decoding | BSD-3-Clause |
+| esp-eth-drivers | Driver for the network chip W5500 | Apache-2.0 |
+| ESP-IDF 6.1.1 | Everything around the chip | Apache-2.0 |
+| FreeRTOS, lwIP, newlib and the Xtensa HAL, in ESP-IDF | Tasks, network and C library | MIT and BSD |
+
+The Xtensa HAL (`libxt_hal.a`) comes compiled from the maker of the processor.
+ESP-IDF's list of licences gives it as MIT. Only one of its functions, which saves
+processor registers, ends up in the firmware. No Wi-Fi or Bluetooth code is included.
+The build puts the licence texts beside the firmware.
 
 ## Logo
 

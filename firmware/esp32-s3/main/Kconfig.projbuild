@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+menu "LFMconnect radio node"
+
+    config LFM_SIMULATED
+        bool "Simulated radio and network, for the emulator"
+        default n
+
+    config LFM_FAULTS
+        bool "Commands that stop the program on purpose"
+        default y
+        help
+            For testing on the bench that PTT falls when the program fails. Turn
+            this off in anything that leaves the bench.
+
+    config LFM_MAX_TX_S
+        int "Time-out timer: the longest single transmission, in seconds"
+        range 1 600
+        default 120
+
+    comment "Pins. The defaults are for the Waveshare ESP32-S3-ETH."
+
+    config LFM_PTT
+        int "PTT pulses, to the guard circuit"
+        default 38
+    config LFM_SQUELCH
+        int "Squelch line"
+        default 39
+    config LFM_I2C_SDA
+        int "Codec control data (SDA)"
+        default 16
+    config LFM_I2C_SCL
+        int "Codec control clock (SCL)"
+        default 17
+    config LFM_I2S_BCLK
+        int "Codec bit clock (BCLK)"
+        default 18
+    config LFM_I2S_LRCLK
+        int "Codec frame clock (DACLRC)"
+        default 15
+    config LFM_I2S_DOUT
+        int "Sound to the codec (DACDAT)"
+        default 2
+    config LFM_I2S_DIN
+        int "Sound from the codec (ADCDAT)"
+        default 1
+    config LFM_ETH_MISO
+        int "Network chip MISO"
+        default 12
+    config LFM_ETH_MOSI
+        int "Network chip MOSI"
+        default 11
+    config LFM_ETH_SCLK
+        int "Network chip SCLK"
+        default 13
+    config LFM_ETH_CS
+        int "Network chip CS"
+        default 14
+    config LFM_ETH_INT
+        int "Network chip INT"
+        default 10
+    config LFM_ETH_RST
+        int "Network chip RST"
+        default 9
+
+endmenu

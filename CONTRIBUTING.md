@@ -46,6 +46,8 @@ These apply to every change, and tests must cover them:
 
 ## Code
 
+- The ESP32-S3 firmware is in C. Its `core/` follows the same rules as the Go radio
+  node, and tests compare the two: change both together.
 - Go, formatted with `make fmt`. The linters are set up in `.golangci.yml`.
 - Prefer the standard library. Programs must build with `CGO_ENABLED=0`, so
   that each stays a single file on both x86-64 and arm64.
@@ -78,6 +80,13 @@ and GPLv3. Then our programs keep the choice of either version:
   under GPLv2, and never together with GPLv3 code.
 - **Not allowed:** Apache-2.0 only, GPL-3.0, LGPL-3.0 and AGPL-3.0. They conflict
   with GPLv2.
+
+**One exception:** the ESP32-S3 firmware in `firmware/esp32-s3` may contain
+Apache-2.0 and GPLv3 parts, because the chip maker's own software is Apache-2.0.
+Kauto Huopio decided this on 24 December 2026. The finished firmware can then only be
+passed on under GPLv3, so it must never contain anything that is GPL-2.0 only.
+Our own source code there stays GPL-2.0-or-later, and nothing from those parts may
+be copied into the rest of LFMconnect.
 
 List each new direct dependency in [docs/dependencies.md](docs/dependencies.md),
 and check the licences of what it brings along.

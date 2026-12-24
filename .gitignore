@@ -46,3 +46,7 @@ go.work.sum
 # Built images and updates
 *.raucb
 *.img.xz
+
+# ESP32-S3 firmware
+/firmware/esp32-s3/build/
+/firmware/esp32-s3/deps/
