@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.21 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.22 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are after release 0.7.2. [Speech and heartbeats of radio nodes over UDP](#speech-and-heartbeats-over-udp) are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.8.0. [Updating the control node](#updating-the-control-node) with a version number is newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -544,7 +544,7 @@ TCP holds back everything after a lost packet until that packet has been sent ag
 - **Order.** Beats still come over the WebSocket too, and can be overtaken. Each beat has a number, and the keyer ignores one that is older than the newest it has seen. A late "release" from before a turn can therefore not interrupt it.
 - **Fallback.** Each packet tells whether its sender hears the other end. If nothing has come for 1 second in either direction, speech goes over the WebSocket, and returns to UDP as soon as that works again. While UDP does not work, the node tries it twice a second, and from a new port every 10 seconds. The management page then shows **Connected without UDP**.
 - **The WebSocket stays open.** It carries everything else, and heartbeats too: one a second while UDP works and nobody talks, otherwise five. If it is lost, the UDP path ends and PTT is released. While UDP works, the WebSocket may be silent for 15 seconds instead of 5, because TCP needs more time to come back after an interruption.
-- **Older versions.** Nodes and control nodes without UDP use only the WebSocket. There, audio is 8 bytes of spurt number and then the Opus packet.
+- **Older versions.** Nodes and control nodes up to release 0.7.2 have no UDP path and use only the WebSocket. There, audio is 8 bytes of spurt number and then the Opus packet.
 
 #### Behind NAT
 
@@ -775,7 +775,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.7.2`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.8.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
