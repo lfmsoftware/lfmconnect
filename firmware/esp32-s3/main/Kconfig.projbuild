@@ -9,10 +9,10 @@ menu "LFMconnect radio node"
 
     config LFM_FAULTS
         bool "Commands that stop the program on purpose"
-        default y
+        default n
         help
-            For testing on the bench that PTT falls when the program fails. Turn
-            this off in anything that leaves the bench.
+            For testing on the bench that PTT falls when the program fails.
+            "build.sh bench" turns this on. Leave it off in anything else.
 
     config LFM_MAX_TX_S
         int "Time-out timer: the longest single transmission, in seconds"

@@ -155,3 +155,61 @@ func TestOvertakenBeatsChangeNothing(t *testing.T) {
 	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 8, N: 1})
 	k.want(t, true, "on a new connection, whose beats start from 1")
 }
+
+// A control node that is taken over could start a new spurt after each cut.
+func TestNewSpurtsDoNotKeepTheTransmitterOn(t *testing.T) {
+	k := newKeyerTest(t, 2*time.Minute)
+	spurt := uint64(1)
+	k.onTimeout = func(uint64) { spurt++ }
+	var on, longest, rest time.Duration
+	for passed := time.Duration(0); passed < 2*time.Hour; passed += link.BeatInterval {
+		k.beat(link.Beat{Tick: k.nextTick(), Spurt: spurt})
+		k.pass(link.BeatInterval)
+		if k.sim.PTT() {
+			on += link.BeatInterval
+			longest, rest = max(longest, on), 0
+		} else if rest += link.BeatInterval; rest >= airRest {
+			on = 0
+		}
+	}
+	if longest < maxAir-time.Minute || longest > maxAir+time.Second {
+		t.Errorf("on the air for %v before the first rest", longest)
+	}
+}
+
+func TestOrdinaryTrafficNeverHasToRest(t *testing.T) {
+	k := newKeyerTest(t, 2*time.Minute)
+	for call := range uint64(200) { // 20 s of speech and 20 s of listening
+		for i := range 200 {
+			b := link.Beat{Tick: k.nextTick()}
+			if i < 100 {
+				b.Spurt = call + 1
+			}
+			k.beat(b)
+			k.want(t, i < 100, "in ordinary traffic")
+			k.pass(link.BeatInterval)
+		}
+	}
+}
+
+func TestNewSettingsDoNotLiftTheLimits(t *testing.T) {
+	old := newKeyerTest(t, time.Second)
+	for range 10 {
+		old.beat(link.Beat{Tick: old.nextTick(), Spurt: 7})
+		old.pass(link.BeatInterval)
+	}
+	old.want(t, false, "after the time-out")
+
+	m := &Manager{air: map[string]*airtime{"card": old.air}}
+	k := newKeyerTest(t, time.Second)
+	k.clock, k.air = old.clock, m.airOf("card")
+	k.frame()
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})
+	k.want(t, false, "for the same spurt after new settings")
+	if k.air.used == 0 {
+		t.Error("the time on the air was forgotten")
+	}
+	if m.airOf("other") == k.air {
+		t.Error("two cards share their time on the air")
+	}
+}

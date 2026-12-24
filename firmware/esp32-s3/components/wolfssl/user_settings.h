@@ -9,7 +9,7 @@
 #define NO_FILESYSTEM
 #define NO_WRITEV
 #define NO_MAIN_DRIVER
-#define SIZEOF_LONG 4
+#define SIZEOF_LONG __SIZEOF_LONG__ // 4 on the chip, 8 in the tests on a computer
 #define SIZEOF_LONG_LONG 8
 #define WOLFSSL_TLS13
 #define WOLFSSL_NO_TLS12

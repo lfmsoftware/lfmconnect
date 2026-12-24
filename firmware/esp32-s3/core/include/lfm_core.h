@@ -71,6 +71,10 @@ int64_t lfm_http_date(const char *s);
 // ---- Keyer: the only code that keys the transmitter
 
 #define LFM_TICKS 32
+// A transmitter may be on for LFM_MAX_AIR_MS in all. Time off the air gives the
+// same time back. When it is used up, the transmitter rests for LFM_AIR_REST_MS.
+#define LFM_MAX_AIR_MS (20 * 60 * 1000)
+#define LFM_AIR_REST_MS (60 * 1000)
 
 typedef enum {
     LFM_KEEP,
@@ -80,6 +84,7 @@ typedef enum {
     LFM_NO_BEAT,        // no fresh heartbeat
     LFM_CARD_SILENT,    // the audio codec stopped
     LFM_CARD_LOST,
+    LFM_AIR_USED,       // on the air for too long in all
 } lfm_why;
 
 typedef struct {
@@ -90,20 +95,26 @@ typedef struct {
     uint64_t blocked;   // a spurt that may not key the radio any more
     uint64_t beats;     // the newest beat of this connection
     int64_t keyed_at, fresh, heard;
-    bool has_heard;
+    int64_t air, air_at; // time on the air, and when it was right
+    bool has_heard, resting;
     lfm_why why;        // the last release
 } lfm_keyer;
 
 void lfm_keyer_init(lfm_keyer *k, int64_t max_tx_ms);
+// lfm_keyer_limit releases PTT and changes the time-out timer. It forgets nothing
+// that limits the transmitter, or a control node could get around the limits by
+// changing the settings.
+void lfm_keyer_limit(lfm_keyer *k, int64_t max_tx_ms, int64_t now);
 // lfm_keyer_frame notes that the card has delivered audio.
 void lfm_keyer_frame(lfm_keyer *k, int64_t now);
 uint64_t lfm_keyer_tick(lfm_keyer *k, int64_t now);
 // lfm_keyer_beat handles a heartbeat. n is 0 from old control nodes. card_ok is
 // false when the card is gone.
 void lfm_keyer_beat(lfm_keyer *k, uint64_t tick, uint64_t spurt, uint64_t n, bool card_ok, int64_t now);
-// lfm_keyer_check applies the rules. It must be called often. It returns the spurt that the time-out timer cut, or 0.
+// lfm_keyer_check applies the rules. It must be called often. It returns
+// a spurt that was cut for transmitting too long, or 0.
 uint64_t lfm_keyer_check(lfm_keyer *k, bool card_ok, int64_t now);
-void lfm_keyer_drop(lfm_keyer *k);
+void lfm_keyer_drop(lfm_keyer *k, int64_t now);
 // The radio is keyed exactly while k->spurt is not 0.
 static inline bool lfm_keyed(const lfm_keyer *k) { return k->spurt != 0; }
 

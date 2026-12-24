@@ -4,8 +4,10 @@
 package control
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"math"
 	"net"
 	"os"
@@ -23,16 +25,25 @@ import (
 	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
 
-// These tests run the firmware of the ESP32-S3 radio node in Espressif's
-// emulator, against this control node. They need qemu-system-xtensa from ESP-IDF,
-// and LFM_ESP32_FLASH must name the image that "firmware/esp32-s3/build.sh
-// emulator" makes.
+// These tests run the firmware of the ESP32-S3 radio node against this control
+// node, in one of two ways:
+//
+//   - In Espressif's emulator. They need qemu-system-xtensa from ESP-IDF, and
+//     LFM_ESP32_FLASH must name the image that "firmware/esp32-s3/build.sh
+//     emulator" makes.
+//   - As a program on this computer, with checks for memory errors.
+//     LFM_ESP32_NODE must name the one that "firmware/esp32-s3/test/check.sh
+//     build" makes. It has everything but ESP-IDF and the network cable.
 
-// esp32 is an emulated board with its console.
+// esp32 is a board with its console.
 type esp32 struct {
 	t       *testing.T
-	monitor string
-	console net.Conn
+	monitor string // empty without the emulator
+	flash   string // the file with the flash memory, also only there
+	console io.Writer
+
+	stop    func() // only without the emulator
+	crashes int    // how many the test asked for
 
 	mu  sync.Mutex
 	log strings.Builder
@@ -40,9 +51,12 @@ type esp32 struct {
 
 func startESP32(t *testing.T) *esp32 {
 	t.Helper()
+	if os.Getenv("LFM_ESP32_NODE") != "" {
+		return startESP32Program(t, t.TempDir())
+	}
 	image := os.Getenv("LFM_ESP32_FLASH")
 	if image == "" {
-		t.Skip("LFM_ESP32_FLASH does not name an image")
+		t.Skip("neither LFM_ESP32_FLASH nor LFM_ESP32_NODE is set")
 	}
 	qemu, err := exec.LookPath("qemu-system-xtensa")
 	if err != nil {
@@ -76,12 +90,13 @@ func startESP32(t *testing.T) *esp32 {
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
-	b := &esp32{t: t, monitor: socket("monitor")}
+	b := &esp32{t: t, monitor: socket("monitor"), flash: socket("flash")}
+	var con net.Conn
 	done := make(chan struct{})
 	t.Cleanup(func() {
 		cancel()
 		_ = cmd.Wait()
-		if b.console != nil {
+		if con != nil {
 			<-done
 		}
 		if t.Failed() {
@@ -89,23 +104,62 @@ func startESP32(t *testing.T) *esp32 {
 		}
 	})
 	within(t, 10*time.Second, "the emulator starts", func() bool {
-		b.console, err = net.Dial("unix", socket("console")) //nolint:noctx // a local socket
+		con, err = net.Dial("unix", socket("console")) //nolint:noctx // a local socket
 		return err == nil
 	})
+	b.console = con
 	go func() {
 		defer close(done)
-		buf := make([]byte, 4096)
-		for {
-			n, err := b.console.Read(buf)
-			b.mu.Lock()
-			b.log.Write(buf[:n])
-			b.mu.Unlock()
-			if err != nil {
-				return
-			}
-		}
+		_, _ = io.Copy(b, con)
 	}()
 	return b
+}
+
+// startESP32Program runs the firmware as a program, which keeps in a folder what
+// the board would keep in its flash memory.
+func startESP32Program(t *testing.T, stored string) *esp32 {
+	t.Helper()
+	program := os.Getenv("LFM_ESP32_NODE")
+	if program == "" {
+		t.Skip("LFM_ESP32_NODE is not set")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(ctx, program) //nolint:gosec // whoever runs the test chooses it
+	cmd.Env = append(os.Environ(), "LFM_NVS="+stored)
+	cmd.WaitDelay = 5 * time.Second
+	b := &esp32{t: t}
+	cmd.Stdout, cmd.Stderr = b, b
+	console, err := cmd.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.console = console
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	b.stop = sync.OnceFunc(func() {
+		cancel()
+		_ = cmd.Wait()
+		// A crash that the test did not ask for ends up here too.
+		if s := b.said(); strings.Contains(s, "Sanitizer") || strings.Contains(s, "runtime error") ||
+			strings.Count(s, "crashed with signal") != b.crashes {
+			t.Error("the program has a memory error, or crashed")
+		}
+	})
+	t.Cleanup(func() {
+		b.stop()
+		if t.Failed() {
+			t.Logf("the board said:\n%s", b.said())
+		}
+	})
+	return b
+}
+
+// Write adds what the board says.
+func (b *esp32) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.log.Write(p)
 }
 
 func (b *esp32) said() string {
@@ -177,11 +231,13 @@ func testESP32Node(t *testing.T, udp bool) {
 	}
 	s.change(t, store.Change{AddNode: &store.Node{ID: "esp", Name: "esp"}})
 	direct := s.cfg.NodeHost
-	s.cfg.NodeHost = strings.Replace(direct, "127.0.0.1", "10.0.2.2", 1) // this computer, as the board sees it
+	if b.monitor != "" {
+		s.cfg.NodeHost = strings.Replace(direct, "127.0.0.1", "10.0.2.2", 1) // this computer, as the emulator sees it
+	}
 	code := s.testCode(t, "esp")
 	s.cfg.NodeHost = direct
-	within(t, 30*time.Second, "the board starts", b.next("not enrolled yet"))
-	within(t, 30*time.Second, "it has an address", func() bool { return strings.Contains(b.said(), "address 10.0.2.") })
+	within(t, 30*time.Second, "the board starts", func() bool { return strings.Contains(b.said(), "not enrolled yet") })
+	within(t, 30*time.Second, "it has an address", func() bool { return strings.Contains(b.said(), "address ") })
 
 	e, err := link.ParseEnrolment(code)
 	if err != nil {
@@ -209,10 +265,11 @@ func testESP32Node(t *testing.T, udp bool) {
 
 	u := joinUser(t, s, "u")
 	keyed := func() bool { _, st, _ := s.radioStatus("r1"); return st.Transmitting }
+	patience := 3 * time.Second
 	speak := func(what string) (stop func()) {
 		t.Helper()
 		end := talk(t, s, "u")
-		within(t, 3*time.Second, what, keyed)
+		within(t, patience, what, keyed)
 		return func() {
 			end()
 			s.hub.Release("tg", "u")
@@ -220,7 +277,11 @@ func testESP32Node(t *testing.T, udp bool) {
 	}
 	stop := speak("the radio is keyed")
 	time.Sleep(3 * time.Second)
-	sent := b.next("was sent")
+	from := len(b.said())
+	sent := func() bool { // the whole line
+		_, line, found := strings.Cut(b.said()[from:], "was sent")
+		return found && strings.Contains(line, "\n")
+	}
 	stop()
 	within(t, 3*time.Second, "the radio is released", func() bool { return !keyed() })
 	within(t, time.Second, "the radio was sent speech", sent)
@@ -274,20 +335,25 @@ func testESP32Node(t *testing.T, udp bool) {
 	stop()
 	time.Sleep(4 * time.Second)
 
-	stop = speak("it is keyed before the cable is pulled")
-	time.Sleep(time.Second)
-	released := b.next("stopped transmitting")
-	b.cable(false)
-	within(t, 2*time.Second, "PTT falls without the cable", released)
-	stop()
-	time.Sleep(time.Second)
-	b.cable(true)
-	time.Sleep(16 * time.Second) // until both ends have noticed
-	within(t, 60*time.Second, "the radio is back by itself", online)
+	if b.monitor != "" {
+		stop = speak("it is keyed before the cable is pulled")
+		time.Sleep(time.Second)
+		released := b.next("stopped transmitting")
+		b.cable(false)
+		within(t, 2*time.Second, "PTT falls without the cable", released)
+		stop()
+		time.Sleep(time.Second)
+		b.cable(true)
+		time.Sleep(16 * time.Second) // until both ends have noticed
+		within(t, 60*time.Second, "the radio is back by itself", online)
+	}
 
+	// The emulated network chip loses packets for a while after that.
+	patience = 15 * time.Second
 	stop = speak("it is keyed before the program fails")
 	time.Sleep(500 * time.Millisecond)
 	restarted := b.next("LFMconnect radio node")
+	b.crashes++
 	b.enter("fault crash")
 	within(t, 15*time.Second, "the board starts again after a crash", restarted)
 	stop()
@@ -296,8 +362,30 @@ func testESP32Node(t *testing.T, udp bool) {
 
 	stop = speak("it is keyed before the control node stops")
 	time.Sleep(time.Second)
-	released = b.next("stopped transmitting")
+	released := b.next("stopped transmitting")
 	stopServer()
 	within(t, 2*time.Second, "PTT falls without the control node", released)
 	stop()
+
+	if b.flash == "" {
+		return
+	}
+	// Nothing of the cluster may stay in the flash memory. The certificate is
+	// next to the key there.
+	kept := func() bool {
+		flash, err := os.ReadFile(b.flash)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return bytes.Contains(flash, s.id.ca.Raw[:64])
+	}
+	if !kept() {
+		t.Error("the stored certificate was not found")
+	}
+	forgotten := b.next("not enrolled yet")
+	b.enter("forget")
+	within(t, 15*time.Second, "it forgets the cluster", forgotten)
+	if kept() {
+		t.Error("the certificate is still in the flash memory")
+	}
 }

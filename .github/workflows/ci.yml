@@ -115,7 +115,7 @@ jobs:
           go-version-file: go.mod
           check-latest: true
       - name: Build the firmware
-        run: docker run --rm -v "$PWD:/lfm" -w /lfm "$IDF_IMAGE" firmware/esp32-s3/build.sh board
+        run: docker run --rm -v "$PWD:/lfm" -w /lfm "$IDF_IMAGE" sh -ec 'firmware/esp32-s3/build.sh board; firmware/esp32-s3/build.sh bench'
       - name: Test it in the emulator against the control node
         run: |
           CGO_ENABLED=0 go test -c -o dist/control.test ./internal/control
@@ -128,6 +128,33 @@ jobs:
           name: lfm-node-esp32s3
           path: firmware/esp32-s3/build/board/out
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lfm-node-esp32s3-bench
+          path: firmware/esp32-s3/build/bench/out
+          if-no-files-found: error
+
+  esp32-s3-memory:
+    name: ESP32-S3 memory checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+      - name: Build the firmware as a program with memory checks
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends clang libclang-rt-18-dev
+          firmware/esp32-s3/test/check.sh build
+      - name: Feed it with damaged messages
+        run: firmware/esp32-s3/test/check.sh fuzz 60
+      - name: Run it against the control node, and against false ones
+        run: LFM_ESP32_NODE=$PWD/firmware/esp32-s3/build/test/node/node go test -v -count=1 -run '^TestESP32' ./internal/control
 
   installers:
     runs-on: ubuntu-24.04
