@@ -18,50 +18,59 @@ This firmware makes a small ESP32-S3 board an LFMconnect radio node for one radi
 
 | Part | Notes |
 | --- | --- |
-| [Waveshare ESP32-S3-ETH](https://www.waveshare.com/esp32-s3-eth.htm) | With pins soldered on. Power over the network cable is not needed |
-| [SparkFun WM8960 audio codec breakout](https://www.sparkfun.com/products/21772) (BOB-21772, with pins) | Other WM8960 boards differ. This one brings out a line input, and has a 24 MHz crystal and input capacitors |
+| [Seeed XIAO W5500 Ethernet Adapter **V1.2**](https://www.seeedstudio.com/XIAO-W5500-Ethernet-Adapter-p-6472.html) | It comes with its XIAO ESP32-S3 Plus. Older versions have a wiring fault at the network chip and do not work with this firmware |
+| [Teensy 4 Audio Shield, Rev D](https://www.pjrc.com/store/teensy3_audio.html) (SparkFun DEV-15845) | The audio codec, an SGTL5000. Rev D2 works too. No Teensy is needed. It comes without pins |
+| Pin strips, 2.54 mm: about 60 pins | To solder into the audio shield, and into the adapter if it has only holes. Its maker does not say |
 | BC337 transistor, 3 Schottky diodes (BAT85) | |
-| Resistors: 100 Ω, 1 kΩ, 2 × 4.7 kΩ, 10 kΩ, 47 kΩ | |
-| Capacitors: 1 µF, 4.7 µF, 10 µF | |
+| Resistors: 100 Ω, 1 kΩ, 4.7 kΩ, 3 × 10 kΩ, 47 kΩ | |
+| Capacitors: 1 µF, 4.7 µF | |
 | A red LED, a breadboard and short wires | The LED shows PTT without a radio |
-| USB-C cable, network cable, multimeter | |
+| USB-C cable, network cable, multimeter, soldering iron | |
+
+Checked on 24 December 2026: the adapter was in stock at [BerryBase](https://www.berrybase.de/en/seeed-studio-xiao-w5500-v1.2-ethernet-adapter-esp32-s3-plus-poe-rj45-10-100mbps-5v), the audio shield at [Electrokit](https://www.electrokit.com/en/teensy-4.0-audio-board), and the diodes at [Partco](https://partco.shop/product/schottky-diode-0-2a-30v-5ns-10042).
 
 ## Wiring
 
-The names are those printed on the boards. Keep the wires between the two boards under 10 cm.
+Open the case first: it has four small screws. The two rows of pins are inside.
+
+**Then take off the jumper marked POE Enable, before you connect anything.** With the jumper on and a network port that gives power (PoE), the board feeds its 5 V straight into the computer on the USB cable. With it off, the power comes from USB alone, whatever the network port gives. To run the board on PoE later, unplug the USB cable first and then put the jumper back.
+
+The pin names are those printed on the boards. This follows [Seeed's schematic](https://files.seeedstudio.com/wiki/xiao_w5500_poe/res/XIAO_POE_RJ45_V30_20260803.pdf); tell us if your board looks different. Keep the wires between the two boards under 10 cm.
 
 ### Audio codec
 
-| WM8960 board | ESP32-S3-ETH |
-| --- | --- |
-| VIN | VBUS (5 V) |
-| 3V3 | 3V3 |
-| GND | GND |
-| SDA | 16 |
-| SCL | 17 |
-| BCLK | 18 |
-| DACLRC | 15 |
-| DACDAT | 2 |
-| ADCDAT | 1 |
+The names are those on the back of the audio shield. Its holes 7 and 8 have no number: they are between 6 and 9.
 
-ADCLRC stays unconnected.
+| Audio shield | XIAO adapter | Chip pin |
+| --- | --- | --- |
+| 3V | 3V3 | |
+| G, next to 3V | GND | |
+| 18 (SDA) | D4 | GPIO 5 |
+| 19 (SCL) | D5 | GPIO 6 |
+| 23 (MCLK) | D17 | GPIO 13 |
+| 21 (BCLK) | D13 | GPIO 40 |
+| 20 (LRCLK) | D14 | GPIO 41 |
+| 7 (DIN), next to 6 | D15 | GPIO 42 |
+| 8 (DOUT), next to 9 | D3 | GPIO 4 |
+
+Leave the shield's 5V hole empty. The sound goes through the holes marked **LINE IN** and **LINE OUT**. They have capacitors on the board. Do not use the headphone socket: its ground, VGND, must never touch GND.
 
 ### PTT guard
 
 The guard keys the radio only while the program sends pulses. A pin that stays high or low does nothing, so a program that hangs or stops lets go of the radio. In a circuit simulation the radio was released 27 to 106 ms after the pulses stopped, depending on the radio's own pull-up.
 
-1. Pin **38** → 100 Ω → 1 µF → point **A**. If the capacitor has a polarity, plus goes to A.
+1. Pin **D11** (GPIO 38) → 100 Ω → 1 µF → point **A**. If the capacitor has a polarity, plus goes to A.
 2. Diode from GND to A, with its band towards A.
 3. Diode from A to point **B**, with its band towards B.
 4. 4.7 µF from B to GND, plus to B.
 5. 4.7 kΩ from B to the base of the BC337. 47 kΩ from the base to GND.
 6. Emitter to GND. The collector is **PTT**: it pulls the radio's PTT line to ground.
 
-For the tests without a radio, connect the LED from VBUS through 1 kΩ to the collector.
+For the tests without a radio, connect the LED from 5V through 1 kΩ to the collector.
 
 ### Squelch
 
-Pin **39** goes through a diode to the radio's squelch line, with the band towards the radio. 10 kΩ goes from pin 39 to 3V3. The diode keeps higher voltages out of the chip.
+Pin **D12** (GPIO 39) goes through a diode to the radio's squelch line, with the band towards the radio. 10 kΩ goes from D12 to 3V3. The diode keeps higher voltages out of the chip.
 
 ### Radio
 
@@ -70,12 +79,13 @@ Do this only after the tests without a radio. The pins are for the Motorola CM36
 | From | Through | CM360 pin |
 | --- | --- | --- |
 | Collector of the BC337 | Directly. Remove the LED | 3, PTT |
-| HP_L on the codec board | 10 µF with plus towards the codec, then 4.7 kΩ | 2, microphone audio |
-| LINPUT1 on the codec board | Directly | 11, receive audio |
+| LINE OUT L on the audio shield | 10 kΩ | 2, microphone audio |
+| LINE OUT R on the audio shield | 10 kΩ, to the same pin | 2, microphone audio |
+| LINE IN L on the audio shield | Directly | 11, receive audio |
 | Squelch diode | Directly | 8, squelch |
 | GND | Directly | 7, ground |
 
-Never connect HP_L or OUT3 to ground. The radio, the board and the computer on the USB cable share one ground here, which can cause hum. The later board will isolate them.
+Both outputs carry the same sound. Together they give the radio about 90 mV at full level, and the codec allows no less than 10 kΩ on each. The radio, the board and the computer on the USB cable share one ground here, which can cause hum. The later board will isolate them.
 
 ## Install
 
@@ -86,13 +96,13 @@ Never connect HP_L or OUT3 to ground. The radio, the board and the computer on t
    esptool --chip esp32s3 write-flash 0x0 lfm-node-esp32s3-new-board.bin
    ```
 
-   If it finds no board, hold **BOOT** while you connect the cable. To update a board and keep its enrolment, write only the program:
+   If it finds no board, hold **BOOT** on the XIAO while you connect the cable. To update a board and keep its enrolment, write only the program:
 
    ```sh
    esptool --chip esp32s3 write-flash 0x20000 lfm-node-esp32s3-program.bin
    ```
 
-3. Connect the network cable. The USB connector should be the chip's own USB port, which the maker's pages imply but do not say; if the console stays silent, tell us. Open the board's serial port with any terminal program, such as PuTTY. The speed does not matter. Press Enter to see the commands. The board does not show what you type.
+3. Connect the network cable. Open the board's serial port with any terminal program, such as PuTTY. The speed does not matter. Press Enter to see the commands. The board does not show what you type.
 4. On the Management page, add a radio node and copy its enrolment code. Type `enrol`, a space and the code. The board enrols and starts again.
 5. Add a radio on the node, in a **TEST** talkgroup. Choose the card **ESP32-S3 bench interface** and the kind **Other CM108/CM119 card**, because the control node does not know this board by name yet.
 
@@ -107,8 +117,8 @@ Write down each result. The first five need no radio.
 | 1. Start the board and restart it ten times | The LED never lights |
 | 2. **Test transmission** on the Management page | The LED lights for 5 seconds and goes out |
 | 3. Hold the talk button, and meanwhile type `fault crash`, then `fault hang`, then pull the network cable, then the codec's SDA wire | The LED goes out each time: at once for the first two, within 1 second for the cable, and within 2 seconds for the wire |
-| 4. Join HP_L to LINPUT1 through 10 µF and 10 kΩ, and choose **Test transmission** | The received sound on the Management page rises clearly while the LED is on |
-| 5. Play music or speech from a phone's headphone output into LINPUT1 and GND, and join pin 39 to GND through its diode | You hear it clearly in the talkgroup. `status` shows under 70 % load on both processors, and no frames that came too late |
+| 4. Join LINE OUT L to LINE IN L with a wire, and choose **Test transmission** | The received sound on the Management page rises clearly while the LED is on |
+| 5. Play music or speech from a phone's headphone output into LINE IN L and G, and join D12 to GND through its diode | You hear it clearly in the talkgroup. `status` shows under 70 % load on both processors, and no frames that came too late |
 | 6. The radio with a dummy load: parts B and C of the [first radio test](../../docs/first-radio-test.md) | As told there |
 | 7. Leave it running for a week, with a few calls each day and the radio **off** at night | No restarts. The report on the Management page shows how long it has been running and the lowest free memory |
 
@@ -130,7 +140,7 @@ The result is in `build/board/out`. The pins and the time-out timer are settings
 - `main/` has the rest. `port_board.c` is the real hardware and `port_sim.c` a simulated radio, and a build has only one of them.
 - `internal/control/esp32_test.go` runs the simulated kind in Espressif's emulator against this repository's control node. GitHub Actions does it for every change.
 
-Three tasks share the work. The audio loop follows the codec's clock. The guard checks the PTT rules every 10 ms and never waits for the network or the codec. The link task does the network and the speech coding. PTT pulses come from a timer interrupt, which stops by itself 60 ms after the guard last allowed them.
+Three tasks share the work. The audio loop follows the sound clock, which the ESP32-S3 makes for the codec. The guard checks the PTT rules every 10 ms and never waits for the network or the codec. The link task does the network and the speech coding. PTT pulses come from a timer interrupt, which stops by itself 60 ms after the guard last allowed them.
 
 The board has no clock that runs without power, and certificates need the time. At each start it therefore asks the control node. It checks the control node's certificate, and leaves out only its dates. It then takes the time from the answer, but never one from before the firmware was built, or more than a day before a time that it has seen.
 
