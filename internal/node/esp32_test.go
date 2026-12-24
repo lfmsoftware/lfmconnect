@@ -105,7 +105,7 @@ func TestESP32KeyerFollowsTheSameRules(t *testing.T) {
 	c := newESP32Core(t)
 	const maxTX = 3 * time.Second
 	keyed, cut := 0, 0
-	for seed := range uint64(40) {
+	for seed := range uint64(60) {
 		r := rand.New(rand.NewPCG(seed, 1)) //nolint:gosec // repeatable
 		start := time.Unix(1_800_000_000, 0)
 		now := start
@@ -167,7 +167,16 @@ func TestESP32KeyerFollowsTheSameRules(t *testing.T) {
 				continue
 			case x == 96:
 				k.drop()
-				got = c.do("L")
+				got = c.do("L%d", ms())
+				n = 0
+			case x == 97 && r.IntN(4) == 0:
+				// New settings: a new keyer for the same transmitter in Go.
+				k.drop()
+				fresh := newKeyer(port, maxTX, k.log)
+				fresh.now, fresh.onTimeout, fresh.air = k.now, k.onTimeout, k.air
+				fresh.tick, fresh.sentAt, fresh.heard = k.tick, k.sentAt, k.heard
+				k = fresh
+				got = c.do("M%d %d", maxTX.Milliseconds(), ms())
 				n = 0
 			case x == 97:
 				linkOK = !linkOK || r.IntN(3) > 0
@@ -195,6 +204,57 @@ func TestESP32KeyerFollowsTheSameRules(t *testing.T) {
 	}
 	if keyed < 1000 || cut < 10 {
 		t.Errorf("the test hardly transmitted: %d steps, %d time-outs", keyed, cut)
+	}
+}
+
+func TestESP32RestsAfterTheSameTimeOnTheAir(t *testing.T) {
+	c := newESP32Core(t)
+	r := rand.New(rand.NewPCG(8, 8)) //nolint:gosec // repeatable
+	const maxTX = 2 * time.Minute
+	start := time.Unix(1_800_000_000, 0)
+	now := start
+	k := newKeyer(&losablePort{ok: true}, maxTX, slog.New(slog.DiscardHandler))
+	k.now = func() time.Time { return now }
+	var timedOut uint64
+	k.onTimeout = func(s uint64) { timedOut = s }
+	c.do("K%d", maxTX.Milliseconds())
+	spurt, onAir, pause, rested := uint64(1), time.Duration(0), 0, 0
+	for step := range 40_000 { // over two hours
+		d := time.Duration(100+r.IntN(200)) * time.Millisecond
+		now = now.Add(d)
+		ms := now.Sub(start).Milliseconds() + 1_000_000
+		if k.spurt != 0 {
+			onAir += d
+		}
+		timedOut = 0
+		k.frame()
+		c.do("F%d", ms)
+		k.nextTick()
+		c.do("T%d", ms)
+		b := link.Beat{Tick: k.tick, Spurt: spurt, N: uint64(step + 1)} //nolint:gosec // small
+		if pause > 0 {
+			pause--
+			b.Spurt = 0
+		}
+		k.beat(b)
+		c.do("B%d %d %d 1 %d", b.Tick, b.Spurt, b.N, ms)
+		k.check()
+		if got, want := c.do("C1 %d", ms), fmt.Sprintf("%d %d %d", k.spurt, k.tick, timedOut); got != want {
+			t.Fatalf("step %d: C has %q, Go has %q (spurt, tick, timed out)", step, got, want)
+		}
+		if k.air.resting {
+			rested++
+		}
+		// Another call at once after a cut, and a short pause now and then.
+		if timedOut != 0 {
+			spurt++
+		} else if r.IntN(400) == 0 {
+			spurt++
+			pause = r.IntN(10)
+		}
+	}
+	if share := float64(onAir) / float64(now.Sub(start)); rested == 0 || share > 0.62 {
+		t.Errorf("on the air for %.2f of the time, resting in %d steps", share, rested)
 	}
 }
 

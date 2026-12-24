@@ -73,7 +73,12 @@ int main(void) {
             u[3] = lfm_keyer_check(&k, ok, now);
             break;
         case 'L':
-            lfm_keyer_drop(&k);
+            sscanf(arg, "%" SCNd64, &now);
+            lfm_keyer_drop(&k, now);
+            break;
+        case 'M': // new settings
+            sscanf(arg, "%" SCNd64 " %" SCNd64, (int64_t *)&u[0], &now);
+            lfm_keyer_limit(&k, (int64_t)u[0], now);
             break;
         case 'W': {
             bool newest;

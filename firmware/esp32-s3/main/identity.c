@@ -46,25 +46,35 @@ bool identity_save(const identity *id) {
 }
 
 void identity_forget(void) {
-    nvs_handle_t h = open_store();
-    ESP_ERROR_CHECK(nvs_erase_all(h));
-    ESP_ERROR_CHECK(nvs_commit(h));
-    nvs_close(h);
+    // Deleting the values would only mark them as deleted, and leave the key
+    // readable in the flash memory.
+    ESP_ERROR_CHECK(nvs_flash_erase());
+}
+
+static int64_t seen_time(nvs_handle_t h) {
+    int64_t seen = 0;
+    (void)nvs_get_i64(h, "clock", &seen); // missing on a new board
+    return seen;
 }
 
 bool clock_set(int64_t unix_time) {
     nvs_handle_t h = open_store();
-    int64_t seen = 0;
-    (void)nvs_get_i64(h, "clock", &seen); // missing on a new board
+    int64_t seen = seen_time(h);
+    nvs_close(h);
     bool ok = unix_time >= LFM_BUILD_TIME - DAY && unix_time >= seen - DAY;
     if (ok) {
         struct timeval tv = {.tv_sec = (time_t)unix_time};
         settimeofday(&tv, NULL);
-        // Once a day is enough, and saves the flash memory.
-        if (unix_time > seen + DAY && nvs_set_i64(h, "clock", unix_time) == ESP_OK) (void)nvs_commit(h);
     } else {
         ESP_LOGE(TAG, "the control node's clock is wrong: %lld", (long long)unix_time);
     }
-    nvs_close(h);
     return ok;
+}
+
+void clock_keep(void) {
+    nvs_handle_t h = open_store();
+    int64_t now = time(NULL);
+    // Once a day is enough, and saves the flash memory.
+    if (now > seen_time(h) + DAY && nvs_set_i64(h, "clock", now) == ESP_OK) (void)nvs_commit(h);
+    nvs_close(h);
 }

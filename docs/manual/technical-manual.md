@@ -348,12 +348,15 @@ The end that must be protected makes the ticks and measures their age with its o
 | A user talks for too long | The control node | [The talk time limit](#the-talk-time-limit), 1 minute unless changed |
 | A radio receives for too long | The control node mutes it until its channel clears | The same limit |
 | A radio transmits for too long | The radio node's time-out timer | 2 minutes, unless changed |
+| A radio transmits for too much of the time | The radio node | 20 minutes, less the time that it was off the air |
 | The radio's signal disappears | The control node hears no audio from it | 0.3 s |
 | The user is disabled, loses the right to talk, or the sign-in is ended | The control node closes the connection | At once |
 
 When the radio node's timer cuts a turn, the turn ends for the whole talkgroup.
 
-The time-out timer protects the transmitter from overheating, so it keeps running if one talker follows another without PTT being released between them. After a cut, the same spurt can never key the radio again.
+The time-out timer protects the transmitter from overheating, so it keeps running if one talker follows another without PTT being released between them. After a cut, the same spurt can never key the radio again, also when the radio's settings change.
+
+A faulty control node, or one that is taken over, could still begin a new spurt after each cut. So the radio node also counts all the time on the air. Each minute off the air takes one minute away again, down to zero, and ordinary traffic never gets near the limit. When the count reaches 20 minutes, the node cuts the transmission and does not key the radio until the count is back at 19 minutes. For that time nobody can talk through the radio, but it still receives.
 
 A radio whose own call was cut must be quiet for 0.3 seconds before it can take the floor again. Otherwise a stuck squelch would key the other radios again at once.
 
@@ -583,13 +586,13 @@ Dispatchers see the number, both names and the frequencies of the channel in use
 
 ### The keyer
 
-The keyer (`internal/node/keyer.go`) is the only code that keys the transmitter, and no message, setting or driver can override its three rules: transmit only while fresh beats arrive, only while the interface card delivers audio, and never longer than the time-out timer allows. Each radio has its own keyer. It checks the rules every 20 ms. When it should not be transmitting but the PTT line is on, it releases it again.
+The keyer (`internal/node/keyer.go`) is the only code that keys the transmitter, and no message, setting or driver can override its four rules: transmit only while fresh beats arrive, only while the interface card delivers audio, never longer than the time-out timer allows, and no more than 20 minutes in all, as [told above](#what-ends-a-transmission). Each radio has its own keyer. It checks the rules every 20 ms. When it should not be transmitting but the PTT line is on, it releases it again.
 
 A radio that cannot receive while it transmits also has its squelch ignored for 150 ms after PTT is released, because the squelch may open for a moment when the radio changes over.
 
 ### Several radios on one node
 
-`internal/node/manager.go` runs the radios that the control node lists. Each radio has its own card, connection, keyer and time-out timer, so a card that fails or is missing does not disturb the others. The exception is a card that hangs while its radio may be on the air. Then the whole program is stopped, which releases PTT on every card, and it starts again after 5 seconds.
+`internal/node/manager.go` runs the radios that the control node lists. Each radio has its own card, connection, keyer and time-out timer, so a card that fails or is missing does not disturb the others. New settings start the radio again with a new keyer, but the manager keeps the count of its time on the air, and the spurt that was cut, for each card. The exception is a card that hangs while its radio may be on the air. Then the whole program is stopped, which releases PTT on every card, and it starts again after 5 seconds.
 
 Two radios can never share a card. The control node refuses it, and so does the node. If the node cannot write `cards-in-use.json`, it starts no new radio.
 
@@ -874,6 +877,8 @@ These values are part of the code and cannot be set. The last column is the exac
 | Parrot: radio calls answered in a row | 5 | `internal/control/parrot.go` | `parrotRadioCalls = 5` |
 | Parrot: rest after them | 10 min | `internal/control/parrot.go` | `parrotRest = 10 * time.Minute` |
 | Time-out timer, if not set | 2 min | `cmd/lfm-node/main.go` | `defaultMaxTX = 2 * time.Minute` |
+| Most time on the air in all | 20 min | `internal/node/keyer.go` | `maxAir  = 20 * time.Minute` |
+| Rest after that, at least | 1 min | `internal/node/keyer.go` | `airRest = time.Minute` |
 | Missing sound from a card that releases PTT | 0.8 s | `internal/node/keyer.go` | `maxSilence = 800 * time.Millisecond` |
 | Squelch ignored after a transmission | 150 ms | `internal/node/agent.go` | `afterTX = 150 * time.Millisecond` |
 | A radio on the air that counts as hanging | 2 s | `internal/node/agent.go` | `stuckAfter = 2 * time.Second` |
@@ -950,7 +955,7 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 
 ## Build and release
 
-`make build` builds both programs, and `make check` runs the linters and all tests. Every pull request runs six jobs on GitHub:
+`make build` builds both programs, and `make check` runs the linters and all tests. Every pull request runs eight jobs on GitHub:
 
 | Job | Checks |
 | --- | --- |
@@ -959,6 +964,8 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `lint` | golangci-lint |
 | `vulnerabilities` | Known security problems in our code and dependencies |
 | `usb-cards` | The driver for interface cards, with Debian's real kernel in a virtual machine and a simulated USB card |
+| `esp32-s3` | Builds the ESP32-S3 firmware, and runs it in Espressif's emulator against the control node |
+| `esp32-s3-memory` | Runs the same firmware as a program with checks for memory errors, against the control node and false ones, and feeds it with damaged messages |
 | `installers` | The scripts, the firewall rules, the container, and installing the package on Debian 13 |
 
 When the images' files change, two more jobs (`node-images.yml`) build both images and sign an update with a throwaway key.

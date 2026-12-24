@@ -2,19 +2,22 @@
 # SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
-# Builds the firmware in build/board or build/emulator. It needs ESP-IDF 6.1.1,
+# Builds the firmware in build/board, build/bench or build/emulator. It needs ESP-IDF 6.1.1,
 # for example from Docker, started from the top folder of the repository:
 #
 #   docker run --rm -v "$PWD:/lfm" -w /lfm espressif/idf:v6.1.1 firmware/esp32-s3/build.sh board
+#
+# The bench kind has commands that stop the program on purpose.
 set -eu
 cd "$(dirname "$0")"
 kind=${1:-board}
 defaults=sdkconfig.defaults
 case $kind in
 board) ;;
+bench) defaults="$defaults;sdkconfig.bench" ;;
 emulator) defaults="$defaults;sdkconfig.emulator" ;;
 *)
-    echo "usage: $0 board|emulator" >&2
+    echo "usage: $0 board|bench|emulator" >&2
     exit 1
     ;;
 esac
@@ -46,8 +49,10 @@ fi
 # for a later version, and the licences of everything inside.
 rm -rf out
 mkdir -p out/licences
-python -m esptool --chip esp32s3 merge-bin -o out/lfm-node-esp32s3-new-board.bin @flash_args
-cp lfm-node-esp32s3.bin out/lfm-node-esp32s3-program.bin
+name=lfm-node-esp32s3
+if [ "$kind" = bench ]; then name=$name-bench; fi
+python -m esptool --chip esp32s3 merge-bin -o out/$name-new-board.bin @flash_args
+cp lfm-node-esp32s3.bin out/$name-program.bin
 top=../..
 cp $top/../../LICENSE out/licences/lfmconnect.txt
 cp $top/deps/wolfssl/COPYING out/licences/wolfssl.txt

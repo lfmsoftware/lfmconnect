@@ -1,0 +1,5 @@
+# SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+# SPDX-License-Identifier: GPL-2.0-or-later
+
+# On top of sdkconfig.defaults, for the bench test only.
+CONFIG_LFM_FAULTS=y

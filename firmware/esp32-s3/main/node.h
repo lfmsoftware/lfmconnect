@@ -34,8 +34,12 @@ bool identity_load(identity *id);
 bool identity_save(const identity *id);
 void identity_forget(void);
 // clock_set sets the clock from an authenticated control node. It refuses a
-// time before this firmware was built or long before one that it has seen.
+// time before this firmware was built or long before one that clock_keep saved.
 bool clock_set(int64_t unix_time);
+// clock_keep saves the time. Call it only after a normal sign-in, which proves
+// that the certificates are good at that time. Otherwise one wrong answer, far in
+// the future, would make the node refuse the right time for ever.
+void clock_keep(void);
 
 // ---- net.c: Ethernet, TLS and WebSocket
 
