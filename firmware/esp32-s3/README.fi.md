@@ -14,7 +14,7 @@ Tämä laiteohjelmisto tekee pienestä ESP32-S3-piirilevystä LFMconnectin radio
 | --- | --- |
 | Liittäminen tavallisella liittämiskoodilla | Päivitykset ohjaussolmun kautta. Piirilevy päivitetään USB:n kautta |
 | Salatut yhteydet, puhe ja elonmerkit UDP:llä, ja TCP:llä, jos UDP on estetty | Piirin lukitseminen: solmun avaimen voi lukea varastetusta piirilevystä |
-| PTT samoilla säännöillä kuin Go-kielisessä radiosolmussa, 2 minuutin lähetysaikaraja ja lepo, kun lähetysaikaa on kertynyt yhteensä 20 minuuttia | Kanavalinjat ja äänisalvan linja |
+| PTT samoilla säännöillä kuin Go-kielisessä radiosolmussa, 2 minuutin lähetysaikaraja ja lepo, kun lähetysaikaa on kertynyt yhteensä 20 minuuttia | Kanavalinjat ja CTCSS-tulo |
 | Puheaikarajat, tasot ja vikaraportti hallintasivulla | Oma nimi liitäntäkorttien tyyppien luettelossa |
 | Turvallisesti haettu aika ohjaussolmulta jokaisella käynnistyksellä | |
 

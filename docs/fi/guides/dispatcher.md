@@ -2,19 +2,17 @@
 
 # LFMconnect: päivystäjän ohje
 
-Versio 0.23 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.24 · 24.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.23. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.24. Englanninkielinen asiakirja on ensisijainen.*
 
 Päivystäjänä kuuntelet puheryhmiä, puhut niihin ja vaihdat radioiden kanavia. Tarvitset vain tietokoneen, jossa on selain, ja kuulokemikrofonin. Myös Android-puhelin käy liikkuvaksi päivystyspäätteeksi.
 
 **Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Järjestelmää ei ole vielä kokeiltu yhdelläkään oikealla radiolla, joten älä luota siihen tositoiminnassa.
 
-**Kieli.** Sivu ja sovellus ovat suomeksi, jos selaimesi tai puhelimesi kieli on suomi. Voit vaihtaa kielen sivun yläreunan painikkeella, sovelluksessa kirjautumisnäytössä tai asetuksissa. Suomenkieliset tekstit ovat uudempia kuin julkaisu 0.10.0. Vanhemmissa julkaisuissa tekstit ovat englanniksi.
-
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.10.0. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi ottaa käyttöön todennussovellusta. Muuten julkaisut 0.6.0–0.9.0 toimivat samalla tavalla. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
+**Mikä julkaisu.** Ohje kuvaa ensimmäistä julkaisua julkaisun 0.12.0 jälkeen. Julkaisut 0.10.0–0.12.0 ovat vain englanniksi, mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi myöskään ottaa käyttöön todennussovellusta. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
 
 ## Sanoja, joita kohtaat
 
@@ -53,6 +51,15 @@ Chromessa ja Edgessä voit asentaa sivun sovelluksena. Silloin sillä on oma ikk
 3. Vahvista asennus, kun selain kysyy.
 
 Sovellus on sama sivu ja tarvitsee verkkoyhteyden samalla tavalla. Selain hyväksyy sivun asennettavaksi, mutta itse asennusta ei ole vielä kokeiltu.
+
+### Valitse suomi tai englanti
+
+Verkkosivu ja Android-sovellus noudattavat selaimesi tai puhelimesi kieltä. Voit vaihtaa kielen painikkeella, jossa on toisen kielen nimi:
+
+- **Verkkosivulla** se on oikeassa yläkulmassa. Siinä lukee **English**, kun sivu on suomeksi, ja **Suomi**, kun sivu on englanniksi.
+- **Android-sovelluksessa** se on kirjautumisnäytössä painikkeen **Kirjaudu sisään** alla ja myöhemmin kohdassa **Asetukset**.
+
+Valintasi säilyy samassa tietokoneessa tai puhelimessa. Se ei muuta sitä, mitä muut näkevät. Nimet, esimerkiksi puheryhmien nimet, pysyvät sellaisina kuin ne on kirjoitettu.
 
 ## Ensimmäinen kerta: valitse salasana
 
@@ -306,7 +313,7 @@ Valitse oikeasta yläreunasta **Asetukset**.
 | **Äänimerkki, kun voin puhua** | Lyhyt korkea ääni, kun vuorosi alkaa. Aluksi käytössä |
 | **Lukittuva puhepainike** | Yksi painallus aloittaa puheen ja seuraava lopettaa sen. Aluksi pois käytöstä |
 | **Sijainti tai tehtävä** | Mitä muut päivystäjät näkevät nimesi vieressä |
-| **English** | Vaihtaa sovelluksen kielen englanniksi |
+| **English** | Vaihtaa sovelluksen kielen englanniksi. Englanninkielisessä sovelluksessa painikkeessa lukee **Suomi** |
 | **Tietoja** | Versio ja lisenssit |
 | **Kirjaudu ulos** | Lopettaa kuuntelun tällä puhelimella |
 
