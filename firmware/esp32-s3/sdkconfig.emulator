@@ -3,6 +3,7 @@
 
 # On top of sdkconfig.defaults, for Espressif's emulator.
 CONFIG_LFM_SIMULATED=y
+CONFIG_LFM_FAULTS=y
 CONFIG_LFM_MAX_TX_S=6
 CONFIG_ETH_USE_OPENETH=y
 CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y

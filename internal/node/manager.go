@@ -138,6 +138,8 @@ type Manager struct {
 	// stopping holds radios that have been told to stop but may still use
 	// their card.
 	stopping []*runner
+	// air belongs to the transmitter behind each card, and outlives its settings.
+	air map[string]*airtime
 }
 
 // runner is one radio with its card.
@@ -161,7 +163,7 @@ func NewManager(id *Identity, dir string, hw Hardware, maxTX time.Duration, log 
 	if err := ReleaseAll(dir, hw); err != nil {
 		log.Warn("could not check that PTT is released; a missing card is the usual reason", "error", err)
 	}
-	return &Manager{id: id, dir: dir, hw: hw, maxTX: maxTX, log: log, radios: map[string]*runner{}}, nil
+	return &Manager{id: id, dir: dir, hw: hw, maxTX: maxTX, log: log, radios: map[string]*runner{}, air: map[string]*airtime{}}, nil
 }
 
 // UpdateItself lets the node install new versions. platform names its image, and
@@ -387,6 +389,15 @@ func (m *Manager) saveUsed() error {
 	return writeFile(filepath.Join(m.dir, usedFile), b)
 }
 
+func (m *Manager) airOf(card string) *airtime {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.air[card] == nil {
+		m.air[card] = &airtime{}
+	}
+	return m.air[card]
+}
+
 // runRadio runs one radio until ctx ends. A crash in here must not be caught:
 // only the end of the whole program makes systemd release PTT.
 func (m *Manager) runRadio(ctx context.Context, r *runner, before []*runner) {
@@ -415,6 +426,8 @@ func (m *Manager) runRadio(ctx context.Context, r *runner, before []*runner) {
 		r.fail(log, err)
 		return
 	}
+	// Whatever used the card before has stopped, so nothing else uses this.
+	agent.keyer.air = m.airOf(r.setup.Settings.Card)
 	r.mu.Lock()
 	r.agent, r.port = agent, port
 	r.mu.Unlock()

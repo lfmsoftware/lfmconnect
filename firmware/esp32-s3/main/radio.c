@@ -38,6 +38,7 @@ static const char TAG[] = "radio";
 #define LEAD_FRAMES 3
 #define SILENCE_DB (-96.0f)
 #define LINK_STACK 48000
+#define MAX_AT_ONCE 16        // messages, so that a flood cannot keep the processor
 
 typedef struct {
     uint64_t call;
@@ -55,7 +56,7 @@ static SemaphoreHandle_t lock; // for everything in the next block
 static lfm_keyer keyer;
 static status now_is;
 static uint64_t call;        // numbers the calls that the radio receives
-static uint64_t cut;         // a spurt that the time-out timer cut, to be told
+static uint64_t cut;         // a spurt that was cut for transmitting too long, to be told
 static int64_t released_at;
 static float level = SILENCE_DB, peak = SILENCE_DB;
 static radio_setup wanted;
@@ -64,7 +65,7 @@ static unsigned generation;  // changes with wanted
 
 // For the report and the console.
 static struct {
-    unsigned keyed, calls, links, udp_ups, late, lost;
+    unsigned keyed, calls, links, udp_ups, late, lost, dropped;
     int64_t encode_max, decode_max, encode_sum, decode_sum;
     unsigned encoded, decoded;
 } count;
@@ -76,7 +77,7 @@ static void give(void) { xSemaphoreGive(lock); }
 
 static const char *const why_text[] = {
     "", "released", "link lost", "time-out timer", "no fresh heartbeat from the control node",
-    "the interface card stopped answering", "the interface card was lost",
+    "the interface card stopped answering", "the interface card was lost", "on the air for too long in all",
 };
 
 // follow makes the transmitter do what the keyer says. Call it under the lock.
@@ -133,8 +134,9 @@ static void beat(uint64_t tick, uint64_t spurt, uint64_t n) {
 
 static void drop(void) {
     take();
-    lfm_keyer_drop(&keyer);
-    follow(now_ms());
+    int64_t now = now_ms();
+    lfm_keyer_drop(&keyer, now);
+    follow(now);
     give();
 }
 
@@ -276,9 +278,15 @@ static lfm_sorter sorter;
 static uint64_t decoding; // the spurt that the decoder is at
 
 // play decodes a packet for the radio. n of 0 stands for one that was lost, which
-// is covered up.
+// is covered up. Whoever talks makes the packets, so one that is too short to
+// play, or too long for the queue, is dropped before it costs any time.
 static void play(const uint8_t *opus, size_t n) {
     static int16_t pcm[FRAME_SAMPLES * 6]; // the longest Opus packet, 120 ms
+    int length = n ? opus_packet_get_nb_samples(opus, (opus_int32)n, SAMPLE_RATE) : FRAME_SAMPLES;
+    if (length < FRAME_SAMPLES || (UBaseType_t)(length / FRAME_SAMPLES) > uxQueueSpacesAvailable(to_play)) {
+        count.dropped++;
+        return;
+    }
     int64_t t = esp_timer_get_time();
     int samples = opus_decode(decoder, n ? opus : NULL, (opus_int32)n, pcm, n ? FRAME_SAMPLES * 6 : FRAME_SAMPLES, 0);
     t = esp_timer_get_time() - t;
@@ -424,16 +432,21 @@ static void run_link(websocket *w, const radio_setup *set, int max_tx, unsigned 
         select((path.fd > w->t.fd ? path.fd : w->t.fd) + 1, &fds, NULL, NULL, &tv);
         size_t n;
         int kind;
+        int left = MAX_AT_ONCE;
         while ((kind = ws_read(w, msg, &n)) > 0) {
             last_word = now_ms();
             if (kind != WS_OTHER) got_message(kind, msg, n);
+            if (!--left) break;
         }
         if (kind == WS_LOST) break;
         ssize_t got;
-        while (path.fd >= 0 && (got = recv(path.fd, datagram, sizeof datagram, 0)) > 0) {
+        int packets = MAX_AT_ONCE;
+        while (packets && path.fd >= 0 && (got = recv(path.fd, datagram, sizeof datagram, 0)) > 0) {
+            packets--;
             lfm_packet p;
             if (path_unseal(datagram, (size_t)got, plain, &p)) got_packet(&p);
         }
+        if (!left || !packets) vTaskDelay(1); // let the other tasks run in a flood
         play_sorted();
 
         int64_t now = now_ms();
@@ -505,10 +518,9 @@ static void link_task(void *arg) {
             // longer. The control node enforces the limit, so the timer runs a
             // little longer and acts only if the control node fails.
             if (set.talk_limit > 0 && set.talk_limit + LIMIT_MARGIN_S < max_tx) max_tx = set.talk_limit + LIMIT_MARGIN_S;
-            uint64_t tick = keyer.tick;
-            lfm_keyer_init(&keyer, (int64_t)max_tx * 1000);
-            keyer.tick = tick;
-            follow(now_ms());
+            int64_t now = now_ms();
+            lfm_keyer_limit(&keyer, (int64_t)max_tx * 1000, now);
+            follow(now);
         }
         give();
         if (fresh && on) port_configure(&set);
@@ -582,9 +594,9 @@ void radio_report(char *out, size_t size) {
         "- %s\n"
         "- keyed %u times, %u calls received, connected %u times, UDP came up %u times\n"
         "- encoding took %lld us of 20 ms, at most %lld; decoding %lld us, at most %lld\n"
-        "- %u frames came too late to send, %u lost from the network\n",
+        "- %u frames came too late to send, %u lost from the network, %u dropped before the radio\n",
         set.rx_level, yes(set.rx_boost), set.tx_level, yes(set.squelch_high), yes(set.duplex),
         yes(s.device_ok), l, p, yes(s.transmitting), port, count.keyed, count.calls, count.links, count.udp_ups,
         (long long)(count.encode_sum / e), (long long)count.encode_max, (long long)(count.decode_sum / d), (long long)count.decode_max,
-        count.late, count.lost);
+        count.late, count.lost, count.dropped);
 }
