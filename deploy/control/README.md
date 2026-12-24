@@ -116,7 +116,7 @@ seconds longer, while the server gets its certificate.
 ## Updating
 
 ```sh
-sudo lfm-update 0.8.0
+sudo lfm-update 0.9.0
 ```
 
 This fetches that version, makes a backup with `lfm-backup`, writes the version in

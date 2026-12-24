@@ -1,6 +1,6 @@
 # LFMconnect: dispatcher guide
 
-Version 0.21 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.22 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes release 0.7.2. Releases 0.6.0 to 0.7.1 work in the same way. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes the release that comes after 0.9.0. In release 0.9.0 and older ones, dispatchers cannot set up an authenticator app. Otherwise releases 0.6.0 to 0.9.0 work in the same way. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -58,10 +58,26 @@ A cluster manager sends you an invitation link. It works once, for 7 days.
 
 Do not write the password where others could find it. A password manager is the best place for the password.
 
+### Set up an authenticator app
+
+After you have saved the password, the page helps you to set up an authenticator app on your phone. The app makes a new 6-digit code for each sign-in, so nobody can sign in as you with only your password. **We strongly recommend it.** Your cluster manager can also require it.
+
+![The page for setting up an authenticator app](images/authenticator-setup.png)
+
+*This QR code and key are only examples. Never show your own to anyone.*
+
+1. Install an authenticator app on your phone, if you have none. Any app that makes 6-digit codes works, for example Google Authenticator or Microsoft Authenticator.
+2. In the app, add an account and scan the QR code on the page. If you opened the page on the same phone, type the key under the QR code in the app instead.
+3. Type the code that the app shows, and choose **Finish**.
+
+If the app is not required, you can choose **Not now**. The page then reminds you above the talkgroups each time you sign in. Choose **Set it up** there when you have time, and type your password again.
+
+If the app is required later, you are signed out, and the page asks you to set it up at your next sign-in.
+
 ## Start listening
 
 1. Open the web address of your cluster, for example `https://lfmconnect.example.com`.
-2. Sign in with your email or cluster handle and your password. Leave the one-time code empty, unless you use an authenticator app.
+2. Sign in with your email or cluster handle and your password. If you use an authenticator app, also type the code that it shows. Otherwise leave the one-time code empty.
 3. Choose **Start listening**.
 4. When the browser asks to use the microphone, allow it. The microphone is sent only while you talk.
 5. In **Location or role**, type where you are or what you do, for example `Station 2, desk 1` or `Shift leader`. Other dispatchers in your talkgroups see it.
@@ -249,7 +265,7 @@ To update, install the newer file in the same way. It replaces the old version, 
 
 **Sign in**
 
-1. If you have a new invitation, first open its link in a web browser and choose your password. The app cannot do this.
+1. If you have a new invitation, first open its link in a web browser, choose your password and set up [an authenticator app](#set-up-an-authenticator-app). The LFMconnect app cannot do this.
 2. Open the app. Type the web address of your cluster, for example `lfmconnect.example.com`, your email or cluster handle, and your password. Fill in the one-time code only if you use an authenticator app.
 3. Choose **Sign in**. Allow the microphone, so that you can talk, and notifications, so that you see if listening stops.
 
@@ -342,6 +358,9 @@ Some servers still have a token that they once needed to get new versions. If it
 | "This invitation has been used or has expired" | Ask a cluster manager for a new invitation |
 | "You have no talkgroups yet" | Ask a cluster manager for access |
 | You lost your phone or computer | Tell a cluster manager at once. They can sign it out at once. If someone may know your password, ask for a new invitation too |
+| "You must use an authenticator app" in the Android app | Sign in on the web page of your cluster and set it up there. Then sign in to the Android app with a code |
+| "The name, password or one-time code is wrong", although the password is right | Set your phone's clock to automatic time, and wait for a new code. Each code works once |
+| You lost the phone with your authenticator app | Tell a cluster manager at once. They send you a new invitation, and you choose a new password and set up the app again |
 | Forgotten password | Contact a cluster manager. They send you a new invitation link, and you choose a new password |
 
 If LFMconnect does not work, use your organisation's normal backup, such as a radio at hand or the phone.
