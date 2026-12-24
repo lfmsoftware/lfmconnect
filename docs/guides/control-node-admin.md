@@ -1,6 +1,6 @@
 # LFMconnect: control node admin guide
 
-Version 0.21 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.22 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -165,7 +165,7 @@ Debian installs its security updates by itself. If one needs a restart, the serv
 2. Run the update with the number of the wanted version:
 
 ```sh
-sudo lfm-update 0.9.0
+sudo lfm-update 0.10.0
 ```
 
 3. Wait until it says `Running`. It first downloads the version and makes a backup, and only then changes the version and restarts. If the download or the backup fails, nothing is changed.
@@ -191,7 +191,7 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 
 **You cannot always go back to an older release.** The way back is then the backup from before the update.
 
-- **The first release after 0.9.0** lets every user have an authenticator app. Once somebody other than the first cluster manager has set one up, the control node cannot go back to 0.9.0 or older. Those releases also do not know the rule that a user must have one.
+- **Release 0.10.0** lets every user have an authenticator app. Once somebody other than the first cluster manager has set one up, the control node cannot go back to 0.9.0 or older. Those releases also do not know the rule that a user must have one.
 - **Release 0.5.1** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
 - **Release 0.4.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.
 - **Release 0.3.0** brings real radio interface cards. Once somebody has added a radio node or changed a radio there, the control node cannot go back to 0.2.0 or older. Afterwards, each radio needs an interface card, so tell the radio node admin before you update.
