@@ -1,6 +1,6 @@
 # LFMconnect: cluster manager guide
 
-Version 0.16 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.18 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -8,7 +8,7 @@ A cluster manager, also called the cluster master, has the highest authority in 
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
 
-**Which release.** The guide describes release 0.7.2. Releases 0.6.0 to 0.7.1 work in the same way. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
+**Which release.** The guide describes release 0.10.0. In release 0.9.0 and older ones, only you, the first cluster manager, can have an authenticator app. Otherwise releases 0.6.0 to 0.9.0 work in the same way. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -128,8 +128,9 @@ Half a second after a call ends, the parrot repeats up to 30 seconds of it to ev
    - **Operator** can listen and talk.
    - **Dispatcher** can also change radio channels.
 4. Choose where the role applies: all talkgroups of the chosen network types, or one talkgroup.
-5. Choose **Add and make an invitation**.
-6. Send the invitation link to the user, and only to them. It works once, for 7 days.
+5. Tick **Must use an authenticator app to sign in**. We recommend it for every role. See [Require an authenticator app](#require-an-authenticator-app).
+6. Choose **Add and make an invitation**.
+7. Send the invitation link to the user, and only to them. It works once, for 7 days.
 
 ![An example of an invitation link](images/invitation.png)
 
@@ -140,7 +141,7 @@ Half a second after a call ends, the parrot repeats up to 30 seconds of it to ev
 ## Change a user's access
 
 1. Under **Management**, find the person in the **Users** table and choose **Change access**.
-2. Change the network types, the role, the talkgroups, the RHA68 handle or the callsign.
+2. Change the network types, the role, the talkgroups, the RHA68 handle, the callsign, or whether the user must have an authenticator app.
 3. Choose **Save access**.
 
 ![The form for changing a user's access](images/change-access.png)
@@ -149,14 +150,33 @@ If you take something away, it takes effect at once, even in the middle of a cal
 
 You can change your own access in the same way, for example to join test talkgroups. Management rights stay as they are and cannot be changed here.
 
+## Require an authenticator app
+
+An authenticator app on the user's phone makes a new 6-digit code for each sign-in. Then nobody can sign in with only a stolen password. You decide for each user, with **Must use an authenticator app to sign in** in **Add a user** and in **Change access**.
+
+- **With the tick,** the user cannot sign in without the app. They set it up on the web page, after choosing a password or at the next sign-in.
+- **Without the tick,** the web page recommends the app at each sign-in, but the user can put it off.
+- **Users with management rights** always need it, so you cannot change their tick.
+
+**If you tick it for somebody who has no app yet, they are signed out at once,** even in the middle of a call. Agree on a time with them. Android users must first sign in on the web page, because the Android app cannot set it up.
+
+The **Authenticator app** column in the **Users** table shows the state:
+
+| State | Meaning |
+| --- | --- |
+| In use, required | The user has the app and must use it |
+| In use | The user has chosen to use the app |
+| Required, not set up yet | The user can do nothing before setting it up |
+| Not in use | The user signs in with a password only |
+
 ## Help someone who cannot sign in
 
-Use this when a user has forgotten their password, or when an invitation was lost or has expired.
+Use this when a user has forgotten their password or lost the phone with their authenticator app, or when an invitation was lost or has expired.
 
 1. Make sure that the request really comes from that person, for example by calling the number in the **Users** table.
 2. Choose **New invitation** on their row.
-3. If the user already has a password, the button asks **End the current password?** Choose it again. The old password stops working and the user is signed out everywhere.
-4. Send the new link to the user. It works once, for 7 days.
+3. If the user already has a password, the button asks **End the current password?**, or **End the password and authenticator app?** Choose it again. The old password and the app stop working, and the user is signed out everywhere.
+4. Send the new link to the user. It works once, for 7 days. The user chooses a new password and can set up the app again. If you require the app, they must.
 
 ![The Users table, with the button asking for confirmation](images/new-invitation.png)
 
@@ -169,7 +189,7 @@ Use this when someone has lost a phone or left a shared computer signed in. Unde
 ![The active sign-ins table](images/active-sign-ins.png)
 
 1. Find the right row and choose **End now**. The connection breaks at once, and so does any transmission.
-2. If someone else may know the password, also choose **New invitation** for that user. With only **End now**, anyone who knows the password can sign in again.
+2. If someone else may know the password, or if the lost phone had the authenticator app, also choose **New invitation** for that user. With only **End now**, anyone who knows the password can sign in again.
 
 Sign-ins in a browser end by themselves after 12 hours. In the Android app, ordinary dispatchers stay signed in for 30 days, and users with management rights for 12 hours. A lost phone can therefore stay signed in for weeks, so end its sign-in as soon as you hear about it.
 
@@ -184,7 +204,7 @@ The person is signed out at once. Do this as soon as someone leaves. **Enable** 
 
 **Latest events**, at the bottom of the management page, shows the 100 newest events: sign-ins, failed sign-ins, who talked, channel changes and management changes. Choose **Refresh** to update the page. Look at it regularly, and check any failed sign-ins you do not recognise.
 
-**"Right password, wrong one-time code"** can mean that somebody else knows the password. Ask the user. If it was not them, [send them a new invitation](#help-someone-who-cannot-sign-in), so that they choose a new password.
+**"Right password, wrong one-time code"** can mean that somebody else knows the password. Ask the user. If it was not them, [send them a new invitation](#help-someone-who-cannot-sign-in), so that they choose a new password and set up the app again.
 
 ![The latest events table](images/events.png)
 

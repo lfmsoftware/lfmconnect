@@ -1,12 +1,12 @@
 # LFMconnect: technical manual
 
-Version 0.22 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.23 · 24 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.8.0. [Updating the control node](#updating-the-control-node) with a version number is newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.9.0. The rule that a user [must use an authenticator app](#passwords-and-one-time-codes), and setting up the app on the web page, are newer than that release. Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -76,7 +76,7 @@ Because of step 5, restart the control node if the computer gets a new IP addres
 
 | Survives | Is lost |
 | --- | --- |
-| Configuration, audit log, sign-ins, keys, web certificates | Who is talking, each terminal's location or role (clients send it again), counters of failed sign-ins, the list of one-time codes already used |
+| Configuration, audit log, sign-ins, keys, web certificates | Who is talking, each terminal's location or role (clients send it again), counters of failed sign-ins, the list of one-time codes already used, authenticator secrets not yet confirmed |
 
 ## Keys and certificates
 
@@ -154,7 +154,7 @@ Users and talkgroups cannot be removed, and nothing can be renamed or moved to a
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, and releases up to 0.8.0 do not know `setAuthenticator`. Those also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, and releases up to 0.9.0 do not know `setAuthenticator`. Those also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -782,7 +782,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.8.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.9.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
