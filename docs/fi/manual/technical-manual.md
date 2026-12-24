@@ -2,15 +2,15 @@
 
 # LFMconnect: tekninen käsikirja
 
-Versio 0.26 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.27 · 24.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.26. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.27. Englanninkielinen asiakirja on ensisijainen.*
 
 LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksesta. Ohjaussolmu (`lfm-control`) kirjaa ihmiset sisään, päättää, kuka saa puhua, ja lähettää äänen eteenpäin. Radiosolmu (`lfm-node`) on yhden tai useamman radion vieressä, ja vain se voi kytkeä niiden lähettimet päälle. Tämä käsikirja selittää, miten ne toimivat sisältä.
 
-**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.12.0. Kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet) ovat uudempia kuin tämä julkaisu. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
+**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.13.0. Se on ensimmäinen julkaisu, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
 
 **Kenelle se on.** Niille, jotka kehittävät tai asentavat LFMconnectia tai selvittävät sen vikoja. Arkikäyttöön lue oman roolisi ohje kansiosta `docs/fi/guides`. Suunnittelun perustelut ovat yleissuunnitelmassa kansiossa `docs/fi/design`.
 
@@ -361,7 +361,7 @@ Kun radiosolmun ajastin katkaisee puheenvuoron, se päättyy koko puheryhmässä
 
 Lähetysaikaraja suojaa lähetintä ylikuumenemiselta, joten sen aika juoksee edelleen, jos puhuja vaihtuu ilman, että PTT vapautuu välillä. Katkaisun jälkeen sama lähetysjakso ei voi enää koskaan kytkeä lähetintä, ei edes radion asetusten muuttuessa.
 
-Viallinen tai kaapattu ohjaussolmu voisi silti aloittaa uuden lähetysjakson jokaisen katkaisun jälkeen. Siksi radiosolmu laskee myös kaiken lähetysajan yhteen. Jokainen minuutti ilman lähetystä vähentää laskurista yhden minuutin nollaan asti, eikä tavallinen liikenne pääse lähellekään rajaa. Kun laskuri on 20 minuutissa, solmu katkaisee lähetyksen eikä kytke lähetintä, ennen kuin laskuri on laskenut 19 minuuttiin. Sinä aikana kukaan ei voi puhua radion kautta, mutta radio vastaanottaa edelleen.
+Viallinen tai kaapattu ohjaussolmu voisi silti aloittaa uuden lähetysjakson jokaisen katkaisun jälkeen. Siksi radiosolmu laskee julkaisusta 0.13.0 alkaen myös kaiken lähetysajan yhteen. Jokainen minuutti ilman lähetystä vähentää laskurista yhden minuutin nollaan asti, eikä tavallinen liikenne pääse lähellekään rajaa. Kun laskuri on 20 minuutissa, solmu katkaisee lähetyksen eikä kytke lähetintä, ennen kuin laskuri on laskenut 19 minuuttiin. Sinä aikana kukaan ei voi puhua radion kautta, mutta radio vastaanottaa edelleen.
 
 Radion, jonka oma puheenvuoro on katkaistu, on oltava hiljaa 0,3 sekuntia ennen kuin se voi saada puhevuoron uudelleen. Muuten jumiin jäänyt kohinasalpa kytkisi muiden radioiden lähettimet heti takaisin.
 
@@ -690,7 +690,7 @@ Sovelluksessa on kaksi puoliskoa. Go-kielisessä ytimessä (`phone/`) ovat yhtey
 
 ## Kielet
 
-Verkkosivu, myös **Hallinta** ja käyttöönotto-ohjelma, sekä Android-sovellus ovat englanniksi ja suomeksi. Ne noudattavat selaimen tai puhelimen kieltä ja käyttävät englantia, jos se ei ole kumpikaan näistä. Kieltä vaihdetaan painikkeella, joka on jokaisella verkkosivulla, sovelluksen kirjautumisnäytössä ja sovelluksen kohdassa **Asetukset**. Valinta säilyy kyseisessä selaimessa tai puhelimessa, ja ääni jatkuu kielen vaihtuessa.
+Verkkosivu, myös **Hallinta** ja käyttöönotto-ohjelma, sekä Android-sovellus ovat englanniksi ja suomeksi. Julkaisua 0.13.0 vanhemmat ovat vain englanniksi. Kieli noudattaa selaimen tai puhelimen kieltä. Jos se ei ole kumpikaan näistä, kieli on englanti. Kieltä vaihdetaan painikkeella, joka on jokaisella verkkosivulla, sovelluksen kirjautumisnäytössä ja sovelluksen kohdassa **Asetukset**. Valinta säilyy kyseisessä selaimessa tai puhelimessa, ja ääni jatkuu kielen vaihtuessa.
 
 - **Englanti on alkuperäinen kieli.** Koodi, asetukset, lokit, muutosloki, tapahtumaloki tallennettuna, komentoriviohjelmat ja asennusohjelmat ovat vain englanniksi.
 - **Verkkosivun** englanninkieliset tekstit ovat koodissa. Tiedostossa `fi.js` on kullekin suomenkielinen teksti. `lang.js` vaihtaa ne paikoilleen.
@@ -818,7 +818,7 @@ Jokainen asetus toimii ympäristömuuttujana tai valitsimena. Valitsin menee muu
 | Ei ole | `-debug` | Pois | Kirjoittaa lokiin enemmän |
 | Ei ole | `-version` | | Tulostaa version, tekijänoikeuden ja lisenssin ja pysähtyy |
 
-Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.12.0`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
+Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.13.0`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
 
 ### Radiosolmun asetukset
 
