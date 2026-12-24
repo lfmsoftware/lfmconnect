@@ -11,6 +11,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.ServiceConnection;
 import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -105,7 +106,28 @@ public final class MainActivity extends Activity implements ServiceConnection {
         findViewById(R.id.language).setOnClickListener(v -> changeLanguage());
         findViewById(R.id.about_signed_in).setOnClickListener(v -> showAbout());
         watchButton();
+        arrange(getResources().getConfiguration());
         RadioService.open(this, this);
+    }
+
+    // The activity is not made again when the phone is turned, so that a turn
+    // to talk, an open dialog and typed text stay.
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        arrange(now);
+    }
+
+    /** Puts the talk button below the talkgroups on a tall screen, and beside them on a wide one. */
+    private void arrange(Configuration now) {
+        boolean wide = now.orientation == Configuration.ORIENTATION_LANDSCAPE;
+        int full = LinearLayout.LayoutParams.MATCH_PARENT;
+        ((LinearLayout) findViewById(R.id.talk)).setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        findViewById(R.id.talk_main).setLayoutParams(wide
+                ? new LinearLayout.LayoutParams(0, full, 3) : new LinearLayout.LayoutParams(full, 0, 1));
+        findViewById(R.id.talk_button).setLayoutParams(wide
+                ? new LinearLayout.LayoutParams(0, full, 2)
+                : new LinearLayout.LayoutParams(full, dp(196)));
     }
 
     private static void keepClearOfSystemBars(View root) {
@@ -163,7 +185,9 @@ public final class MainActivity extends Activity implements ServiceConnection {
     @Override
     public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (!focused) release();
+        // The window also loses the focus for a moment when the phone is turned. A
+        // sticky turn goes on, and ends in onPause() if the user leaves the app.
+        if (!focused && !stickyTurn()) release();
     }
 
     @Override
@@ -293,12 +317,15 @@ public final class MainActivity extends Activity implements ServiceConnection {
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
                     v.setPressed(true);
+                    // Turning the screen would take the button from under the finger and end the turn.
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LOCKED);
                     if (stickyTurn()) stopSticky();
                     else press();
                     return true;
                 case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
                     v.setPressed(false);
+                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
                     if (!stickyTurn()) release();
                     return true;
                 default:
@@ -473,6 +500,7 @@ public final class MainActivity extends Activity implements ServiceConnection {
         private final LinearLayout radios = root.findViewById(R.id.tg_radios);
         private final TextView terminals = root.findViewById(R.id.tg_terminals);
         private final SeekBar volume = root.findViewById(R.id.tg_volume);
+        private final Button mute = root.findViewById(R.id.tg_mute);
 
         Card(String id) {
             root.setOnClickListener(v -> select(id));
@@ -489,6 +517,9 @@ public final class MainActivity extends Activity implements ServiceConnection {
                 @Override
                 public void onStopTrackingTouch(SeekBar bar) { }
             });
+            mute.setOnClickListener(v -> {
+                if (service != null) service.setMuted(id, !service.muted(id));
+            });
         }
 
         void show(JSONObject tg) {
@@ -496,6 +527,11 @@ public final class MainActivity extends Activity implements ServiceConnection {
             setText(title, tg.optString("name"));
             setText(network, tg.optString("network"));
             volume.setContentDescription(getString(R.string.volume_of, tg.optString("name")));
+            boolean silent = service.muted(id);
+            setText(mute, getString(silent ? R.string.muted : R.string.mute));
+            mute.setContentDescription(getString(silent ? R.string.muted_of : R.string.mute_of, tg.optString("name")));
+            mute.setTextColor(getColor(silent ? R.color.on_accent : R.color.text));
+            mute.setBackgroundTintList(ColorStateList.valueOf(getColor(silent ? R.color.busy : R.color.border)));
 
             String talker = tg.optString("talker");
             String text = getString(R.string.idle);

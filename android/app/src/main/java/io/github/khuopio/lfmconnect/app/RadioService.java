@@ -416,14 +416,27 @@ public final class RadioService extends Service {
 
     void setVolume(String id, int percent) {
         settings.edit().putInt("volume." + id, percent).apply();
-        if (listening()) client.setVolume(id, percent);
+        if (listening()) applyVolume(client, id);
+    }
+
+    boolean muted(String id) {
+        return settings.getBoolean("muted." + id, false);
+    }
+
+    void setMuted(String id, boolean on) {
+        settings.edit().putBoolean("muted." + id, on).apply();
+        if (listening()) applyVolume(client, id);
+        changed();
+    }
+
+    private void applyVolume(Client c, String id) {
+        c.setVolume(id, muted(id) ? 0 : volume(id));
     }
 
     private void applyVolumes(Client c) {
         for (String key : settings.getAll().keySet()) {
-            if (key.startsWith("volume.")) {
-                String id = key.substring("volume.".length());
-                c.setVolume(id, volume(id));
+            if (key.startsWith("volume.") || key.startsWith("muted.")) {
+                applyVolume(c, key.substring(key.indexOf('.') + 1));
             }
         }
     }

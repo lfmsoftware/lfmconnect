@@ -66,6 +66,10 @@
     <string name="channel_of">Kanava: %s</string>
     <string name="volume">Äänenvoimakkuus</string>
     <string name="volume_of">Äänenvoimakkuus: %s</string>
+    <string name="mute">Mykistä</string>
+    <string name="mute_of">Mykistä: %s</string>
+    <string name="muted">Mykistetty</string>
+    <string name="muted_of">Mykistetty: %s</string>
 
     <string name="ptt_hold">Pidä pohjassa ja puhu</string>
     <string name="ptt_press">Paina ja puhu</string>

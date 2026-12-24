@@ -435,5 +435,6 @@ func (c *Client) WaitAudio(milliseconds int) bool {
 // the loudspeaker plays.
 func (c *Client) ReadAudio() []byte { return c.mix.read() }
 
-// SetVolume sets a talkgroup's volume from 0 to 100.
+// SetVolume sets a talkgroup's volume from 0 to 100. At 0, its calls do not
+// start the loudspeaker.
 func (c *Client) SetVolume(talkgroup string, percent int) { c.mix.setVolume(talkgroup, percent) }
