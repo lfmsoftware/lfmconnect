@@ -2,7 +2,7 @@
 
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.32 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.33 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
@@ -30,7 +30,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 
 - Simple enough for non-technical users: one big PTT button per talkgroup, clear status, no radio jargon on the main screen.
 
-**Out of scope for version 1:** programming radios (codeplug read and write), SIP and telephone interconnect, recording and archiving, and encrypted digital voice modes. All except radio programming are planned extension points. GPS or location tracking is left out at this stage (decided).
+**Out of scope for version 1:** programming radios (codeplug read and write), recording, replay and public listening, emergency cross-connect, linking by DTMF, several people talking at once, CTCSS decoding on receive, full-duplex repeaters, DMR, SIP and telephone interconnect, the iPhone app, some Android features, the ESP32-S3 node, and encrypted digital voice modes. The agreed v1.0.0 requirements are under Phased roadmap. All except radio programming and encrypted voice are planned for after v1.0.0. GPS or location tracking is left out at this stage (decided).
 
 **Guiding principles**
 
@@ -86,6 +86,9 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 22 Dec 2026 | Dispatchers may talk to several talkgroups with one press, also across network types, with the talk right in each. Busy talkgroups are skipped and shown; received sound is silenced while talking to more than one |
 | 22 Dec 2026 | Licence GPL-2.0-or-later, copyright Kauto Huopio OH2LFM, for everything in the repository including the documents |
 | 24 Dec 2026 | ESP32-S3 radio node: bench prototype started (first recorded as a later idea). GPLv3 allowed for the finished ESP32 firmware only; LFMconnect’s own source stays GPL-2.0-or-later |
+| 25 Dec 2026 | One main control node: users and rights change only there, any control node can block a user, and the recovery key moves the main role if it is lost for good. Replaces the quorum and two-manager proposal |
+| 25 Dec 2026 | Web and Android terminals know all control nodes and move to another one by themselves |
+| 25 Dec 2026 | v1.0.0 requirements and the list of work after v1.0.0 agreed (see Phased roadmap) |
 
 ## System architecture
 
@@ -251,6 +254,8 @@ Master sysop stays a separate right that only cluster managers grant; a talkgrou
 
 ## Network splits and rejoins (proposal)
 
+**Decided (25 Dec 2026): one main control node.** Kauto chose a simpler model than the quorum rules below. One control node is the main node. Radio traffic keeps running on both sides of a break. Users and rights are changed on the main node only, but any control node can still block a user at once. If the main node is lost for good, the cluster recovery key moves the main role to another control node. This replaces the majority, witness and two-cluster-manager proposals in this section, which are kept below only as background for larger clusters later. The implementation and the technical manual hold the details.
+
 The rule of thumb: **radio traffic always keeps working, ordinary users can always be locked out quickly, and nothing that changes who controls the cluster becomes final without either a majority of control nodes or two cluster managers.** Every part of the network stays usable on its own, while a cut-off or stolen control node, or one stolen cluster manager account, cannot take control of the rest. This also covers revocation itself: revoking the legitimate cluster managers is a takeover route, so it gets the same protection as granting power.
 
 **How changes are recorded and signed**
@@ -324,7 +329,7 @@ A radio node normally connects to two or more control nodes. The hardest case is
 
 - **The transmitter is protected locally.** The radio node enforces a dead-man rule: it sends a numbered tick, the owner echoes it back, and the radio transmits only while the latest echoed tick is less than 0.8 seconds old. This also covers one-way and delayed links. On top of that comes a time-out timer (for example three minutes, configurable), whatever any control node says. A link break can never leave a transmitter stuck on.
 
-- **User apps are dual-homed too.** Dispatcher and mobile apps keep connections to two or more control nodes, with a sign-in that is valid on all of them. When the radio is owned by a control node the app can reach, the app sends PTT there directly.
+- **User apps are dual-homed too.** Dispatcher and mobile apps keep connections to two or more control nodes, with a sign-in that is valid on all of them. When the radio is owned by a control node the app can reach, the app sends PTT there directly. Decided (25 Dec 2026): the web and Android terminals know all control nodes of the cluster and move to another one by themselves when theirs is lost.
 
 **Fault scenarios**
 
@@ -403,7 +408,7 @@ Proposal: start tests without a front proxy, and add one later in front of the m
 
 2.  A cluster manager creates a single-use join token in the UI (valid for about 15 minutes) and gives it to the new node, by pasting it in the node’s setup page or as a setting in its Compose file.
 
-3.  The cluster manager compares the fingerprint and approves with their passkey. This is a control change, so it needs quorum or two cluster managers.
+3.  The cluster manager compares the fingerprint and approves with their passkey. With one main control node (decided 25 Dec 2026), it is approved on the main node.
 
 4.  The cluster issues the node’s certificate and a signed membership record. The new node first copies the whole event log and shows itself as “syncing”. It accepts users and radio nodes only once it is up to date.
 
@@ -641,6 +646,36 @@ Start with the agreed test setup: one control node and two dispatcher terminals,
 Roadmap · 4 phases, 3 gates
 
 The talkgroup mixer and network-type separation arrive in the pilot, because everything later builds on them. Repeaters wait until the expansion phase, and the full-duplex-ready core means they need no redesign then.
+
+### v1.0.0 requirements (agreed 25 Dec 2026)
+
+LFMconnect becomes version 1.0.0 only when all of these hold:
+
+1. **More than one working radio node in the cluster.**
+2. **A true multinode cluster** that has been tested in various failure modes.
+3. **Real radio tests:** at least two radio nodes with real radios, on the air for some weeks. Until now the radio cards and node images have been tried mainly in simulation.
+4. **A safe transmitter:** cutting the power, the network or the control node in the middle of a call stops the radio transmitting, every time.
+5. **No single person to lose:** a second cluster manager, and a recovery key that has been shown to work.
+6. **Backups off the server,** made automatically, with a full restore practised on a new server.
+7. **Alerts** when a control node or a radio node goes silent.
+8. **Certificates that renew themselves,** so radio nodes no longer need to be enrolled again after two years.
+
+**Wanted in v1.0.0, but not required** (not started yet):
+
+- Renaming and removing users and talkgroups.
+- Changing someone’s management rights, and the talkgroup admin and control node admin roles.
+- Changing channel on a real radio, which needs a card with channel lines, since the RIM-Lite has none.
+- A command that checks a server against the hardening specification, and signed server images.
+
+**After v1.0.0** (agreed):
+
+- Recording and public listening, together with the GDPR study.
+- Emergency cross-connect, linking by DTMF, and several people talking at once.
+- CTCSS tones on receive.
+- Repeaters and full duplex, DMR and SIP.
+- The iPhone app.
+- On Android: a headset talk button, talking with the screen off, and talking to several talkgroups with one press.
+- The ESP32-S3 node, which has so far run only in an emulator.
 
 ### ESP32-S3 radio node: bench prototype (started 24 Dec 2026)
 
