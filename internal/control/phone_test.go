@@ -4,7 +4,10 @@
 package control
 
 import (
+	"crypto/sha256"
+	"crypto/tls"
 	"encoding/binary"
+	"encoding/hex"
 	"encoding/json"
 	"math"
 	"strings"
@@ -27,6 +30,7 @@ type testPhone struct {
 	refusals  []string
 	cuts      int
 	signedOut bool
+	session   string
 	played    [][]byte
 }
 
@@ -36,11 +40,12 @@ func (p *testPhone) LinkChanged(link int) { p.set(func() { p.link = link }) }
 func (p *testPhone) StateChanged(s string) {
 	p.set(func() { p.state = viewState{}; _ = json.Unmarshal([]byte(s), &p.state) })
 }
-func (p *testPhone) TalkPermitted()       { p.set(func() { p.permits++ }) }
-func (p *testPhone) TalkRefused(r string) { p.set(func() { p.refusals = append(p.refusals, r) }) }
-func (p *testPhone) TalkCut()             { p.set(func() { p.cuts++ }) }
-func (p *testPhone) Refused(r string)     { p.set(func() { p.refusals = append(p.refusals, r) }) }
-func (p *testPhone) SignedOut()           { p.set(func() { p.signedOut = true }) }
+func (p *testPhone) TalkPermitted()          { p.set(func() { p.permits++ }) }
+func (p *testPhone) TalkRefused(r string)    { p.set(func() { p.refusals = append(p.refusals, r) }) }
+func (p *testPhone) TalkCut()                { p.set(func() { p.cuts++ }) }
+func (p *testPhone) Refused(r string)        { p.set(func() { p.refusals = append(p.refusals, r) }) }
+func (p *testPhone) SignedOut()              { p.set(func() { p.signedOut = true }) }
+func (p *testPhone) SessionChanged(s string) { p.set(func() { p.session = s }) }
 
 func (p *testPhone) is(f func() bool) func() bool {
 	return func() bool { p.mu.Lock(); defer p.mu.Unlock(); return f() }
@@ -288,5 +293,87 @@ func TestPhoneReconnectsAndSignsOut(t *testing.T) {
 	eventually(t, "it is signed out", anna.is(func() bool { return anna.signedOut }))
 	if anna.Session() != "" {
 		t.Error("the old session was kept")
+	}
+}
+
+// trustToo lets the phone accept the test certificate of another control node.
+func (p *testPhone) trustToo(t *testing.T, s *Server) {
+	t.Helper()
+	d := tls.Dialer{Config: &tls.Config{InsecureSkipVerify: true}} //nolint:gosec // to read a test certificate
+	conn, err := d.DialContext(t.Context(), "tcp", s.cfg.WebAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(conn.(*tls.Conn).ConnectionState().PeerCertificates[0].Raw)
+	_ = conn.Close()
+	p.TrustCertificate(hex.EncodeToString(sum[:]))
+}
+
+func (p *testPhone) connectedTo(name string) func() bool {
+	return p.is(func() bool { return p.link == phone.LinkConnected && p.state.Node == name })
+}
+
+func TestAPhoneGoesOnToAnotherControlNode(t *testing.T) {
+	t.Parallel()
+	c := startTwo(t)
+	addDispatcher(t, c.main, "anna")
+	c.waitUp(t)
+	anna := newPhone(t, c.main, "anna")
+	anna.trustToo(t, c.other)
+	eventually(t, "the app has the list and a pass to keep", anna.is(func() bool {
+		return strings.Contains(anna.session, "lfmp1.") && strings.Contains(anna.session, c.other.webAddress())
+	}))
+	stop := anna.speak()
+	eventually(t, "anna talks", anna.is(func() bool { return anna.permits == 1 }))
+	c.stopMain()
+	eventuallyIn(t, 20*time.Second, "the phone is on the other control node", anna.connectedTo("two"))
+	if !anna.is(func() bool { return anna.cuts == 1 && anna.permits == 1 && anna.state.Talkgroups[0].Talker == "" })() {
+		t.Error("anna's turn went on by itself on the other control node")
+	}
+	stop()
+	time.Sleep(300 * time.Millisecond) // the audio connection follows
+	stop = anna.speak()
+	eventually(t, "anna talks on the other control node", anna.is(func() bool { return anna.permits == 2 }))
+	stop()
+
+	// The app starts again while the first control node is still gone.
+	kept := anna.Session()
+	anna.Stop()
+	anna.SetSession(kept)
+	anna.Start()
+	eventuallyIn(t, 20*time.Second, "the phone finds the other control node after a restart", anna.connectedTo("two"))
+
+	// Signing out works also there.
+	if err := anna.Logout(); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.other.sessions.List()) != 0 {
+		t.Error("the sign-in is still there")
+	}
+	if anna.Session() != "" {
+		t.Error("the phone still has the sign-in")
+	}
+}
+
+// Only the control node where the user signed in can end the sign-in, because
+// a phone may have been off for longer than its pass works.
+func TestAPhoneWithAnOldPassKeepsItsSignIn(t *testing.T) {
+	t.Parallel()
+	c := startTwo(t)
+	addDispatcher(t, c.main, "anna")
+	c.waitUp(t)
+	anna := newPhone(t, c.main, "anna")
+	anna.trustToo(t, c.other)
+	eventually(t, "the app has a pass to keep", anna.is(func() bool { return strings.Contains(anna.session, "lfmp1.") }))
+	anna.Stop()
+	c.stopMain()
+	anna.SetSession(strings.Replace(anna.Session(), "lfmp1.", "lfmp1.x", 1))
+	anna.Start()
+	eventuallyIn(t, 20*time.Second, "the user is told", anna.is(func() bool { return len(anna.refusals) > 0 }))
+	if anna.Session() == "" || anna.signedOut {
+		t.Error("the phone signed out")
+	}
+	if strings.Contains(anna.Session(), "lfmp1.") {
+		t.Error("the phone still uses the old pass")
 	}
 }

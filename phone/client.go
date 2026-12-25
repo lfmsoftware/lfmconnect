@@ -60,6 +60,9 @@ type Listener interface {
 	TalkCut()
 	// Refused reports that a request other than talking was refused.
 	Refused(reason string)
+	// SessionChanged delivers a new value of Session, which the app must keep
+	// in place of the old one.
+	SessionChanged(session string)
 	// SignedOut means that the session has ended and the client has stopped.
 	SignedOut()
 }
@@ -72,9 +75,12 @@ type Client struct {
 	mix      *mixer
 
 	mu        sync.Mutex
-	token     string
-	trusted   string // SHA-256 of a certificate accepted by the user
-	untrusted string // SHA-256 of the certificate that was last refused
+	signIn    roaming
+	away      string          // the address in use, when it is not base
+	failures  int             // to reach the control node in use, in a row
+	refused   int             // how many other control nodes in a row refused the pass
+	trusted   map[string]bool // SHA-256 of the certificates accepted by the user
+	untrusted string          // SHA-256 of the certificate that was last refused
 	stop      context.CancelFunc
 	stopped   chan struct{}
 	live      *session
@@ -132,9 +138,9 @@ func (c *Client) verify(cs tls.ConnectionState) error {
 	sum := sha256.Sum256(leaf.Raw)
 	fingerprint := hex.EncodeToString(sum[:])
 	c.mu.Lock()
-	trusted := c.trusted
+	trusted := c.trusted[fingerprint]
 	c.mu.Unlock()
-	if trusted != "" && trusted == fingerprint {
+	if trusted {
 		return nil
 	}
 	opts := verifyOptions(cs)
@@ -156,27 +162,31 @@ func (c *Client) UntrustedCertificate() string {
 	return c.untrusted
 }
 
-// TrustCertificate accepts one certificate that the system does not trust. It is
+// TrustCertificate accepts a certificate that the system does not trust. It is
 // meant for test builds only.
 func (c *Client) TrustCertificate(fingerprint string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.trusted = strings.ToLower(fingerprint)
+	if c.trusted == nil {
+		c.trusted = map[string]bool{}
+	}
+	c.trusted[strings.ToLower(fingerprint)] = true
 }
 
 // Session returns the secret of the current sign-in, so that the app can keep
-// it, or "" when signed out.
+// it, or "" when signed out. It also has what is needed to go on to another
+// control node of the cluster.
 func (c *Client) Session() string {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.token
+	return c.signIn.String()
 }
 
 // SetSession continues an earlier sign-in.
-func (c *Client) SetSession(token string) {
+func (c *Client) SetSession(session string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.token = token
+	c.signIn, c.away, c.failures, c.refused = readRoaming(session), "", 0, 0
 }
 
 // Login signs in. code is the one-time code, or empty for a user without one.
@@ -195,7 +205,7 @@ func (c *Client) Login(name, password, code, device string) error {
 	for _, k := range cookies {
 		if k.Name == sessionCookie && k.Value != "" {
 			c.mu.Lock()
-			c.token, c.expires = k.Value, answer.Expires.Unix()
+			c.signIn, c.away, c.expires = roaming{Token: k.Value}, "", answer.Expires.Unix()
 			c.mu.Unlock()
 			return nil
 		}
@@ -211,10 +221,16 @@ func (c *Client) SessionExpires() int64 {
 	return c.expires
 }
 
-// Logout stops the connection and ends the sign-in, also on the control node if
-// it can be reached.
+// Logout stops the connection and ends the sign-in, also on the control nodes if
+// one can be reached.
 func (c *Client) Logout() error {
 	c.Stop()
+	if c.at() != c.base {
+		if err := c.signOutAway(); err == nil {
+			c.SetSession("")
+			return nil
+		}
+	}
 	_, err := c.post("/api/logout", struct{}{}, &struct{}{})
 	c.SetSession("")
 	return err
@@ -222,42 +238,48 @@ func (c *Client) Logout() error {
 
 // post reads the answer into out and returns the cookies that came with it.
 func (c *Client) post(path string, body, out any) ([]*http.Cookie, error) {
+	cookies, _, err := c.call(c.base, path, requestTime, body, out)
+	return cookies, err
+}
+
+// call sends a request to one control node. status is 0 if there was no answer.
+func (c *Client) call(base, path string, limit time.Duration, body, out any) (cookies []*http.Cookie, status int, err error) {
 	b, err := json.Marshal(body)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), requestTime)
+	ctx, cancel := context.WithTimeout(context.Background(), limit)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+path, bytes.NewReader(b))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+path, bytes.NewReader(b))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	req.Header = c.header()
+	req.Header = c.header(base)
 	req.Header.Set("Content-Type", "application/json")
 	res, err := c.http.Do(req)
 	if err != nil {
 		slog.Info("request failed", "path", path, "error", err)
 		if c.UntrustedCertificate() != "" {
-			return nil, errors.New(c.text("the control node's certificate is not trusted. Check the address"))
+			return nil, 0, errors.New(c.text("the control node's certificate is not trusted. Check the address"))
 		}
-		return nil, errors.New(c.text("the control node cannot be reached. Check the address and your connection"))
+		return nil, 0, errors.New(c.text("the control node cannot be reached. Check the address and your connection"))
 	}
 	defer func() { _ = res.Body.Close() }()
 	answer := json.NewDecoder(http.MaxBytesReader(nil, res.Body, 64<<10))
 	if res.StatusCode == http.StatusOK {
 		if err := answer.Decode(out); err != nil {
-			return nil, c.notLFM()
+			return nil, res.StatusCode, c.notLFM()
 		}
-		return res.Cookies(), nil
+		return res.Cookies(), res.StatusCode, nil
 	}
 	var fail struct {
 		Error string `json:"error"`
 	}
 	_ = answer.Decode(&fail) // no text means the default below
 	if fail.Error == "" {
-		return nil, c.notLFM()
+		return nil, res.StatusCode, c.notLFM()
 	}
-	return nil, errors.New(c.text(fail.Error))
+	return nil, res.StatusCode, errors.New(c.text(fail.Error))
 }
 
 // SetLanguage chooses the language of the messages that the user sees: "fi" for
@@ -289,14 +311,14 @@ func (c *Client) notLFM() error {
 	return errors.New(c.text("this address did not answer like an LFMconnect control node"))
 }
 
-func (c *Client) header() http.Header {
+func (c *Client) header(base string) http.Header {
 	h := http.Header{}
 	c.mu.Lock()
 	if c.language != "" {
 		h.Set("Accept-Language", string(c.language))
 	}
 	c.mu.Unlock()
-	if t := c.Session(); t != "" {
+	if t := c.secret(base); t != "" {
 		h.Set("Cookie", sessionCookie+"="+t)
 	}
 	return h
@@ -342,7 +364,7 @@ func (c *Client) run(ctx context.Context, stopped chan struct{}) {
 		c.mix.reset()
 		if ctx.Err() == nil && errors.Is(err, errSignedOut) {
 			c.mu.Lock()
-			c.token, c.stop = "", nil
+			c.signIn, c.stop = roaming{}, nil
 			c.mu.Unlock()
 			c.listener.LinkChanged(LinkOffline)
 			c.listener.SignedOut()
@@ -353,7 +375,10 @@ func (c *Client) run(ctx context.Context, stopped chan struct{}) {
 			return
 		}
 		slog.Info("not connected", "error", err)
-		if time.Since(started) > time.Minute {
+		if errors.Is(err, errRefused) {
+			c.passRefused()
+		}
+		if c.moveOn() || time.Since(started) > time.Minute {
 			backoff = minBackoff
 		}
 		select {

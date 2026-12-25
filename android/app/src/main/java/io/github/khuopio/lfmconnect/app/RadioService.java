@@ -505,6 +505,11 @@ public final class RadioService extends Service {
         }
 
         @Override
+        public void sessionChanged(String session) {
+            post(() -> vault.save(session));
+        }
+
+        @Override
         public void signedOut() {
             post(() -> {
                 vault.clear();

@@ -60,6 +60,7 @@ type channelRequest struct {
 type received struct {
 	Tick   uint64          `json:"tick"`
 	Offer  string          `json:"offer"`
+	Pass   string          `json:"pass"`
 	State  json.RawMessage `json:"state"`
 	Denied *struct {
 		Talkgroup string `json:"talkgroup"`
@@ -98,14 +99,26 @@ type session struct {
 }
 
 func (c *Client) connect(ctx context.Context) error {
-	dialCtx, cancelDial := context.WithTimeout(ctx, requestTime)
+	base, path, limit := c.at(), "/ws", requestTime
+	c.mu.Lock()
+	if len(c.signIn.Nodes) > 1 {
+		limit = dialTime
+	}
+	c.mu.Unlock()
+	if base != c.base {
+		var err error
+		if path, err = c.ticket(); err != nil {
+			return err
+		}
+	}
+	dialCtx, cancelDial := context.WithTimeout(ctx, limit)
 	defer cancelDial()
-	conn, res, err := websocket.Dial(dialCtx, c.base+"/ws", &websocket.DialOptions{HTTPClient: c.http, HTTPHeader: c.header()})
+	conn, res, err := websocket.Dial(dialCtx, base+path, &websocket.DialOptions{HTTPClient: c.http, HTTPHeader: c.header(base)})
 	if res != nil && res.Body != nil {
 		defer func() { _ = res.Body.Close() }()
 	}
 	if err != nil {
-		if res != nil && res.StatusCode == http.StatusUnauthorized {
+		if res != nil && res.StatusCode == http.StatusUnauthorized && base == c.base {
 			return errSignedOut
 		}
 		return err
@@ -275,6 +288,8 @@ func (s *session) read(ctx context.Context, conn *websocket.Conn) error {
 			if err := s.stateChanged(m.State); err != nil {
 				return err
 			}
+		case m.Pass != "":
+			s.c.heardPass(m.Pass)
 		case m.Offer != "":
 			// In the background, so that ticks are answered meanwhile.
 			go func() {
@@ -297,6 +312,7 @@ func (s *session) ticked(tick uint64) {
 	s.link = LinkConnected
 	s.mu.Unlock()
 	if changed {
+		s.c.reached()
 		s.c.listener.LinkChanged(LinkConnected)
 	}
 }
@@ -424,10 +440,12 @@ func (s *session) stateChanged(raw json.RawMessage) error {
 			ID   string `json:"id"`
 			Mine bool   `json:"mine"`
 		} `json:"talkgroups"`
+		ControlNodes []controlNode `json:"controlNodes"`
 	}
 	if err := json.Unmarshal(raw, &st); err != nil {
 		return fmt.Errorf("unreadable state: %w", err)
 	}
+	s.c.heardNodes(st.ControlNodes)
 	s.mu.Lock()
 	mine := false
 	for _, tg := range st.Talkgroups {
