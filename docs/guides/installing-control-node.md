@@ -1,12 +1,12 @@
 # Installing LFMconnect Control Node
 
-Version 0.1 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.2 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 This document takes a control node from the choice of a computer to a server that is installed, protected and watched. It covers a cloud server, a virtual server of your own and a separate physical computer. You should be comfortable with a Linux command line.
 
-**About this version.** It describes release 0.13.1, in which a cluster has one control node. The part about [a second control node](#add-a-second-control-node) needs the next release, which is not out yet. LFMconnect is a test version, so do not use it for real operations. What has been tried in practice is listed in [What has been tested](#what-has-been-tested).
+**About this version.** It describes release 0.14.0, the first in which a cluster can have [a second control node](#add-a-second-control-node). LFMconnect is a test version, so do not use it for real operations. What has been tried in practice is listed in [What has been tested](#what-has-been-tested).
 
 ## In short
 
@@ -176,7 +176,7 @@ Your own servers are often behind address translation (NAT): the router has the 
 | The users' address | `lfmconnect.example.com` | It can stay the same for years, whatever the servers are |
 | The control node's own name | `cn1.lfmconnect.example.com` | It is under the users' address, and has a number for the next ones |
 
-**The control node's name can never change.** It becomes part of every user's identity. In a cluster with several control nodes, the values of `LFM_DOMAINS` and `LFM_NODE_HOST` of the ones that joined cannot change either.
+**The control node's name can never change.** It becomes part of every user's identity. In a cluster with several control nodes, `LFM_DOMAINS` and `LFM_NODE_HOST` cannot change either.
 
 Add an A record for both names, with the public IPv4 address. If the server has IPv6, add AAAA records too. Do not add AAAA records for an address that does not work, because browsers and the certificate service may try it first.
 
@@ -211,7 +211,7 @@ If the server is behind address translation, add one more line under `LFM_NODE_H
 ```
 
 - **Use a name, not a number, in `LFM_NODE_HOST`.** A name can later be pointed to another address.
-- **Choose the version.** `LFM_IMAGE` ends with `latest`, the newest release at the time of the installation. To have a certain one, write for example `v0.13.1` in its place.
+- **Choose the version.** `LFM_IMAGE` ends with `latest`, the newest release at the time of the installation. To have a certain one, write for example `v0.14.0` in its place.
 - **No passwords or tokens in the file.** A cloud provider stores it.
 - **Keep your copy private**, and out of the project's repository. You need it again if you must replace the server.
 
@@ -345,7 +345,7 @@ In the same window, find the newest one-time link:
 sudo journalctl -u lfm-control | grep -o 'http://localhost:8445/.*' | tail -1
 ```
 
-The cluster manager opens the link in a browser on that computer and follows the [cluster manager guide](cluster-manager.md). In releases after 0.13.1, the page first asks what you want to set up: choose **A new cluster**. Do not look at or copy the recovery key. When the setup is complete, the page closes for good.
+The cluster manager opens the link in a browser on that computer and follows the [cluster manager guide](cluster-manager.md). The page first asks what you want to set up: choose **A new cluster**. Release 0.13.1 and older ones do not ask. Do not look at or copy the recovery key. When the setup is complete, the page closes for good.
 
 ### 4. Check it from outside
 
@@ -617,7 +617,7 @@ If you think that somebody has broken in, stop the server, keep its disk and tel
 
 ## Add a second control node
 
-**This needs the release after 0.13.1 on both servers.** That release is not out yet. In 0.13.1, a second installation is a cluster of its own.
+**This needs release 0.14.0 or newer on both servers.** In older releases, a second installation is a cluster of its own.
 
 With two control nodes, radio traffic goes on when one of them stops. Web pages, phones and radio nodes know both, and move to the other one by themselves. A call that is going on ends, and the user presses again.
 
@@ -641,15 +641,16 @@ The settings are its own:
 
 ### Prepare the main control node
 
-1. **Make a backup** with `sudo lfm-backup`, and copy it away from the server. Once the first passkey or join code has been made, the main control node cannot go back to release 0.13.1.
-2. **Update it** to the new release, with the release's number in place of `VERSION`:
+1. **Make a backup** with `sudo lfm-backup`, and copy it away from the server. Once the first passkey or join code has been made, the main control node cannot go back to release 0.13.1 or older.
+2. **Update it** to release 0.14.0 or a newer one:
 
 ```sh
-sudo lfm-update VERSION
+sudo lfm-update 0.14.0
 ```
 
-3. **The cluster manager adds a passkey** in **Management**, under **Your passkeys**, with **Add a passkey**. It can be in a phone, a computer or a security key. Add two, in case one is lost.
-4. The cluster manager signs out, and signs in again with **Sign in with a passkey**. From now on, management opens only with a passkey.
+3. **Check `LFM_DOMAINS` and `LFM_NODE_HOST`** in `/etc/lfmconnect/control.env`. Later they cannot be changed here either.
+4. **The cluster manager adds a passkey** in **Management**, under **Your passkeys**, with **Add a passkey**. It can be in a phone, a computer or a security key. Add two, in case one is lost.
+5. The cluster manager signs out, and signs in again with **Sign in with a passkey**. From now on, management opens only with a passkey.
 
 ### Install the new server
 

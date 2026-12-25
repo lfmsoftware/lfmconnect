@@ -15,7 +15,7 @@ only planned.
 
 To set up a new server from the beginning, with its network, SSH and monitoring, read
 [Installing LFMconnect Control Node](installing-control-node.md)
-([PDF](<pdf/Installing LFMconnect Control Node v0.1.pdf>)).
+([PDF](<pdf/Installing LFMconnect Control Node v0.2.pdf>)).
 
 For the first time a card or a radio is connected, there is also
 [First test with a real radio](../first-radio-test.md)
