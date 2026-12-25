@@ -1,3 +1,5 @@
+**English** | [Suomi](../fi/guides/installing-control-node.md)
+
 # Installing LFMconnect Control Node
 
 Version 0.1 · 25 December 2026 · Kauto Huopio OH2LFM

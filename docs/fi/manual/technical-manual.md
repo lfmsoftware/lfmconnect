@@ -2,15 +2,15 @@
 
 # LFMconnect: tekninen käsikirja
 
-Versio 0.29 · 25.12.2026 · Kauto Huopio OH2LFM
+Versio 0.31 · 25.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.29. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.31. Englanninkielinen asiakirja on ensisijainen.*
 
 LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksesta. Ohjaussolmu (`lfm-control`) kirjaa ihmiset sisään, päättää, kuka saa puhua, ja lähettää äänen eteenpäin. Radiosolmu (`lfm-node`) on yhden tai useamman radion vieressä, ja vain se voi kytkeä niiden lähettimet päälle. Tämä käsikirja selittää, miten ne toimivat sisältä.
 
-**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.13.1. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
+**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.14.0. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Julkaisu 0.14.0 tuo [useat ohjaussolmut](#useita-ohjaussolmuja) ja [pääsyavaimet](#pääsyavaimet). Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
 
 **Kenelle se on.** Niille, jotka kehittävät tai asentavat LFMconnectia tai selvittävät sen vikoja. Arkikäyttöön lue oman roolisi ohje kansiosta `docs/fi/guides`. Suunnittelun perustelut ovat yleissuunnitelmassa kansiossa `docs/fi/design`.
 
@@ -82,19 +82,19 @@ Vaiheen 5 vuoksi ohjaussolmu on käynnistettävä uudelleen, jos tietokone saa u
 
 | Säilyy | Katoaa |
 | --- | --- |
-| Asetukset, tapahtumaloki, kirjautumiset, avaimet, verkkovarmenteet | Tieto siitä, kuka puhuu, kunkin päätteen sijainti tai tehtävä (päätteet lähettävät sen uudelleen), epäonnistuneiden kirjautumisten laskurit, luettelo jo käytetyistä kertakoodeista, vahvistamattomat todennussovelluksen salaisuudet |
+| Asetukset, tapahtumaloki, kirjautumiset, avaimet, verkkovarmenteet | Tieto siitä, kuka puhuu, kunkin päätteen sijainti tai tehtävä (päätteet lähettävät sen uudelleen), epäonnistuneiden kirjautumisten laskurit, luettelo jo käytetyistä kertakoodeista, vahvistamattomat todennussovelluksen salaisuudet, ohjaussolmun liittymiskoodi |
 
 ## Avaimet ja varmenteet
 
 | Avain tai varmenne | Säilytyspaikka | Kesto | Käyttö |
 | --- | --- | --- | --- |
-| Ohjaussolmun avain (Ed25519) | `control.key` | Ei pääty | Allekirjoittaa muutoslokin ja on varmenteen myöntäjän avain |
+| Ohjaussolmun avain (Ed25519) | `control.key` | Ei pääty | Allekirjoittaa muutoslokin ja [jatkoluvat](#miten-sivut-ja-puhelimet-siirtyvät) ja on varmenteen myöntäjän avain |
 | Klusterin varmenteen myöntäjä (CA) | `ca.pem` | 20 vuotta | Allekirjoittaa radiosolmujen varmenteet ja radiosolmuportin varmenteen |
 | Radiosolmuportin varmenne (Ed25519) | Vain muistissa | 90 päivää. Vaihdetaan 45 päivän jälkeen ja jokaisella käynnistyksellä | Osoittaa radiosolmuille, että tämä on niiden klusteri |
 | Radiosolmun avain ja varmenne (Ed25519) | `node.json` solmussa | 2 vuotta, uusimista ei vielä ole | Osoittaa ohjaussolmulle, mikä radio on kyseessä |
 | Verkkovarmenne | `certificates/` | Let's Encryptin määräämä | HTTPS selaimille ja puhelimille |
 | Pääpalautusavain (Ed25519) | Paperilla, 3 osassa | Ei pääty | Siirtää pääohjaussolmun roolin. Ohjaussolmulla on vain julkinen puolisko |
-| Pääsyavaimet (tavallisesti ECDSA P-256) | Käyttäjän puhelimessa, tietokoneessa tai fyysisessä turva-avaimessa | Kunnes poistetaan | Kirjaavat sisään ja hyväksyvät ohjaussolmuja. Ohjaussolmulla on vain julkinen puolisko |
+| Pääsyavaimet (tavallisesti ECDSA P-256) | Käyttäjän puhelimessa, tietokoneessa tai fyysisessä suojausavaimessa | Kunnes poistetaan | Kirjaavat sisään ja hyväksyvät ohjaussolmuja. Ohjaussolmulla on vain julkinen puolisko |
 
 - **Kaksi erillistä luottamuksen maailmaa.** Verkko-osoite käyttää julkista varmennetta. Radiosolmuportti käyttää vain klusterin omaa CA:ta, ja sen varmenteessa on aina nimi `control.lfmconnect.internal`. Siksi radiosolmu ei välitä ohjaussolmun DNS-nimestä tai osoitteesta, eikä mikään julkinen varmenne voi esiintyä klusterina.
 - **Jokaisella ohjaussolmulla on oma CA** ja avain. Ne kaikki ovat asetuksissa, joten radiosolmu ja ohjaussolmu voivat tarkistaa minkä tahansa klusterin jäsenen. Varmenteen on oltava sen ohjaussolmun myöntäjältä, jonka se nimeää, joten mikään ohjaussolmu ei voi esiintyä toisena.
@@ -128,7 +128,7 @@ Mitään ei tallenneta ennen kuin vaihe 3 on onnistunut. Sitten klusteri ja sen 
 
 Kansion oikeudet ovat 0700 ja tiedostojen 0600. Cloud-initillä asennetulla palvelimella kansio on `/var/lib/lfmconnect`, jonka kontti näkee nimellä `/data`. Vain yksi prosessi voi pitää tietokantaa auki.
 
-Tietokannassa on kolme osaa: `events` (muutosloki), `audit` (tapahtumaloki) ja `sessions` (kirjautumiset).
+Tietokannassa on kuusi osaa: `events` (muutosloki), `audit` (tapahtumaloki), `sessions` (kirjautumiset), `cluster` (ensimmäisen muutoksen allekirjoittanut avain), `blocked` (vain tässä ohjaussolmussa käytöstä poistetut käyttäjät) ja `ended` (päättyneet kirjautumiset, jotka muidenkin ohjaussolmujen on lopetettava).
 
 ### Muutosloki
 
@@ -205,11 +205,11 @@ Jokaisella ohjaussolmulla on oma tapahtumaloki siitä, mitä siinä tapahtui. Lo
 
 ### Pääsyavaimet
 
-Pääsyavain on avainpari puhelimessa, tietokoneessa tai fyysisessä turva-avaimessa (WebAuthn). Selain käyttää sitä vain oikeassa verkko-osoitteessa, joten väärä sivu ei voi saada siltä käyttökelpoista vastausta.
+Pääsyavain on avainpari puhelimessa, tietokoneessa tai fyysisessä suojausavaimessa (WebAuthn). Selain käyttää sitä vain oikeassa verkko-osoitteessa, joten väärä sivu ei voi saada siltä käyttökelpoista vastausta.
 
 - **Kenellä se voi olla.** Käyttäjät, joilla on hallintaoikeuksia, lisäävät pääsyavaimia **Hallinta**-sivun kohdassa **Pääsyavaimesi**. Ensimmäinen vaatii myös kertakoodin ja seuraavat kirjautumisen pääsyavaimella.
 - **Mitä se muuttaa.** `POST /api/passkey/login` kirjaa sisään pelkällä pääsyavaimella, koska avain kysyy PIN-koodin, sormenjäljen tai vastaavan. Kun käyttäjällä on pääsyavain, hänen hallintapyyntönsä hyväksytään vain kirjautumisesta, jossa sitä käytettiin. Salasanalla ja kertakoodilla hän pääsee edelleen sisään päivystäjänä.
-- **Milloin se vaaditaan.** Klusterin pääkäyttäjä tarvitsee pääsyavaimen ohjaussolmujen lisäämiseen ja poistamiseen. Kun ohjaussolmuja on useita, pääkäyttäjä ei voi poistaa viimeistä pääsyavaintaan.
+- **Milloin se vaaditaan.** Klusterin pääkäyttäjä tarvitsee pääsyavaimen ohjaussolmujen lisäämiseen ja poistamiseen. Kun ohjaussolmuja on useita, klusterin pääkäyttäjä ei voi poistaa viimeistä pääsyavaintaan.
 - **Verkkotunnus.** Pääsyavaimet kuuluvat siihen nimeen, joka on ensimmäisenä asetuksessa `LFM_DOMAINS` siinä ohjaussolmussa, jossa ensimmäinen pääsyavain tehtiin. Ne toimivat sillä nimellä ja sen alla olevilla nimillä. Jos ensimmäinen ohjaussolmu on `lfmconnect.example.com`, anna toiselle nimeksi `cn2.lfmconnect.example.com`. Jos ohjaussolmun nimi ei liity siihen, pääsyavaimet eivät toimi siinä.
 - **Tarkistukset.** Ohjaussolmu tarkistaa haasteen, sivun osoitteen, sen, että käyttäjä on varmennettu, ja allekirjoituksen. Haaste toimii 5 minuuttia. Laitteelta ei pyydetä todistusta sen alkuperästä, joten sen merkkiä ei tiedetä.
 - **Kaikki pääsyavaimet kadonneet.** Pysäytä pääohjaussolmu ja aja kerran `lfm-control -reset-passkeys HANDLE` samalla datakansiolla ja nimellä. Käyttäjä pääsee sitten hallintaan salasanalla ja kertakoodilla ja voi lisätä uusia.
@@ -360,7 +360,7 @@ Ohjaussolmu lähettää luettelon jokaiselle radiosolmulle, joka tallentaa sen t
 
 ### Klusterin päivittäminen
 
-Päivitä ensin muut ohjaussolmut ja viimeiseksi pääohjaussolmu. Ohjaussolmu, joka ei tunne uutta muutoslajia, lopettaa kopioinnin, kertoo siitä hallintasivullaan ja välittää edelleen liikennettä.
+Päivitä ensin muut ohjaussolmut ja viimeiseksi pääohjaussolmu. Ohjaussolmu, joka ei tunne uutta muutoslajia, lopettaa kopioinnin ja kertoo siitä hallintasivullaan. Kunnes se päivitetään, sillä ei ole yhteyttä muihin, ja se toimii [kuten katkon aikana](#ohjaussolmujen-välinen-yhteys).
 
 ## Jatkuva yhteys
 
@@ -923,7 +923,7 @@ Jokainen asetus toimii ympäristömuuttujana tai valitsimena. Valitsin menee muu
 | Ei ole | `-reset-passkeys` | | Poistaa kaikki sen käyttäjän [pääsyavaimet](#pääsyavaimet), jolla on tämä käyttäjätunnus, ja pysähtyy. Vain pääohjaussolmussa, kun se on pysäytetty |
 | Ei ole | `-version` | | Tulostaa version, tekijänoikeuden ja lisenssin ja pysähtyy |
 
-Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.13.1`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
+Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.14.0`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
 
 ### Radiosolmun asetukset
 
