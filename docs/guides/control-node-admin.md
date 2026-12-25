@@ -2,7 +2,7 @@
 
 # LFMconnect: control node admin guide
 
-Version 0.24 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.25 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -12,7 +12,7 @@ A control node admin, also called the core node admin, installs and looks after 
 
 ## What the role covers
 
-A control node signs users in, connects the talkgroups' audio and links the radio nodes. A cluster can have [several control nodes](#add-another-control-node), so that traffic goes on when one fails. They came in the first release after 0.13.1.
+A control node signs users in, connects the talkgroups' audio and links the radio nodes. A cluster can have [several control nodes](#add-another-control-node), so that traffic goes on when one fails. They came in release 0.14.0.
 
 | You do | You do not |
 | --- | --- |
@@ -150,7 +150,7 @@ A second control node keeps the traffic going when the first one fails. Put it i
 
 **Before you start:**
 
-- Update the first control node to a release after 0.13.1, and check `LFM_DOMAINS` and `LFM_NODE_HOST` on it. Later they cannot be changed.
+- Update the first control node to release 0.14.0 or newer, and check `LFM_DOMAINS` and `LFM_NODE_HOST` on it. Later they cannot be changed.
 - Make a backup of it and copy it away from the server. **After the first passkey or join code, you cannot go back to release 0.13.1 or older.**
 - Ask the cluster manager to add two passkeys.
 
@@ -374,7 +374,7 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 
 **You cannot always go back to an older release.** The way back is then the backup from before the update.
 
-- **The first release after 0.13.1** brings passkeys and several control nodes. After the first passkey or join code, the control node cannot go back to 0.13.1 or older.
+- **Release 0.14.0** brings passkeys and several control nodes. After the first passkey or join code, the control node cannot go back to 0.13.1 or older.
 - **Release 0.10.0** lets every user have an authenticator app. Once somebody other than the first cluster manager has set one up, the control node cannot go back to 0.9.0 or older. Those releases also do not know the rule that a user must have one.
 - **Release 0.5.1** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
 - **Release 0.4.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.

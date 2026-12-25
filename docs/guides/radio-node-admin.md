@@ -2,7 +2,7 @@
 
 # LFMconnect: radio node admin guide
 
-Version 0.18 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.19 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -10,7 +10,7 @@ A radio node is a small computer next to one or more radios. It connects them to
 
 **About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. The Raspberry Pi Zero 2 W and Wi-Fi have been tried only in an emulator, not with a real Zero 2 W or a real Wi-Fi network. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes the first release after 0.13.1. Releases 0.13.0 and 0.13.1 do not go on to [another control node](#several-control-nodes). Releases 0.11.0 and 0.12.0 also do not have the limit of 20 minutes for [all transmissions together](#how-a-radio-node-works). Releases 0.8.0 to 0.10.0 also do not have Wi-Fi or support for the Raspberry Pi Zero 2 W. Otherwise they work in the same way. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection) either. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes release 0.14.0. Releases 0.13.0 and 0.13.1 do not go on to [another control node](#several-control-nodes). Releases 0.11.0 and 0.12.0 also do not have the limit of 20 minutes for [all transmissions together](#how-a-radio-node-works). Releases 0.8.0 to 0.10.0 also do not have Wi-Fi or support for the Raspberry Pi Zero 2 W. Otherwise they work in the same way. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection) either. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
@@ -170,7 +170,7 @@ If the cluster has several control nodes, a radio node gets a list of them all. 
 - **It first stops transmitting.** A call that is going on ends.
 - **It stays on the new one** until that one fails too.
 - **Management shows where it is,** for example **Online, connected to cn2.lfmconnect.example.com**. Readings, the test transmission and **Save a report** work only on that control node. Open its web address to use them. Settings are changed only on the main control node.
-- **The node needs a release after 0.13.1.** Nodes that were installed from an image update themselves. Update the others by hand.
+- **The node needs release 0.14.0 or newer.** Nodes that were installed from an image update themselves. Update the others by hand.
 
 This has been tested on one computer, not yet with real radios or servers.
 

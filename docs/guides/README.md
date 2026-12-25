@@ -7,11 +7,11 @@ only planned.
 
 | Guide | For | A4 document |
 | --- | --- | --- |
-| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on an Android phone | [PDF](<pdf/LFMconnect dispatcher guide v0.28.pdf>) |
-| [Cluster manager](cluster-manager.md) | Creating the cluster, users and rights | [PDF](<pdf/LFMconnect cluster manager guide v0.19.pdf>) |
+| [Dispatcher](dispatcher.md) | Listening, talking and changing channels, in a browser or on an Android phone | [PDF](<pdf/LFMconnect dispatcher guide v0.29.pdf>) |
+| [Cluster manager](cluster-manager.md) | Creating the cluster, users and rights | [PDF](<pdf/LFMconnect cluster manager guide v0.20.pdf>) |
 | [Talkgroup admin](talkgroup-admin.md) | Planning talkgroups and who may use them | [PDF](<pdf/LFMconnect talkgroup admin guide v0.7.pdf>) |
-| [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes | [PDF](<pdf/LFMconnect control node admin guide v0.24.pdf>) |
-| [Radio node admin](radio-node-admin.md) | Adding, installing and replacing radio nodes | [PDF](<pdf/LFMconnect radio node admin guide v0.18.pdf>) |
+| [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes | [PDF](<pdf/LFMconnect control node admin guide v0.25.pdf>) |
+| [Radio node admin](radio-node-admin.md) | Adding, installing and replacing radio nodes | [PDF](<pdf/LFMconnect radio node admin guide v0.19.pdf>) |
 
 To set up a new server from the beginning, with its network, SSH and monitoring, read
 [Installing LFMconnect Control Node](installing-control-node.md)
