@@ -2,15 +2,15 @@
 
 # LFMconnect: cluster manager guide
 
-Version 0.18 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.19 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A cluster manager, also called the cluster master, has the highest authority in LFMconnect. You create the cluster, guard its recovery key, and decide who gets access.
 
-**About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so.
+**About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so. Several control nodes have been tried together only on one computer, not on real servers.
 
-**Which release.** The guide describes release 0.10.0. In release 0.9.0 and older ones, only you, the first cluster manager, can have an authenticator app. Otherwise releases 0.6.0 to 0.9.0 work in the same way. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
+**Which release.** The guide describes the first release after 0.13.1. Releases 0.10.0 to 0.13.1 do not have [passkeys](#protect-management-with-passkeys) or [several control nodes](#use-several-control-nodes), but otherwise they work in the same way. In release 0.9.0 and older ones, only you, the first cluster manager, can also have an authenticator app. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -39,7 +39,7 @@ Do all the steps in one sitting. Nothing is saved until the last one succeeds.
 
 ### 1. Cluster and first cluster manager
 
-1. Open the setup link.
+1. Open the setup link and choose **A new cluster**.
 2. Type a name for the cluster, for example the name of your organisation.
 3. Fill in your own details. Other dispatchers will see your **cluster handle** when you talk.
 4. Tick the network types you will use yourself. You can change this later with **Change access**.
@@ -47,7 +47,7 @@ Do all the steps in one sitting. Nothing is saved until the last one succeeds.
 
 ### 2. Master recovery key
 
-The recovery key is meant to save the cluster if every cluster manager loses access. It comes in three parts, and any two of them make the key. It is shown only once.
+The recovery key saves the cluster if its main control node is lost for good. See [If the main control node is lost](#if-the-main-control-node-is-lost). It comes in three parts, and any two of them make the key. It is shown only once.
 
 ![The recovery key page with three example parts](images/setup-recovery-key.png)
 
@@ -60,7 +60,7 @@ The recovery key is meant to save the cluster if every cluster manager loses acc
 
 1. Type any two parts from your saved copy.
 2. Scan the QR code with your authenticator app.
-3. Also write down the text key shown under the QR code, and store it as safely as the recovery key. **It is your only way back in if you lose the phone**, because the test version cannot yet use the recovery key.
+3. Also write down the text key shown under the QR code, and store it as safely as the recovery key. **It is your only way back in if you lose the phone**, until you have added [passkeys](#protect-management-with-passkeys). The recovery key does not help you to sign in.
 4. Type the one-time code from the app and choose **Activate the cluster**.
 
 Then put the three recovery key parts in three different places. Tell someone you trust where they are.
@@ -72,6 +72,26 @@ Then put the three recovery key parts in three different places. Tell someone yo
 3. Choose **Start listening**, then **Management**.
 
 Each code works once. If you have just used one, wait for the next.
+
+When you have a passkey, you can choose **Sign in with a passkey** instead and leave the other fields empty.
+
+## Protect management with passkeys
+
+A passkey is stored in your phone, computer or security key, and opens with your fingerprint, face or PIN. A false web page cannot copy it. You need one before you can add a control node.
+
+**After your first passkey, Management opens only with a passkey.** Your password and one-time code still let you listen and talk.
+
+1. **Ask the control node admin first.** They must check the cluster's web address and make a backup, because the control node cannot go back to release 0.13.1 or older after the first passkey.
+2. Open the cluster's main web address, for example `https://lfmconnect.example.com`. The passkeys belong to that name and to names below it.
+3. Under **Management**, find **Your passkeys**. Type a name for the device and a new one-time code, and choose **Add a passkey**.
+4. Follow the instructions of your browser or device. Then choose **Use your passkey** to open the page again.
+5. **Add a second passkey on another device,** for example a security key that you keep in a safe place. Then you still get in if you lose one.
+
+![Your passkeys](images/passkeys.png)
+
+If you lose a device, sign in with the other passkey and choose **Remove** beside the lost one. While there are several control nodes, you cannot remove your last passkey.
+
+**If you lose all your passkeys,** ask the control node admin to remove them on the server. You then open Management with your password and one-time code, and add new ones.
 
 ## Add a talkgroup
 
@@ -202,6 +222,8 @@ Sign-ins in a browser end by themselves after 12 hours. In the Android app, ordi
 
 The person is signed out at once. Do this as soon as someone leaves. **Enable** gives the access back, and the person must sign in again. You cannot disable yourself.
 
+With several control nodes, you can do this on any of them. See [What you can do on each control node](#what-you-can-do-on-each-control-node).
+
 ## See what has happened
 
 **Latest events**, at the bottom of the management page, shows the 100 newest events: sign-ins, failed sign-ins, who talked, channel changes and management changes. Choose **Refresh** to update the page. Look at it regularly, and check any failed sign-ins you do not recognise.
@@ -209,6 +231,67 @@ The person is signed out at once. Do this as soon as someone leaves. **Enable** 
 **"Right password, wrong one-time code"** can mean that somebody else knows the password. Ask the user. If it was not them, [send them a new invitation](#help-someone-who-cannot-sign-in), so that they choose a new password and set up the app again.
 
 ![The latest events table](images/events.png)
+
+## Use several control nodes
+
+With several control nodes, the traffic goes on when one of them fails. **One is the main control node, and users, rights, talkgroups and radios are changed only there.** The others keep a copy and carry traffic.
+
+The web page, the Android app and the radio nodes go on to another control node by themselves, within seconds. A call that is going on ends, and the user must press again. If the network between the control nodes breaks, each side goes on with the users and radios that it can reach. A user hears a radio only if both are on the same side.
+
+### Add a control node
+
+You need a passkey, and the control node admin must have installed the new server. Do this together, for example on the phone.
+
+1. On the main control node, open **Management** and find **Control nodes**.
+2. Choose **Make a join code**, and send the code to the control node admin in a way that others cannot read. It works for one control node, for 1 hour.
+3. The admin opens the setup page of the new server, chooses **Another control node for a cluster**, pastes the code and chooses **Ask to join**.
+4. Your page now says that the new control node wants to join. **Compare the fingerprint** with the one that the admin sees. Ask them to read it aloud.
+5. Also check the name and the two addresses. They cannot be changed later.
+6. If everything matches, choose **Approve with your passkey**. If anything differs, choose **Cancel the join code** and find out why.
+
+![The setup page of the new control node, and the management page](images/control-node-approve.png)
+
+*Left: what the admin sees on the new server. Right: what you see. The fingerprint is only an example.*
+
+**The new control node gets everything,** also the protected passwords and the keys of the authenticator apps. Approve only a server that is looked after as well as the first one.
+
+Open pages ask the dispatchers to reload, so that they can use the new control node too. Tell the dispatchers its web address as well. They need it if they are not signed in when the first one fails.
+
+![The table of control nodes](images/control-nodes.png)
+
+### What you can do on each control node
+
+| Task | Main control node | The others |
+| --- | --- | --- |
+| Change users, rights, talkgroups, radios and passkeys | Yes | No, only see them |
+| Disable a user | Yes | Yes. It works there at once, and everywhere when the main one hears of it |
+| End a sign-in | Yes | Yes |
+
+On the others, the management page names the main one and has a link to it. A user whom you have disabled there shows as **Blocked here** until the main control node knows about it. You cannot disable a cluster manager in this way.
+
+To manage on another control node, open its own web address and sign in there with your passkey. If your page has moved there by itself, **Management** is hidden.
+
+### If the main control node is lost
+
+Traffic goes on without it, but you cannot change anything. If it comes back soon, do nothing. **Go on only if it is gone for good, or for longer than you can wait.** Changes that had not reached the other control node are lost.
+
+1. Fetch two of the three parts of the recovery key.
+2. Open the web address of another control node, for example `https://cn2.lfmconnect.example.com`. Sign in with your passkey and open **Management**.
+3. Under **Control nodes**, choose **Make this the main control node**.
+4. Type the two parts and choose **Take over**. The parts stay in your browser.
+
+![Making another control node the main one](images/take-over.png)
+
+If the old one comes back, it follows the new main one by itself. Put the parts of the key back in their places.
+
+**Practise this once before you need it,** at a quiet time and together with the control node admin.
+
+### Remove a control node
+
+1. On the main control node, find it under **Control nodes** and choose **Remove**.
+2. Choose the button again, and use your passkey.
+
+This is for good. The main control node cannot be removed. A removed server can join again only with a new name and an empty data folder.
 
 ## Pass on the warning about the GitHub token
 
@@ -231,32 +314,17 @@ Names, email addresses and phone numbers are personal data. Collect only what LF
 | The setup link is not valid | The control node makes a new link each time it starts. Ask the control node admin for the newest one |
 | "These parts do not make the recovery key" | Check your copy letter by letter. Make sure you typed two different parts |
 | "The one-time code is wrong" | Set your phone's clock to automatic time, then wait for a new code |
-| You lost both your phone and the saved text key | Nobody can manage the cluster in the test version. It has to be created again |
-| You lost your phone | Add the saved text key to an authenticator app on another phone |
+| You lost your phone | Add the saved text key to an authenticator app on another phone. If the phone also had a passkey, remove it with your other passkey |
+| You lost both your phone and the saved text key | Sign in with your passkey. If you have no passkey either, nobody can manage the cluster in the test version, and it has to be created again |
+| You lost all your passkeys | Ask the control node admin to remove them on the server. See [Protect management with passkeys](#protect-management-with-passkeys) |
+| "Passkeys do not work at this address" | Open the cluster's main web address, or that of another control node, by its own name |
+| "Changes are made on the main control node" | Open the main one with the link in the message |
 | Your account may be in someone else's hands | Ask the control node admin to stop the control node at once |
 
-## Planned: more managers and stronger sign-in
+## Planned: more managers
 
-- **Passkeys.** Cluster managers will sign in and approve changes with a passkey or a hardware security key. This must be in place before a second control node can join.
 - **Several cluster managers.** At least two are recommended. You will also appoint the other admins and give each right separately.
-- **Using the recovery key.** Two parts will let you recover a cluster that has lost its managers.
-
-## Planned: approve a control node
-
-A control node will join only when a cluster manager approves it. The proposed steps are:
-
-1. The control node admin installs the new node and reads its fingerprint, a short code that identifies it, from its own screen.
-2. You create a join code in LFMconnect. It works once, for about 15 minutes.
-3. The new node uses the code. You compare the fingerprint on your screen with the one the admin reads to you.
-4. If they match, you approve with your passkey. If they do not, refuse and find out why.
-
-## Planned: when the control nodes lose contact with each other
-
-If the network breaks in two, both sides will keep working with the radios and users they can reach. The proposed rules for managers are:
-
-- You can always lock out an ordinary user at once.
-- New users and rights given on the smaller side are temporary, until a cluster manager on the larger side approves them.
-- Changes to cluster managers and control nodes need either more than half of the control nodes, or two cluster managers together.
+- **More uses for the recovery key.** Two parts will let you recover a cluster that has lost its managers.
 
 ## Planned: master sysops and emergencies
 
