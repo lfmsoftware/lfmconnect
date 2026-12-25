@@ -35,6 +35,8 @@ type Identity struct {
 	Key         string `json:"key"`
 	Certificate []byte `json:"certificate"`
 	CA          []byte `json:"ca"`
+	// Controls lists the cluster's control nodes, if one of them has told it.
+	Controls []link.ControlAddress `json:"controls,omitempty"`
 }
 
 // LoadIdentity reads the identity saved by Enrol.
@@ -78,12 +80,13 @@ func writeFile(path string, b []byte) error {
 	return os.Rename(tmp, path)
 }
 
-func (id *Identity) tlsConfig() (*tls.Config, error) {
+// tlsConfig is for connecting to the control node with this CA.
+func (id *Identity) tlsConfig(controlCA []byte) (*tls.Config, error) {
 	key, err := link.ParseKey([]byte(id.Key))
 	if err != nil {
 		return nil, fmt.Errorf("reading the node's key: %w", err)
 	}
-	ca, err := x509.ParseCertificate(id.CA)
+	ca, err := x509.ParseCertificate(controlCA)
 	if err != nil {
 		return nil, fmt.Errorf("reading the cluster's certificate: %w", err)
 	}

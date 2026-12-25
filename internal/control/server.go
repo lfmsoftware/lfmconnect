@@ -369,6 +369,10 @@ func (s *Server) nudgeBrowsers() {
 		b.nudge()
 	}
 	s.mu.Unlock()
+	s.nudgeOthers()
+}
+
+func (s *Server) nudgeOthers() {
 	for _, l := range s.cluster.list() {
 		poke(l.wake)
 	}

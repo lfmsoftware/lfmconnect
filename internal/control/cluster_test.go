@@ -827,3 +827,39 @@ func TestASignInEndsOnEveryControlNode(t *testing.T) {
 		t.Error("a pass works after the password was changed")
 	}
 }
+
+// A radio node goes on to another control node when its own is gone, and its
+// radio works there. It never transmits for two control nodes.
+func TestARadioNodeMovesToAnotherControlNode(t *testing.T) {
+	t.Parallel()
+	c := startTwo(t)
+	hw := startComputer(t, c.main, "r1", time.Minute)
+	c.main.change(t, store.Change{AddRadio: &store.Radio{
+		ID: "r1", Name: "r1", Network: store.NetworkRHA68, Talkgroup: "tg", Node: "r1", Interface: onCard("a"),
+	}})
+	c.main.waitRadio(t, "r1")
+	c.waitUp(t)
+	joinUser(t, c.main, "user:boss:1")
+	joinUser(t, c.other, "user:mia:1")
+	eventually(t, "the node has the list", func() bool {
+		c.main.mu.Lock()
+		defer c.main.mu.Unlock()
+		return c.main.nodes["r1"] != nil && c.main.nodes["r1"].snapshot().Roams
+	})
+	time.Sleep(300 * time.Millisecond)
+	stop := talk(t, c.main, "user:boss:1")
+	sim := hw.sim("a")
+	eventually(t, "the radio transmits", sim.PTT)
+	c.stopMain()
+	eventually(t, "the radio stops", func() bool { return !sim.PTT() })
+	stop()
+	eventuallyIn(t, 15*time.Second, "the radio is on the other control node", func() bool {
+		_, status, ok := c.other.radioStatus("r1")
+		return ok && status.DeviceOK
+	})
+	stop = talk(t, c.other, "user:mia:1")
+	eventually(t, "the radio transmits for the other control node", hw.sim("a").PTT)
+	stop()
+	c.other.hub.Release("tg", "user:mia:1")
+	eventually(t, "the radio stops again", func() bool { return !hw.sim("a").PTT() })
+}

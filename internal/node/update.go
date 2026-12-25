@@ -43,9 +43,8 @@ type Updater struct {
 	Platform  string
 	Inbox     string
 	StateFile string
-	// Address and Client reach the control node.
-	Address string
-	Client  *http.Client
+	// Source returns the control node to download from.
+	Source func() (address string, client *http.Client)
 	// Busy reports whether any radio transmits or receives.
 	Busy func() bool
 	Log  *slog.Logger
@@ -210,13 +209,14 @@ func (u *Updater) fetch(ctx context.Context, o link.UpdateOffer) error {
 }
 
 func (u *Updater) download(ctx context.Context, f *os.File, have int64, o link.UpdateOffer) error {
+	address, client := u.Source()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet,
-		"https://"+u.Address+link.UpdatePath+"?platform="+u.Platform+"&version="+o.Version, nil)
+		"https://"+address+link.UpdatePath+"?platform="+u.Platform+"&version="+o.Version, nil)
 	if err != nil {
 		return err
 	}
 	req.Header.Set("Range", fmt.Sprintf("bytes=%d-", have))
-	res, err := u.Client.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
 		return err
 	}

@@ -114,8 +114,13 @@ func (s *Server) serveNodeSetup(w http.ResponseWriter, r *http.Request) {
 			l.report = nil
 		}
 		st.Report = ""
+		roams := st.Roams && !l.state.Roams
 		l.state = st
 		l.mu.Unlock()
+		if roams {
+			l.nudge() // now it can have the list of control nodes
+		}
+		s.nudgeOthers()
 	}
 	s.mu.Lock()
 	if s.nodes[nodeID] == l {
@@ -125,7 +130,17 @@ func (s *Server) serveNodeSetup(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) writeSetup(ctx context.Context, conn *websocket.Conn, nodeID string, l *nodeLink) error {
-	for m := (link.NodeSetup{Radios: nodeSetup(s.store.State(), nodeID)}); ; {
+	setup := func() link.NodeSetup {
+		st := s.store.State()
+		m := link.NodeSetup{Radios: nodeSetup(st, nodeID)}
+		if l.snapshot().Roams {
+			for _, n := range st.Members() {
+				m.Controls = append(m.Controls, link.ControlAddress{Name: n.Name, Address: n.Address, CA: n.CA})
+			}
+		}
+		return m
+	}
+	for m := setup(); ; {
 		b, err := json.Marshal(m)
 		if err != nil {
 			return err
@@ -140,7 +155,7 @@ func (s *Server) writeSetup(ctx context.Context, conn *websocket.Conn, nodeID st
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-l.changed:
-			m = link.NodeSetup{Radios: nodeSetup(s.store.State(), nodeID)}
+			m = setup()
 		case m = <-l.ask:
 		}
 	}

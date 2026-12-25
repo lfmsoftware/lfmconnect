@@ -4,6 +4,9 @@
 package node
 
 import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
 	"log/slog"
 	"slices"
 	"sync"
@@ -40,7 +43,7 @@ func setup(id, card, profile string) link.RadioSetup {
 
 func newTestManager(t *testing.T, dir string, hw Hardware) *Manager {
 	t.Helper()
-	m, err := NewManager(&Identity{}, dir, hw, time.Minute, slog.New(slog.DiscardHandler))
+	m, err := NewManager(testIdentity(t), dir, hw, time.Minute, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +124,7 @@ func TestACardThatHangsOnTheAirIsNoticed(t *testing.T) {
 	sim := radio.NewSim(radio.SimOptions{})
 	defer func() { _ = sim.Close() }()
 	p := hangingPort{sim, make(chan struct{})}
-	a, err := NewAgent(&Identity{}, "r", p, time.Minute, slog.New(slog.DiscardHandler))
+	a, err := NewAgent(testIdentity(t), "r", p, time.Minute, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -146,4 +149,69 @@ func TestACardThatHangsOnTheAirIsNoticed(t *testing.T) {
 		t.Error("the state hides that the card hangs")
 	}
 	close(p.hang)
+}
+
+// testIdentity has a key and certificates that work, but no control node.
+func testIdentity(t *testing.T) *Identity {
+	t.Helper()
+	pub, key, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmpl := &x509.Certificate{SerialNumber: link.Serial(), NotAfter: time.Now().Add(time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, pub, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pem, err := link.EncodeKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &Identity{Address: "127.0.0.1:1", NodeID: "n", Key: string(pem), Certificate: der, CA: der}
+}
+
+// The node tries the control node in use twice before it goes on, and keeps the
+// list through a restart.
+func TestTheNodeGoesRoundTheControlNodes(t *testing.T) {
+	id, dir := testIdentity(t), t.TempDir()
+	home := link.ControlAddress{Name: "one", Address: id.Address, CA: id.CA}
+	other := link.ControlAddress{Name: "two", Address: "127.0.0.1:2", CA: testIdentity(t).CA}
+	u, err := newUplink(id, dir, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func() string { x, _ := u.goal(); return x.Address }
+	for range 3 {
+		u.failed() // there is nowhere to go
+	}
+	if at() != home.Address {
+		t.Fatal("the only control node was given up")
+	}
+	u.connected()
+	u.update([]link.ControlAddress{home, other})
+	_, left := u.goal()
+	u.failed()
+	if at() != home.Address {
+		t.Error("the control node was given up after one failure")
+	}
+	u.failed()
+	select {
+	case <-left:
+	default:
+		t.Error("the radios keep their connections to the old control node")
+	}
+	if at() != other.Address {
+		t.Errorf("using %s", at())
+	}
+	saved, err := LoadIdentity(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, err := newUplink(saved, dir, slog.New(slog.DiscardHandler)); err != nil || len(again.list) != 2 {
+		t.Errorf("the list was not kept: %v", err)
+	}
+	u.update([]link.ControlAddress{home})
+	if at() != home.Address {
+		t.Error("the node stays with a control node that has left the cluster")
+	}
 }
