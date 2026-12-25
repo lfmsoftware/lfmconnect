@@ -2,17 +2,17 @@
 
 # LFMconnect: päivystäjän ohje
 
-Versio 0.25 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.27 · 25.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.25. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.27. Englanninkielinen asiakirja on ensisijainen.*
 
 Päivystäjänä kuuntelet puheryhmiä, puhut niihin ja vaihdat radioiden kanavia. Tarvitset vain tietokoneen, jossa on selain, ja kuulokemikrofonin. Myös Android-puhelin käy liikkuvaksi päivystyspäätteeksi.
 
 **Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Järjestelmää ei ole vielä kokeiltu yhdelläkään oikealla radiolla, joten älä luota siihen tositoiminnassa.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.13.0. Julkaisut 0.10.0–0.12.0 ovat vain englanniksi, mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi myöskään ottaa käyttöön todennussovellusta. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
+**Mikä julkaisu.** Ohje kuvaa julkaisua 0.13.1. Julkaisussa 0.13.0 ja sitä vanhemmissa Android-sovelluksessa ei ole painiketta **Mykistä**, puhepainike pysyy puheryhmien alla, vaikka puhelin on vaakasuorassa, ja puhelimen kääntäminen päättää puheenvuorosi. Julkaisut 0.10.0–0.12.0 ovat vain englanniksi, mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi myöskään ottaa käyttöön todennussovellusta. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
 
 ## Sanoja, joita kohtaat
 
@@ -265,7 +265,7 @@ Tämä on tarkistettu puhelimen kokoisessa selainikkunassa mutta ei vielä oikei
 
 Sovellus on liikkuva päivystyspääte puhelimille, joissa on Android 8 tai uudempi. Puheryhmäsi kuuluvat, vaikka näyttö on pois päältä.
 
-**Sovellus on varhaisessa testivaiheessa.** Sitä on kokeiltu enimmäkseen simuloidulla Android-puhelimella ja vain lyhyesti oikealla. Ei ole tarkistettu, miltä äänimerkit kuulostavat oikeassa puhelimessa. Äänenvoimakkuus, sijainti tai tehtävä ja kertakoodi ovat sovelluksessa, mutta niitä ei ole kokeiltu sielläkään. Älä luota sovellukseen tositoiminnassa.
+**Sovellus on varhaisessa testivaiheessa.** Sitä on kokeiltu enimmäkseen simuloidulla Android-puhelimella ja vain lyhyesti oikealla. Lyhyt äänimerkki, joka kertoo, että voit puhua, on kuultu oikeassa puhelimessa. Muita äänimerkkejä ei ole tarkistettu siinä. Äänenvoimakkuus, sijainti tai tehtävä ja kertakoodi ovat sovelluksessa, mutta niitä ei ole kokeiltu sielläkään. Älä luota sovellukseen tositoiminnassa.
 
 **Asenna sovellus**
 
@@ -288,7 +288,7 @@ Jos sovellus näyttää otsikon **Tuntematon varmenne**, valitse **Peruuta** ja 
 
 ![Android-sovellus](images/android-app.png)
 
-*Vasemmalla: vastaanotetaan radiota Satama puheryhmässä Pelastus 2. Oikealla: sinä puhut puheryhmään Pelastus 1, ja aikaa on jäljellä 18 sekuntia. Jos **Lukittuva puhepainike** on käytössä, painikkeessa lukee **Paina ja puhu**.*
+*Vasemmalla: vastaanotetaan radiota Satama puheryhmässä Pelastus 2. Oikealla: sinä puhut puheryhmään Pelastus 1, ja aikaa on jäljellä 18 sekuntia. Jos **Lukittuva puhepainike** on käytössä, painikkeessa lukee **Paina ja puhu**. Kuvat ovat vanhemmasta julkaisusta, joten niissä ei ole painiketta **Mykistä**.*
 
 1. Valitse puheryhmä napauttamalla sen paneelia. Ryhmän nimi näkyy suuren painikkeen yläpuolella.
 2. Pidä pohjassa painiketta **Pidä pohjassa ja puhu**. Odota lyhyttä ääntä ja tekstiä **Puhu nyt** ja puhu vasta sitten. Painike näyttää jäljellä olevan ajan.
@@ -297,6 +297,10 @@ Jos sovellus näyttää otsikon **Tuntematon varmenne**, valitse **Peruuta** ja 
 Kaksi lyhyttä ääntä varoittaa 10 sekuntia ennen kuin aika loppuu tai lähempänä loppua, jos raja on alle 30 sekuntia. Kaksi matalaa ääntä tarkoittaa, että kukaan ei kuule sinua. Äänimerkkien voimakkuus on puhelimen median äänenvoimakkuus.
 
 Napauta **Anna sijaintisi tai tehtäväsi**, jos haluat kertoa muille, missä olet tai mitä teet.
+
+Säädä kunkin puheryhmän voimakkuus liukusäätimellä **Äänenvoimakkuus** tai hiljennä ryhmä painikkeella **Mykistä**. Painike muuttuu keltaiseksi ja siinä lukee **Mykistetty**, kunnes napautat sitä uudelleen. Puhelin muistaa tämän myös sovelluksen sulkemisen jälkeen. Paneeli näyttää edelleen, kun joku puhuu mykistetyssä puheryhmässä.
+
+**Voit kääntää puhelimen vaakasuoraan.** Silloin puhepainike on puheryhmien vieressä. Näyttö ei käänny, kun pidät painiketta pohjassa. Kun **Lukittuva puhepainike** on käytössä, puheenvuorosi jatkuu, vaikka käännät puhelimen.
 
 Kunkin radion kanava on omalla rivillään. Siinä on samat nimet, taajuus ja ”vain kuuntelu” kuin selaimessa. **Vaihda kanavaa napauttamalla riviä** ja valitsemalla luettelosta. Jos rivi on harmaa, kanavaa ei voi vaihtaa.
 
@@ -355,7 +359,7 @@ Joillakin palvelimilla on vielä avain (token), jota ne aiemmin tarvitsivat uusi
 
 | Ongelma | Mitä tehdä |
 | --- | --- |
-| Ei ääntä | Tarkista, ettei puheryhmää ole mykistetty. Avaa sitten **Ääniasetukset**, tarkista kaiutin ja äänenvoimakkuus ja valitse **Testaa kaiutin**. Tarkista myös tietokoneen oma äänenvoimakkuus |
+| Ei ääntä | Tarkista, ettei puheryhmää ole mykistetty, myös Android-sovelluksessa. Avaa sitten selaimessa **Ääniasetukset**, tarkista kaiutin ja äänenvoimakkuus ja valitse **Testaa kaiutin**. Tarkista myös tietokoneen oma äänenvoimakkuus |
 | Puhepainike on harmaa | Selain ei voi käyttää mikrofonia. Kytke mikrofoni tai salli se tälle sivulle selaimen asetuksissa. Valitse se sitten kohdassa **Ääniasetukset** |
 | Välilyönti ei toimi, kun olet valinnut ruudun tai kohdan luettelosta | Napsauta puheryhmäpaneelin tyhjää kohtaa. Julkaisusta 0.6.0 alkaen tätä vikaa ei ole |
 | Muut kuulevat sinut huonosti | Avaa **Ääniasetukset**. Tarkista, että oikea mikrofoni on valittu, säädä sen taso ja käytä painiketta **Testaa mikrofoni** |

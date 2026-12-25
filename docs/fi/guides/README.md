@@ -7,7 +7,7 @@ vasta suunnitteilla.
 
 | Ohje | Mihin | A4-asiakirja |
 | --- | --- | --- |
-| [Päivystäjä](dispatcher.md) | Kuuntelu, puhuminen ja kanavan vaihto selaimessa tai Android-puhelimella | [PDF](<pdf/LFMconnect päivystäjän ohje v0.25.pdf>) |
+| [Päivystäjä](dispatcher.md) | Kuuntelu, puhuminen ja kanavan vaihto selaimessa tai Android-puhelimella | [PDF](<pdf/LFMconnect päivystäjän ohje v0.27.pdf>) |
 | [Klusterin pääkäyttäjä](cluster-manager.md) | Klusterin luominen, käyttäjät ja oikeudet | [PDF](<pdf/LFMconnect klusterin pääkäyttäjän ohje v0.18c.pdf>) |
 | [Puheryhmän ylläpitäjä](talkgroup-admin.md) | Puheryhmien suunnittelu ja niiden käyttäjät | [PDF](<pdf/LFMconnect puheryhmän ylläpitäjän ohje v0.7.pdf>) |
 | [Ohjaussolmun ylläpitäjä](control-node-admin.md) | Ohjaussolmujen asennus, päivitys ja varmuuskopiointi | [PDF](<pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.23.pdf>) |
