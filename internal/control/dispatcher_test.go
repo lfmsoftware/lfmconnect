@@ -48,7 +48,7 @@ func addDispatcher(t *testing.T, s *Server, handle string) {
 
 func testSession(t *testing.T, s *Server, user string) string {
 	t.Helper()
-	token, _, err := s.sessions.Create(user, "test", "", false)
+	token, _, err := s.sessions.Create(auth.Session{User: user, Device: "test"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,6 +68,7 @@ type testClient struct {
 	silent  bool // stops answering ticks
 	heard   map[string]int
 	audioUp bool
+	pass    string
 }
 
 func dialDispatcher(t *testing.T, s *Server, handle string) *testClient {
@@ -97,7 +98,13 @@ func dialDispatcher(t *testing.T, s *Server, handle string) *testClient {
 		}
 		return true
 	})
-	conn, res, err := websocket.Dial(t.Context(), base+"/ws", &websocket.DialOptions{HTTPClient: client})
+	return dialWith(t, base+"/ws", handle, &websocket.DialOptions{HTTPClient: client})
+}
+
+// dialWith connects somebody who has signed in.
+func dialWith(t *testing.T, address, handle string, options *websocket.DialOptions) *testClient {
+	t.Helper()
+	conn, res, err := websocket.Dial(t.Context(), address, options)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,6 +158,8 @@ func (c *testClient) read(pc *webrtc.PeerConnection) {
 		switch {
 		case m.State != nil:
 			c.state = *m.State
+		case m.Pass != "":
+			c.pass = m.Pass
 		case m.Denied != nil:
 			c.denied = m.Denied.Reason
 		case m.Tick != 0:

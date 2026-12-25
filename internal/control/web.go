@@ -49,8 +49,15 @@ func (s *Server) webHandler() http.Handler {
 	mux.HandleFunc("POST /api/logout", s.logout)
 	mux.HandleFunc("POST /api/invite", s.acceptInvite)
 	mux.HandleFunc("POST /api/authenticator", s.setUpAuthenticator)
+	mux.HandleFunc("POST /api/passkey/options", s.passkeyOptions)
+	mux.HandleFunc("POST /api/passkey/login", s.passkeyLogin)
 	s.adminRoutes(mux)
-	return secureHeaders(http.NewCrossOriginProtection().Handler(mux))
+	// Pages of the other control nodes may ask these, see pass.go.
+	all := http.NewServeMux()
+	all.HandleFunc("POST /api/pass", s.usePass)
+	all.HandleFunc("OPTIONS /api/pass", s.usePass)
+	all.Handle("/", http.NewCrossOriginProtection().Handler(mux))
+	return s.secureHeaders(all)
 }
 
 // staticFiles serves the embedded pages, with one of them as the front page.
@@ -73,10 +80,14 @@ func staticFiles(front string) http.Handler {
 	})
 }
 
-func secureHeaders(next http.Handler) http.Handler {
+func (s *Server) secureHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; object-src 'none'; "+
+		connect := "'self'"
+		for _, n := range s.otherMembers() {
+			connect += " " + n.Web + " wss://" + strings.TrimPrefix(n.Web, "https://")
+		}
+		h.Set("Content-Security-Policy", "default-src 'self'; connect-src "+connect+"; img-src 'self' data:; object-src 'none'; "+
 			"base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
@@ -161,8 +172,16 @@ func (s *Server) signedIn(r *http.Request) (store.User, auth.Session, bool) {
 	if !ok {
 		return store.User{}, auth.Session{}, false
 	}
-	u, ok := s.store.State().Users[sess.User]
-	return u, sess, ok && !u.Disabled && !u.LacksAuthenticator() && time.Now().Before(s.expires(u, sess))
+	u, ok := s.accepts(sess)
+	return u, sess, ok
+}
+
+// accepts reports whether a sign-in still works, and returns its user.
+func (s *Server) accepts(sess auth.Session) (store.User, bool) {
+	st := s.store.State()
+	u, ok := st.Users[sess.User]
+	return u, ok && !u.Disabled && !u.LacksAuthenticator() && time.Now().Before(s.expires(u, sess)) &&
+		(sess.Password == "" || sess.Password == auth.PasswordMark(u.PasswordHash)) && !s.removed(st)
 }
 
 func (s *Server) expires(u store.User, sess auth.Session) time.Time {
@@ -200,7 +219,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	s.startSession(w, r, u, req.Device, req.Phone)
+	s.startSession(w, r, u, req.Device, req.Phone, false)
 }
 
 // checkPassword checks a name and password, and then what second checks. It
@@ -251,13 +270,16 @@ const nobody = "unknown"
 const webDevice = "Web browser"
 
 // startSession signs a user in after every check.
-func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, device string, phone bool) {
+func (s *Server) startSession(w http.ResponseWriter, r *http.Request, u store.User, device string, phone, strong bool) {
 	ip := s.clientIP(r)
 	device = cleanText(device)
 	if device == "" {
 		device = webDevice
 	}
-	token, sess, err := s.sessions.Create(u.ID, device, networkOf(ip), phone)
+	token, sess, err := s.sessions.Create(auth.Session{
+		User: u.ID, Device: device, Network: networkOf(ip), Phone: phone, Strong: strong,
+		Password: auth.PasswordMark(s.store.State().Users[u.ID].PasswordHash),
+	})
 	if err != nil {
 		s.log.Error("could not save a sign-in", "error", err)
 		fail(w, http.StatusInternalServerError, "The sign-in could not be saved.")
@@ -293,6 +315,18 @@ func (s *Server) checkCode(u store.User, code, network string, now time.Time) (o
 // endSession ends a sign-in and drops its live connections, which also ends a
 // transmission.
 func (s *Server) endSession(id string) (bool, error) {
+	var err error
+	if len(s.store.State().ControlNodes) > 0 {
+		now := time.Now()
+		err = s.store.EndSession(id, now)
+		s.tellEnded(id, now)
+	}
+	found, dropErr := s.dropSession(id)
+	return found, errors.Join(err, dropErr)
+}
+
+// dropSession is the part of endSession on this control node.
+func (s *Server) dropSession(id string) (bool, error) {
 	found, err := s.sessions.End(id)
 	s.mu.Lock()
 	defer s.mu.Unlock()

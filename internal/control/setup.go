@@ -26,6 +26,9 @@ import (
 //
 // The recovery key is made in the founder's browser. The control node only
 // ever gets its public half.
+//
+// The same page can make the control node a member of an existing cluster
+// instead, see join.go.
 type setup struct {
 	s     *Server
 	token string
@@ -48,8 +51,9 @@ func (s *Server) runSetup(ctx context.Context) error {
 	mux.HandleFunc("POST /api/setup/manager", st.guard(st.manager))
 	mux.HandleFunc("POST /api/setup/recovery", st.guard(st.recovery))
 	mux.HandleFunc("POST /api/setup/finish", st.guard(st.finish))
+	mux.HandleFunc("POST /api/setup/join", st.guard(st.join))
 	srv := &http.Server{
-		Handler:           secureHeaders(http.NewCrossOriginProtection().Handler(mux)),
+		Handler:           s.secureHeaders(http.NewCrossOriginProtection().Handler(mux)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	failed := make(chan error, 1)

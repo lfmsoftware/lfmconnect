@@ -86,6 +86,7 @@ type browser struct {
 	user    store.User
 	id      string
 	session string // the ID of the sign-in
+	sess    auth.Session
 	public  string // the terminal's ID that other users see
 	conn    *websocket.Conn
 	cancel  context.CancelCauseFunc
@@ -144,9 +145,11 @@ type channelRequest struct {
 
 // Messages to the browser. Exactly one field is set.
 type toBrowser struct {
-	Tick   uint64      `json:"tick,omitempty"`
-	Offer  string      `json:"offer,omitempty"`
-	State  *viewState  `json:"state,omitempty"`
+	Tick  uint64     `json:"tick,omitempty"`
+	Offer string     `json:"offer,omitempty"`
+	State *viewState `json:"state,omitempty"`
+	// Pass continues the sign-in on another control node, see pass.go.
+	Pass   string      `json:"pass,omitempty"`
 	Denied *deniedInfo `json:"denied,omitempty"`
 }
 
@@ -168,6 +171,8 @@ type viewState struct {
 	// Token is a warning about the token for downloading updates. Cluster
 	// managers get it first, and the others when it is urgent.
 	Token *tokenProblem `json:"downloadToken,omitempty"`
+	// ControlNodes lists the cluster's control nodes, if there are several.
+	ControlNodes []viewControlNode `json:"controlNodes,omitempty"`
 }
 
 type viewTalkgroup struct {
@@ -241,12 +246,12 @@ func allowed(st *store.State, user string, right store.Right) []string {
 }
 
 func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
-	user, sess, ok := s.signedIn(r)
+	user, sess, hosts, ok := s.connecting(r)
 	if !ok {
 		http.Error(w, "sign in first", http.StatusUnauthorized)
 		return
 	}
-	conn, err := websocket.Accept(w, r, nil) // refuses other origins
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: hosts}) // refuses other origins
 	if err != nil {
 		return
 	}
@@ -260,7 +265,7 @@ func (s *Server) serveBrowser(w http.ResponseWriter, r *http.Request) {
 	b := &browser{
 		s: s, user: user, conn: conn, cancel: cancel,
 		id:     fmt.Sprintf("user:%s:%x", user.ID, auth.RandomToken(8)),
-		public: newID(), session: sess.ID,
+		public: newID(), session: sess.ID, sess: sess,
 		lang:    lang.Choose(r.Header.Get("Accept-Language")),
 		listen:  allowed(s.store.State(), user.ID, store.RightListen),
 		tracks:  map[string]*outTrack{},
@@ -480,6 +485,8 @@ func (b *browser) nudge() {
 func (b *browser) stateChanged(st *store.State) {
 	if u, ok := st.Users[b.user.ID]; !ok || u.Disabled {
 		b.cancel(errors.New("the user is disabled"))
+	} else if u.PasswordHash != b.user.PasswordHash {
+		b.cancel(errors.New("the user's password was changed"))
 	} else if len(u.InviteHash) > 0 {
 		b.cancel(errors.New("the user's password was reset"))
 	} else if u.LacksAuthenticator() {
@@ -521,7 +528,7 @@ func (b *browser) renewIfQuiet() {
 var errTalkgroups = errors.New("the user's talkgroups changed")
 
 func (b *browser) send(ctx context.Context, m toBrowser) error {
-	data, err := json.Marshal(m)
+	data, err := json.Marshal(m) //nolint:gosec // the pass is for this user
 	if err != nil {
 		return err
 	}
@@ -539,7 +546,14 @@ func (b *browser) write(ctx context.Context, offer string) error {
 	}
 	ticker := time.NewTicker(link.BeatInterval)
 	defer ticker.Stop()
+	var passed time.Time
 	for {
+		if time.Since(passed) > passEvery && len(b.s.store.State().Members()) > 1 {
+			passed = time.Now()
+			if err := b.send(ctx, toBrowser{Pass: b.s.newPass(b.sess)}); err != nil {
+				return err
+			}
+		}
 		var m toBrowser
 		select {
 		case <-ctx.Done():
@@ -679,14 +693,20 @@ func (s *Server) talkLimit(st *store.State, talkgroups ...string) time.Duration 
 	for _, tg := range talkgroups {
 		limit = min(limit, time.Duration(st.TalkLimit(tg))*time.Second)
 	}
+	// The node would cut the call anyway, so the user is told beforehand.
+	cut := func(maxTX int, talkgroup string) {
+		if maxTX > 0 && slices.Contains(talkgroups, talkgroup) {
+			limit = min(limit, time.Duration(maxTX)*time.Second)
+		}
+	}
+	for _, r := range s.elsewhere().Radios {
+		cut(r.MaxTX, st.Radios[r.ID].Talkgroup)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, l := range s.radios {
-		// The node would cut the call anyway, so the user is told beforehand.
 		hello, _ := l.snapshot()
-		if hello.MaxTX > 0 && slices.Contains(talkgroups, l.radio.Talkgroup) {
-			limit = min(limit, time.Duration(hello.MaxTX)*time.Second)
-		}
+		cut(hello.MaxTX, l.radio.Talkgroup)
 	}
 	return limit
 }
@@ -733,7 +753,7 @@ func (b *browser) changeChannel(ctx context.Context, c channelRequest) error {
 	if !st.CanRadio(b.user.ID, store.RightChannel, c.Radio) {
 		return errors.New("no permission to change this radio's channel")
 	}
-	if err := b.s.setChannel(ctx, c.Radio, c.Channel); err != nil {
+	if err := b.s.setChannel(ctx, b.user.ID, c.Radio, c.Channel); err != nil {
 		return err
 	}
 	b.s.audit(b.user.ID, "changed channel", fmt.Sprintf("%s to %d", st.Radios[c.Radio].Name, c.Channel))
@@ -761,10 +781,21 @@ func (s *Server) terminals(b *browser, tg store.Talkgroup, f core.Floor) []viewT
 		})
 	}
 	s.mu.Unlock()
+	_, talker := origin(f.Member)
+	for _, x := range s.elsewhere().Terminals {
+		u, ok := st.Users[x.User]
+		if !ok || !st.Can(u.ID, store.RightListen, tg.ID) {
+			continue
+		}
+		list = append(list, viewTerminal{
+			ID: x.ID, Name: displayName(u, tg.Network), Place: cleanText(x.Place),
+			CanTalk: st.Can(u.ID, store.RightTalk, tg.ID), Talking: f.Spurt != 0 && f.Member == x.Member,
+		})
+	}
 	if tg.Parrot {
 		list = append(list, viewTerminal{
 			ID: parrotID, Name: b.language().Text(parrotName), CanTalk: true,
-			Talking: f.Spurt != 0 && f.Member == parrotID,
+			Talking: f.Spurt != 0 && talker == parrotID,
 		})
 	}
 	slices.SortFunc(list, func(x, y viewTerminal) int {
@@ -783,6 +814,7 @@ func (b *browser) view() *viewState {
 		Talkgroups:      []viewTalkgroup{},
 		NoAuthenticator: len(st.Users[b.user.ID].TOTPSecret) == 0,
 	}
+	v.ControlNodes = b.s.controlNodes(st)
 	v.Token = b.s.token.Load().forUser(st.Manages(b.user.ID, store.RightClusterManager))
 	b.mu.Lock()
 	floors := make(map[string]core.Floor, len(b.floors))
@@ -800,7 +832,7 @@ func (b *browser) view() *viewState {
 			ByRadio: f.Spurt != 0 && f.Kind == core.KindRadio,
 			Radios:  []viewRadio{}, Terminals: b.s.terminals(b, tg, f),
 		}
-		if f.Member == parrotID {
+		if _, talker := origin(f.Member); talker == parrotID {
 			vt.Talker = b.language().Text(parrotName)
 		}
 		limit := f.Limit
@@ -816,13 +848,10 @@ func (b *browser) view() *viewState {
 				continue
 			}
 			vr := viewRadio{ID: r.ID, Name: r.Name, TimedOut: muted[radioMember(r.ID)], CanChannel: st.CanRadio(b.user.ID, store.RightChannel, r.ID)}
-			b.s.mu.Lock()
-			l := b.s.radios[r.ID]
-			b.s.mu.Unlock()
-			if l != nil {
-				hello, status := l.snapshot()
-				vr.Online, vr.Status, vr.Channels = true, status, hello.Capabilities.Channels
-				inUse := channelInUse(r.Details, hello, status)
+			if now, ok := b.s.findRadio(r.ID); ok {
+				vr.Online, vr.Status, vr.Channels = true, now.Status, now.Channels
+				vr.TimedOut = vr.TimedOut || now.Muted
+				inUse := channelInUse(r.Details, now.hello(), now.Status)
 				for _, c := range r.Details.Channels {
 					vc := viewChannel{Number: c.Number, Name: c.Name, Tactical: c.Tactical, RX: c.RX, TX: c.TX}
 					if c.Number == inUse {

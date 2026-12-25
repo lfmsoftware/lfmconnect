@@ -120,5 +120,5 @@ func (s *Server) setUpAuthenticator(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, struct{}{}) // keeps the sign-in, and its live connection
 		return
 	}
-	s.startSession(w, r, u, req.Device, false)
+	s.startSession(w, r, u, req.Device, false, false)
 }

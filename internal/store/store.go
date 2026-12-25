@@ -3,10 +3,10 @@
 
 // Package store keeps the cluster's configuration as a log of signed changes.
 //
-// Every change is signed by the control node that recorded it and contains the
-// hash of the change before it, so later editing of the log is detected. The
-// current configuration is rebuilt by replaying the log. This is the base for
-// copying changes between control nodes, which is not built yet.
+// Every change is signed by the main control node and contains the hash of the
+// change before it, so later editing of the log is detected. The current
+// configuration is rebuilt by replaying the log. The other control nodes keep a
+// copy of the log, see copy.go.
 package store
 
 import (
@@ -31,6 +31,14 @@ var (
 	bucketEvents   = []byte("events")
 	bucketAudit    = []byte("audit")
 	bucketSessions = []byte("sessions")
+	// bucketCluster has what this control node needs to know about its cluster
+	// beside the log.
+	bucketCluster = []byte("cluster")
+	// bucketBlocked and bucketEnded are lists of users and sign-ins, see copy.go.
+	bucketBlocked = []byte("blocked")
+	bucketEnded   = []byte("ended")
+
+	keyRoot = []byte("root")
 )
 
 // auditKeep is how many audit entries are kept.
@@ -66,11 +74,26 @@ type Store struct {
 	node string
 	key  ed25519.PrivateKey
 
-	mu       sync.Mutex
-	seq      uint64
-	prev     []byte
+	mu   sync.Mutex
+	root ed25519.PublicKey // signed the first change
+	log  position
+	// blocked holds the users that were blocked here while the main control
+	// node could not be reached.
+	blocked map[string]Block
+	// outdated is set when another control node has taken over, but its log has
+	// not been copied yet.
+	outdated bool
 	state    atomic.Pointer[State]
 	onChange func(*State)
+	onEvent  func(Change)
+}
+
+// position is a place in the log, with the configuration at that place.
+type position struct {
+	state  *State
+	signer ed25519.PublicKey // signs the next change, unless that is a takeover
+	seq    uint64
+	prev   []byte
 }
 
 // Open opens or creates the database in dir and verifies the whole log. The
@@ -96,7 +119,7 @@ func Open(dir, node string, key ed25519.PrivateKey) (*Store, error) {
 
 func (s *Store) load() error {
 	err := s.db.Update(func(tx *bbolt.Tx) error {
-		for _, b := range [][]byte{bucketEvents, bucketAudit, bucketSessions} {
+		for _, b := range [][]byte{bucketEvents, bucketAudit, bucketSessions, bucketCluster, bucketBlocked, bucketEnded} {
 			if _, err := tx.CreateBucketIfNotExists(b); err != nil {
 				return err
 			}
@@ -106,44 +129,104 @@ func (s *Store) load() error {
 	if err != nil {
 		return err
 	}
-	state := NewState()
-	pub := s.key.Public().(ed25519.PublicKey)
+	s.root = s.key.Public().(ed25519.PublicKey)
+	s.blocked = map[string]Block{}
 	err = s.db.View(func(tx *bbolt.Tx) error {
+		if root := tx.Bucket(bucketCluster).Get(keyRoot); root != nil {
+			s.root = bytes.Clone(root)
+		}
+		err := tx.Bucket(bucketBlocked).ForEach(func(k, v []byte) error {
+			var b Block
+			if err := json.Unmarshal(v, &b); err != nil {
+				return fmt.Errorf("the list of blocked users is damaged: %w", err)
+			}
+			s.blocked[string(k)] = b
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		s.log = startOf(s.root)
 		return tx.Bucket(bucketEvents).ForEach(func(k, v []byte) error {
-			seq := binary.BigEndian.Uint64(k)
-			var se signedEvent
-			var e Event
-			if err := json.Unmarshal(v, &se); err != nil {
-				return fmt.Errorf("change %d is damaged: %w", seq, err)
-			}
-			if !ed25519.Verify(pub, se.Body, se.Sig) {
-				return fmt.Errorf("change %d has a wrong signature", seq)
-			}
-			if err := json.Unmarshal(se.Body, &e); err != nil {
-				return fmt.Errorf("change %d is damaged: %w", seq, err)
-			}
-			if e.Seq != seq || e.Seq != s.seq+1 || !bytes.Equal(e.Prev, s.prev) {
+			if seq := binary.BigEndian.Uint64(k); seq != s.log.seq+1 {
 				return fmt.Errorf("change %d does not follow the one before it", seq)
 			}
-			next, err := state.apply(e.Change)
-			if err != nil {
-				return fmt.Errorf("change %d: %w", seq, err)
-			}
-			state = next
-			s.advance(e.Seq, se.Body)
-			return nil
+			next, _, err := s.log.follow(v)
+			s.log = next
+			return err
 		})
 	})
 	if err != nil {
 		return fmt.Errorf("the change log cannot be trusted: %w", err)
 	}
-	s.state.Store(state)
+	s.publish()
 	return nil
 }
 
-func (s *Store) advance(seq uint64, body []byte) {
-	h := sha256.Sum256(body)
-	s.seq, s.prev = seq, h[:]
+func startOf(root ed25519.PublicKey) position {
+	return position{state: NewState(), signer: root}
+}
+
+// follow checks a saved change and returns the position after it. On an error
+// it returns the same position.
+func (p position) follow(record []byte) (position, Change, error) {
+	seq := p.seq + 1
+	bad := func(format string, a ...any) (position, Change, error) {
+		return p, Change{}, fmt.Errorf("change %d "+format, append([]any{seq}, a...)...)
+	}
+	var se signedEvent
+	var e Event
+	if err := json.Unmarshal(record, &se); err != nil {
+		return bad("is damaged: %w", err)
+	}
+	if err := json.Unmarshal(se.Body, &e); err != nil {
+		return bad("is damaged: %w", err)
+	}
+	signer := p.signer
+	if e.Change.TakeOver != nil {
+		// Signed by the new main control node. apply checks the recovery key.
+		key, err := p.state.ControlNodes[e.Change.TakeOver.Name].Key()
+		if err != nil {
+			return bad("has a wrong signature")
+		}
+		signer = key
+	}
+	if !ed25519.Verify(signer, se.Body, se.Sig) {
+		return bad("has a wrong signature")
+	}
+	if e.Seq != seq || !bytes.Equal(e.Prev, p.prev) {
+		return bad("does not follow the one before it")
+	}
+	if e.Change.StartControlNodes != nil {
+		if key, err := e.Change.StartControlNodes.Key(); err != nil || !key.Equal(signer) {
+			return bad("names a wrong main control node")
+		}
+	}
+	state, err := p.state.apply(e.Change)
+	if err != nil {
+		return p, Change{}, fmt.Errorf("change %d: %w", seq, err)
+	}
+	h := sha256.Sum256(se.Body)
+	return position{state: state, signer: signer, seq: seq, prev: h[:]}, e.Change, nil
+}
+
+// publish makes the newest configuration current, with the users who are
+// blocked here. The caller holds s.mu, or is the only one with s.
+func (s *Store) publish() {
+	state := s.log.state
+	for id := range s.blocked {
+		if u, ok := state.Users[id]; ok && !u.Disabled {
+			if state == s.log.state {
+				state = state.clone()
+			}
+			u.Disabled = true
+			state.Users[id] = u
+		}
+	}
+	s.state.Store(state)
+	if s.onChange != nil {
+		s.onChange(state)
+	}
 }
 
 // State returns the current configuration. Callers must not modify it.
@@ -156,24 +239,25 @@ func (s *Store) OnChange(f func(*State)) {
 	s.onChange = f
 }
 
+// ErrNotMain means that the change has to be made on the main control node.
+var ErrNotMain = errors.New("changes are made on the main control node")
+
 // Commit checks, signs and saves a change made by actor. The optional guard
 // runs against the state that the change applies to, which makes
 // check-and-change atomic.
 func (s *Store) Commit(actor string, c Change, guard func(*State) error) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cur := s.state.Load()
+	if !s.isMain() && c.TakeOver == nil {
+		return ErrNotMain
+	}
 	if guard != nil {
-		if err := guard(cur); err != nil {
+		if err := guard(s.log.state); err != nil {
 			return err
 		}
 	}
-	next, err := cur.apply(c)
-	if err != nil {
-		return err
-	}
 	body, err := json.Marshal(Event{
-		Seq: s.seq + 1, Time: time.Now().UTC(), Node: s.node, Actor: actor, Change: c, Prev: s.prev,
+		Seq: s.log.seq + 1, Time: time.Now().UTC(), Node: s.node, Actor: actor, Change: c, Prev: s.log.prev,
 	})
 	if err != nil {
 		return err
@@ -182,19 +266,43 @@ func (s *Store) Commit(actor string, c Change, guard func(*State) error) error {
 	if err != nil {
 		return err
 	}
-	err = s.db.Update(func(tx *bbolt.Tx) error {
-		return tx.Bucket(bucketEvents).Put(binary.BigEndian.AppendUint64(nil, s.seq+1), rec)
+	// The change is checked in the same way as when it is read back, so nothing
+	// can be saved that would stop the next start.
+	next, _, err := s.log.follow(rec)
+	if err != nil {
+		if inner := errors.Unwrap(err); inner != nil {
+			return inner // without the number of the change
+		}
+		return err
+	}
+	if err := s.save([][]byte{rec}); err != nil {
+		return err
+	}
+	s.log = next
+	if c.TakeOver != nil {
+		s.outdated = false
+	}
+	s.publish()
+	return nil
+}
+
+// save adds records to the end of the saved log.
+func (s *Store) save(records [][]byte) error {
+	err := s.db.Update(func(tx *bbolt.Tx) error {
+		for i, rec := range records {
+			if err := tx.Bucket(bucketEvents).Put(seqKey(s.log.seq+1+uint64(i)), rec); err != nil { //nolint:gosec // not negative
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("saving the change: %w", err)
 	}
-	s.advance(s.seq+1, body)
-	s.state.Store(next)
-	if s.onChange != nil {
-		s.onChange(next)
-	}
 	return nil
 }
+
+func seqKey(seq uint64) []byte { return binary.BigEndian.AppendUint64(nil, seq) }
 
 // Audit saves an audit entry.
 func (s *Store) Audit(actor, action, detail string) error {

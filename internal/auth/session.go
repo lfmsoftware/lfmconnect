@@ -29,6 +29,20 @@ type Session struct {
 	Created time.Time `json:"created"`
 	// Network is where the user signed in. Older sessions have none.
 	Network string `json:"network,omitempty"`
+	// Strong is set when the user signed in with a passkey, on this control
+	// node.
+	Strong bool `json:"strong,omitempty"`
+	// Password tells which password the user had, see PasswordMark. Older
+	// sessions have none.
+	Password string `json:"password,omitempty"`
+	// Moved is set when the sign-in was made on another control node.
+	Moved bool `json:"moved,omitempty"`
+}
+
+// PasswordMark is a short name for a password hash. A sign-in ends when the
+// user's password is no longer the one with this mark.
+func PasswordMark(passwordHash string) string {
+	return hex.EncodeToString(Hash([]byte("mark\x00" + passwordHash))[:8])
 }
 
 // Expires says when the session ends. Only the phones of users without
@@ -71,28 +85,42 @@ func NewSessions(disk SessionDisk) (*Sessions, error) {
 	return s, nil
 }
 
-// Create starts a session and returns its secret token.
-func (s *Sessions) Create(user, device, network string, phone bool) (string, Session, error) {
+// Create starts a session and returns its secret token. It fills in the ID and
+// the time of v.
+func (s *Sessions) Create(v Session) (string, Session, error) {
 	token := RandomToken(32)
-	v := Session{
-		ID: hex.EncodeToString(RandomToken(8)), User: user, Device: device, Network: network, Phone: phone,
-		Created: time.Now().UTC(),
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return "", Session{}, err
-	}
+	v.ID, v.Created = hex.EncodeToString(RandomToken(8)), time.Now().UTC()
 	if _, err := s.end(func(old Session) bool { return time.Since(old.Created) > PhoneSessionLife }); err != nil {
 		return "", Session{}, err
 	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	key := string(Hash(token))
-	if err := s.disk.SaveSession(key, b); err != nil {
+	if err := s.save(string(Hash(token)), v); err != nil {
 		return "", Session{}, err
 	}
-	s.m[key] = v
 	return base64.RawURLEncoding.EncodeToString(token), v, nil
+}
+
+func (s *Sessions) save(key string, v Session) error {
+	b, err := json.Marshal(v) //nolint:gosec // Password is only a mark
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.disk.SaveSession(key, b); err != nil {
+		return err
+	}
+	s.m[key] = v
+	return nil
+}
+
+// Adopt continues a session that was made on another control node. It has no
+// token here, and an earlier one with the same ID stays as it is.
+func (s *Sessions) Adopt(v Session) error {
+	if s.Active(v.ID) {
+		return nil
+	}
+	v.Strong, v.Moved = false, true
+	return s.save("moved:"+v.ID, v)
 }
 
 // Get finds the session that a token belongs to. The caller checks Expires.
@@ -120,14 +148,20 @@ func (s *Sessions) List() []Session {
 
 // Active reports whether a session still exists.
 func (s *Sessions) Active(id string) bool {
+	_, ok := s.Find(id)
+	return ok
+}
+
+// Find returns the session with an ID.
+func (s *Sessions) Find(id string) (Session, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, v := range s.m {
 		if v.ID == id {
-			return true
+			return v, true
 		}
 	}
-	return false
+	return Session{}, false
 }
 
 // Known reports whether a user has signed in from a network and not signed out

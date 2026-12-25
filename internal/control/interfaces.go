@@ -155,6 +155,9 @@ type adminNode struct {
 	Computer string       `json:"computer"`
 	Cards    []radio.Card `json:"cards"`
 	Radios   []adminRadio `json:"radios"`
+	// Control is the control node that the radio node is connected to, if that
+	// is not this one. Tests, readings and reports work only there.
+	Control string `json:"control,omitempty"`
 	// Update is missing when there is nothing to tell.
 	Update *link.UpdateStatus `json:"update,omitempty"`
 }
@@ -178,13 +181,19 @@ type adminRadio struct {
 
 func (s *Server) adminNodes(st *store.State) []adminNode {
 	nodes := []adminNode{}
+	elsewhere := s.elsewhere().Nodes
 	for _, n := range st.Nodes {
 		an := adminNode{ID: n.ID, Name: n.Name, Enrolled: len(n.KeyHash) > 0, Cards: []radio.Card{}, Radios: []adminRadio{}}
 		s.mu.Lock()
 		l := s.nodes[n.ID]
 		s.mu.Unlock()
-		if l != nil {
-			x := l.snapshot()
+		x, connected := link.NodeState{}, l != nil
+		if connected {
+			x = l.snapshot()
+		} else if i := slices.IndexFunc(elsewhere, func(p link.NodePresence) bool { return p.ID == n.ID }); i >= 0 {
+			x, an.Control, connected = elsewhere[i].State, elsewhere[i].Control, true
+		}
+		if connected {
 			an.Online, an.Version, an.Computer = true, x.Version, x.Computer
 			an.Cards = append(an.Cards, x.Cards...)
 			if x.Update != nil && x.Update.State != link.UpdateIdle {
@@ -195,25 +204,20 @@ func (s *Server) adminNodes(st *store.State) []adminNode {
 			if r.Node != n.ID {
 				continue
 			}
-			s.mu.Lock()
-			rl := s.radios[r.ID]
-			s.mu.Unlock()
-			if rl != nil && l == nil { // a node from before v0.3
-				hello, _ := rl.snapshot()
+			now, online := s.findRadio(r.ID)
+			if now.local != nil && l == nil { // a node from before v0.3
+				hello, _ := now.local.snapshot()
 				an.Online, an.Version = true, hello.Version
 			}
 			ar := adminRadio{
 				ID: r.ID, Name: r.Name, Network: r.Network, Talkgroup: st.Talkgroups[r.Talkgroup].Name,
-				Online: rl != nil, Interface: r.Interface, TalkLimit: r.TalkLimit,
-				Details: r.Details, Channel: r.Details.Current,
+				Online: online, Interface: r.Interface, TalkLimit: r.TalkLimit,
+				Details: r.Details, Channel: r.Details.Current, UDP: now.UDP,
 			}
-			if rl != nil {
-				hello, status := rl.snapshot()
-				m := rl.udp()
-				ar.UDP = m != nil && m.path.Up()
-				ar.Channel = channelInUse(r.Details, hello, status)
-				if hello.Capabilities.Channels > 1 {
-					ar.Selectable = hello.Capabilities.Channels
+			if online {
+				ar.Channel = channelInUse(r.Details, now.hello(), now.Status)
+				if now.Channels > 1 {
+					ar.Selectable = now.Channels
 				}
 			}
 			an.Radios = append(an.Radios, ar)
@@ -369,7 +373,7 @@ func (s *Server) liveNode(w http.ResponseWriter, r *http.Request) *nodeLink {
 	l := s.nodes[r.URL.Query().Get("node")]
 	s.mu.Unlock()
 	if l == nil {
-		fail(w, http.StatusConflict, "The radio node is not connected.")
+		fail(w, http.StatusConflict, "The radio node is not connected to this control node.")
 	}
 	return l
 }
@@ -461,7 +465,7 @@ func (s *Server) testRadio(w http.ResponseWriter, r *http.Request, u store.User)
 	l := s.radios[req.Radio]
 	s.mu.Unlock()
 	if l == nil {
-		fail(w, http.StatusConflict, "The radio is not connected.")
+		fail(w, http.StatusConflict, "The radio is not connected to this control node.")
 		return
 	}
 	if l.listenOnly() {

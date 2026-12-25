@@ -8,8 +8,6 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
-	"crypto/sha256"
-	"crypto/subtle"
 	"crypto/tls"
 	"crypto/x509"
 	"encoding/json"
@@ -121,18 +119,8 @@ func Enrol(ctx context.Context, dir, code string) (*Identity, error) {
 	var ca *x509.Certificate
 	client := &http.Client{
 		Timeout: 20 * time.Second,
-		Transport: &http.Transport{TLSClientConfig: &tls.Config{
-			MinVersion: tls.VersionTLS13,
-			ServerName: link.ServerName,
-			// The node does not have the cluster's CA yet, so the usual check
-			// cannot work. VerifyConnection replaces it with a stricter one:
-			// the CA must be the one named in the enrolment code.
-			InsecureSkipVerify: true, //nolint:gosec // see VerifyConnection
-			VerifyConnection: func(cs tls.ConnectionState) error {
-				ca, err = verifyPinned(cs, e.CAHash)
-				return err
-			},
-		}},
+		// The node does not have the cluster's CA yet.
+		Transport: &http.Transport{TLSClientConfig: link.PinnedTLS(e.CAHash, func(c *x509.Certificate) { ca = c })},
 	}
 	defer client.CloseIdleConnections()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://"+e.Address+link.EnrolPath, bytes.NewReader(body))
@@ -168,20 +156,6 @@ func Enrol(ctx context.Context, dir, code string) (*Identity, error) {
 	}
 	id := &Identity{Address: e.Address, NodeID: e.NodeID, Key: string(pemKey), Certificate: reply.Certificate, CA: ca.Raw}
 	return id, id.save(dir)
-}
-
-func verifyPinned(cs tls.ConnectionState, caHash []byte) (*x509.Certificate, error) {
-	for _, c := range cs.PeerCertificates {
-		h := sha256.Sum256(c.Raw)
-		if subtle.ConstantTimeCompare(h[:], caHash) != 1 {
-			continue
-		}
-		pool := x509.NewCertPool()
-		pool.AddCert(c)
-		_, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{Roots: pool, DNSName: link.ServerName})
-		return c, err
-	}
-	return nil, errors.New("this is not the control node that the enrolment code was made for")
 }
 
 // Expires returns when the node's certificate expires.

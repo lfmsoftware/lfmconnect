@@ -8,12 +8,12 @@ import (
 	"context"
 	"crypto/subtle"
 	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -26,16 +26,20 @@ import (
 )
 
 func (s *Server) nodeTLS() *tls.Config {
-	pool := x509.NewCertPool()
-	pool.AddCert(s.id.ca)
-	return &tls.Config{
+	base := &tls.Config{
 		MinVersion:     tls.VersionTLS13,
 		GetCertificate: newServerCerts(s.id, link.ServerName).get,
-		ClientCAs:      pool,
-		// A node that is enrolling has no certificate yet. The node link
-		// itself requires one.
+		// A node that is enrolling has no certificate yet. The links
+		// themselves require one.
 		ClientAuth: tls.VerifyClientCertIfGiven,
 	}
+	config := base.Clone()
+	config.GetConfigForClient = func(*tls.ClientHelloInfo) (*tls.Config, error) {
+		c := base.Clone()
+		c.ClientCAs = s.nodeClients()
+		return c, nil
+	}
+	return config
 }
 
 func (s *Server) nodeHandler() http.Handler {
@@ -44,6 +48,9 @@ func (s *Server) nodeHandler() http.Handler {
 	mux.HandleFunc("GET "+link.NodePath, s.serveRadio)
 	mux.HandleFunc("GET "+link.SetupPath, s.serveNodeSetup)
 	mux.HandleFunc("GET "+link.UpdatePath, s.serveUpdate)
+	mux.HandleFunc("POST "+link.JoinPath, s.joinCluster)
+	mux.HandleFunc("GET "+link.ClusterPath, s.serveControl)
+	mux.HandleFunc("POST "+link.TakeoverPath, s.heardTakeover)
 	return mux
 }
 
@@ -106,7 +113,7 @@ func (s *Server) nodeCert(w http.ResponseWriter, r *http.Request) (nodeID string
 	}
 	cert := r.TLS.PeerCertificates[0]
 	nodeID, keyHash = cert.Subject.CommonName, link.KeyHash(cert)
-	if !acceptsKey(s.store.State(), nodeID, keyHash) {
+	if st := s.store.State(); !acceptsKey(st, nodeID, keyHash) || s.removed(st) {
 		http.Error(w, "this radio node is not accepted", http.StatusForbidden)
 		return "", nil, false
 	}
@@ -122,6 +129,7 @@ type radioLink struct {
 	keyHash []byte
 	conn    *websocket.Conn
 	cancel  context.CancelCauseFunc
+	muted   atomic.Bool // received for too long
 
 	audio chan []byte // messages for the WebSocket
 	beat  chan struct{}
@@ -167,7 +175,11 @@ func (l *radioLink) FloorChanged(_ string, f core.Floor) {
 
 // RadioMuted implements core.Sink.
 func (l *radioLink) RadioMuted(_, member string, muted bool) {
-	if muted && member == l.member() {
+	if member != l.member() {
+		return
+	}
+	l.muted.Store(muted)
+	if muted {
 		l.s.audit(member, "receive time-out", l.radio.Name)
 	}
 }
@@ -471,16 +483,41 @@ func (s *Server) readRadio(ctx context.Context, l *radioLink, dog *link.Watchdog
 	}
 }
 
-// setChannel asks a radio node to change channel.
-func (s *Server) setChannel(ctx context.Context, radioID string, channel int) error {
+// radioNow is what is known about a radio that is connected to some control node.
+type radioNow struct {
+	link.RadioPresence
+	local  *radioLink   // nil if it is connected to another control node
+	remote *controlLink // leads to that control node
+}
+
+func (r radioNow) hello() link.Hello {
+	return link.Hello{Capabilities: radio.Capabilities{Channels: r.Channels}, MaxTX: r.MaxTX}
+}
+
+// findRadio finds a connected radio, wherever it is.
+func (s *Server) findRadio(id string) (radioNow, bool) {
 	s.mu.Lock()
-	l := s.radios[radioID]
+	l := s.radios[id]
 	s.mu.Unlock()
 	if l == nil {
-		return errors.New("the radio is offline")
+		p, via, ok := s.remoteRadio(id)
+		return radioNow{p, nil, via}, ok
 	}
 	hello, status := l.snapshot()
-	if channel < 1 || channel > hello.Capabilities.Channels {
+	m := l.udp()
+	return radioNow{link.RadioPresence{
+		ID: id, Control: s.cfg.Name, Status: status, Channels: hello.Capabilities.Channels, MaxTX: hello.MaxTX,
+		Muted: l.muted.Load(), UDP: m != nil && m.path.Up(),
+	}, l, nil}, true
+}
+
+// setChannel asks a radio node to change channel, for a user who may do it.
+func (s *Server) setChannel(ctx context.Context, user, radioID string, channel int) error {
+	r, ok := s.findRadio(radioID)
+	if !ok {
+		return errors.New("the radio is offline")
+	}
+	if channel < 1 || channel > r.Channels {
 		return errors.New("the radio does not have that channel")
 	}
 	// The other channels may be empty or meant for something else.
@@ -489,8 +526,12 @@ func (s *Server) setChannel(ctx context.Context, radioID string, channel int) er
 			return errors.New("that channel is not in the radio's channel list")
 		}
 	}
-	if status.Transmitting {
+	if r.Status.Transmitting {
 		return errors.New("the radio is transmitting")
+	}
+	if r.local == nil {
+		r.remote.tell(link.ClusterMessage{Channel: &link.ChannelRequest{Radio: radioID, Channel: channel, User: user}})
+		return nil
 	}
 	b, err := json.Marshal(link.ToNode{SetChannel: channel})
 	if err != nil {
@@ -498,5 +539,5 @@ func (s *Server) setChannel(ctx context.Context, radioID string, channel int) er
 	}
 	ctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
 	defer cancel()
-	return l.conn.Write(ctx, websocket.MessageText, b)
+	return r.local.conn.Write(ctx, websocket.MessageText, b)
 }
