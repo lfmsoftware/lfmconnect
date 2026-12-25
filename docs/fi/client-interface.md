@@ -2,7 +2,7 @@
 
 # Asiakasrajapinta
 
-*Suomennos englanninkielisestä sivusta, tilanne 24.12.2026. [Englanninkielinen sivu](../client-interface.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 25.12.2026. [Englanninkielinen sivu](../client-interface.md) on ensisijainen.*
 
 Miten asiakasohjelma, kuten päivystäjän verkkosivu tai puhelinsovellus, kirjautuu
 sisään, kuuntelee ja puhuu. Tämä on versio 1. Version sisällä voidaan lisätä uusia
@@ -48,6 +48,9 @@ tekstistä.
 - Pyynnön `/api/login` tila 403, jonka mukana on `"setUpAuthenticator": true`, tarkoittaa,
   että salasana on oikein, mutta käyttäjän on ensin otettava käyttöön todennussovellus. Tee
   se pyynnöllä `/api/authenticator` tai näytä viesti, joka ohjaa käyttäjän verkkosivulle.
+- `POST /api/passkey/options` ja `POST /api/passkey/login` ovat verkkosivun pääsyavaimia
+  varten. Pääkäyttäjä, jolla on pääsyavain, voi kirjautua ilman sitä mutta ei voi silloin
+  käyttää hallinnan pyyntöjä.
 - Asiakasohjelman, joka ei ole verkkosivu, ei pidä lähettää `Origin`-otsaketta.
 
 ## Jatkuva yhteys
@@ -62,6 +65,7 @@ Ohjaussolmulta:
 | `state` | Koko nykyinen tila. Se korvaa edellisen |
 | `offer` | WebRTC-tarjous (SDP), joka lähetetään kerran ensimmäisen `state`-viestin jälkeen |
 | `tick` | Numero, joka lähetetään 200 ms:n välein |
+| `pass` | Teksti, jolla kirjautuminen jatkuu toisessa ohjaussolmussa, katso [alempana](#useita-ohjaussolmuja). Lähetetään silloin tällöin, kun ohjaussolmuja on useita. Säilytä uusin yhtä salassa kuin eväste |
 | `denied` | `{"talkgroup", "reason"}`: pyyntö hylättiin. `talkgroup` puuttuu, jos pyyntö ei koskenut puhumista |
 
 Asiakasohjelmalta:
@@ -73,6 +77,7 @@ Asiakasohjelmalta:
 | `ptt` | `{"talkgroup", "on", "tick"}`: paina (`on: true` ja uusin merkki) tai vapauta. Kentän `talkgroup` sijasta voi käyttää luetteloa `talkgroups` |
 | `channel` | `{"radio", "channel"}`: vaihda radion kanavaa, laskettuna 1:stä alkaen |
 | `language` | `"en"` tai `"fi"`: tekstien kieli tästä eteenpäin, jos käyttäjä vaihtaa sitä yhteyden aikana |
+| `signOut` | `true`: lopeta kirjautuminen. Asiakasohjelmalle, joka tuli lipulla (`ticket`). Muut käyttävät pyyntöä `/api/logout` |
 | `place` | Teksti: tämän päätteen sijainti tai tehtävä, esimerkiksi `"Station 2"` tai `"Shift leader"` |
 
 Ohjaussolmu sulkee yhteyden, kun viestejä ei ole tullut 5 sekuntiin. Se sulkee sen myös,
@@ -146,6 +151,32 @@ kuluttua ja tarkista ensin `/api/session`.
 - Tyypin `TEST` puheryhmässä voi olla papukaija, joka toistaa jokaisen puheenvuoron puolen
   sekunnin kuluttua, enintään 30 sekuntia. Se on luettelossa `terminals` tunnisteella
   `parrot` eikä vaadi asiakasohjelmalta mitään erityistä.
+
+### Useita ohjaussolmuja
+
+Tilan `controlNodes` luettelee klusterin ohjaussolmut, pääohjaussolmu ensimmäisenä. Kenttä
+puuttuu, kun ohjaussolmuja on vain yksi.
+
+```json
+"controlNodes": [
+  {"name": "cn1", "web": "https://lfmconnect.example.com", "main": true, "self": true, "online": true},
+  {"name": "cn2", "web": "https://cn2.lfmconnect.example.com", "online": true}
+]
+```
+
+Säilytä uusin luettelo ja käytä yhtä ohjaussolmua kerrallaan. Kun yhteys käytössä olevaan
+on epäonnistunut kahdesti peräkkäin, siirry seuraavaan:
+
+1. Lähetä sen `web`-osoitteeseen `POST /api/pass`, jossa on `{"pass": "..."}`, ilman
+   evästettä. Se vastaa `{"ticket"}`.
+2. Avaa `wss://HOST/ws?ticket=TICKET` 30 sekunnin kuluessa. Lippu toimii kerran.
+3. Jos sekin epäonnistuu, jatka seuraavaan. Aloita viimeisen jälkeen alusta siitä
+   ohjaussolmusta, jossa käyttäjä kirjautui sisään, ja käytä evästettä.
+
+Pyynnön `/api/pass` tila 401 tarkoittaa, että tekstiä `pass` ei hyväksytä. Se toimii 24
+tuntia lähettämisestään. Puhelinsovelluksen ei pidä silloin unohtaa kirjautumista, koska se
+voi edelleen olla voimassa siellä, missä se tehtiin. Älä koskaan lähetä evästettä toiseen
+ohjaussolmuun äläkä siirtymisen jälkeen paina puhepainiketta käyttäjän puolesta.
 
 ### Sijainti tai tehtävä
 

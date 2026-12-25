@@ -18,7 +18,7 @@ LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksest
 
 ![LFMconnectin osat ja niiden yhteydet](images/overview.png)
 
-*Ohjaussolmu on keskellä. Selaimet, puhelimet ja radiosolmut ottavat yhteyden siihen, eivät koskaan toisiinsa.*
+*Ohjaussolmu on keskellä. Selaimet, puhelimet ja radiosolmut ottavat yhteyden siihen, eivät koskaan toisiinsa. Klusterissa voi olla [useita ohjaussolmuja](#useita-ohjaussolmuja).*
 
 | Osa | Missä toimii | Lähdekoodi |
 | --- | --- | --- |
@@ -36,9 +36,9 @@ LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksest
 | Portti | Ohjelman oletus | Cloud-initillä asennetulla palvelimella | Käyttö |
 | --- | --- | --- | --- |
 | Verkko-osoite | TCP 8443 | TCP 443 | Sivut, kirjautuminen, jatkuva yhteys, Let's Encrypt |
-| Radiosolmut | TCP 8444 | TCP 8444 | Radiosolmujen liittäminen ja ohjaus sekä niiden ääni, jos UDP ei pääse läpi |
+| Radiosolmut | TCP 8444 | TCP 8444 | Radiosolmujen liittäminen ja ohjaus sekä niiden ääni, jos UDP ei pääse läpi. Myös kaikki ohjaussolmujen välinen liikenne |
 | Ääni | UDP 8443 | UDP 8443 | Kaikkien käyttäjien WebRTC-ääni sekä radiosolmujen ääni ja elonmerkit |
-| Käyttöönotto-ohjelma | TCP 8445, vain palvelimen sisäisesti (loopback) | Sama | Klusterin perustaminen, kerran |
+| Käyttöönotto-ohjelma | TCP 8445, vain palvelimen sisäisesti (loopback) | Sama | Klusterin perustaminen tai siihen liittyminen, kerran |
 | SSH | Ei kuulu LFMconnectiin | TCP 22 | Ylläpito ja tunneli käyttöönotto-ohjelmaan |
 
 Radiosolmu ei tarvitse avoimia portteja. Se ottaa yhteyksiä vain ulospäin, joten se toimii [osoitteenmuunnoksen (NAT) takana](#natin-takana). TCP-porttia 80 ei kuuntele mikään.
@@ -65,7 +65,8 @@ Radiosolmu ei tarvitse avoimia portteja. Se ottaa yhteyksiä vain ulospäin, jot
 3. Se lataa avaimensa ja varmenteen myöntäjän (CA) datakansiosta tai luo ne ensimmäisellä käynnistyksellä.
 4. Se avaa tietokannan, tarkistaa koko muutoslokin ja kokoaa asetukset siitä. Jos jokin tarkistus epäonnistuu, ohjelma pysähtyy.
 5. Se lataa tallennetut kirjautumiset ja avaa äänen UDP-portin jokaisessa verkko-osoitteessa, joka tietokoneella on sillä hetkellä.
-6. Jos klusteria ei ole perustettu, se ajaa vain käyttöönotto-ohjelmaa ja odottaa. Verkko-osoite ja radiosolmujen portti avataan sen jälkeen.
+6. Jos klusteria ei ole perustettu eikä siihen ole liitytty, se ajaa vain käyttöönotto-ohjelmaa ja odottaa. Verkko-osoite ja radiosolmujen portti avataan sen jälkeen.
+7. Jos klusterissa on useita ohjaussolmuja, se ottaa yhteyden pääohjaussolmuun.
 
 Vaiheen 5 vuoksi ohjaussolmu on käynnistettävä uudelleen, jos tietokone saa uuden IP-osoitteen.
 
@@ -92,9 +93,11 @@ Vaiheen 5 vuoksi ohjaussolmu on käynnistettävä uudelleen, jos tietokone saa u
 | Radiosolmuportin varmenne (Ed25519) | Vain muistissa | 90 päivää. Vaihdetaan 45 päivän jälkeen ja jokaisella käynnistyksellä | Osoittaa radiosolmuille, että tämä on niiden klusteri |
 | Radiosolmun avain ja varmenne (Ed25519) | `node.json` solmussa | 2 vuotta, uusimista ei vielä ole | Osoittaa ohjaussolmulle, mikä radio on kyseessä |
 | Verkkovarmenne | `certificates/` | Let's Encryptin määräämä | HTTPS selaimille ja puhelimille |
-| Pääpalautusavain (Ed25519) | Paperilla, 3 osassa | Ei pääty | Ei vielä mihinkään. Ohjaussolmulla on vain julkinen puolisko |
+| Pääpalautusavain (Ed25519) | Paperilla, 3 osassa | Ei pääty | Siirtää pääohjaussolmun roolin. Ohjaussolmulla on vain julkinen puolisko |
+| Pääsyavaimet (tavallisesti ECDSA P-256) | Käyttäjän puhelimessa, tietokoneessa tai fyysisessä turva-avaimessa | Kunnes poistetaan | Kirjaavat sisään ja hyväksyvät ohjaussolmuja. Ohjaussolmulla on vain julkinen puolisko |
 
 - **Kaksi erillistä luottamuksen maailmaa.** Verkko-osoite käyttää julkista varmennetta. Radiosolmuportti käyttää vain klusterin omaa CA:ta, ja sen varmenteessa on aina nimi `control.lfmconnect.internal`. Siksi radiosolmu ei välitä ohjaussolmun DNS-nimestä tai osoitteesta, eikä mikään julkinen varmenne voi esiintyä klusterina.
+- **Jokaisella ohjaussolmulla on oma CA** ja avain. Ne kaikki ovat asetuksissa, joten radiosolmu ja ohjaussolmu voivat tarkistaa minkä tahansa klusterin jäsenen. Varmenteen on oltava sen ohjaussolmun myöntäjältä, jonka se nimeää, joten mikään ohjaussolmu ei voi esiintyä toisena.
 - **Verkkovarmenne.** Kun `LFM_DOMAINS` on asetettu, ohjelma hakee varmenteet itse Let's Encryptiltä. Todistus tehdään TLS:n sisällä portissa 443 (TLS-ALPN-01), joten palvelimen edessä oleva välityspalvelin, joka päättää TLS-yhteyden, rikkoo sen. Kun `LFM_TLS_CERT` on asetettu, käytetään sen sijaan omia tiedostojasi, ja ne luetaan vain käynnistyksessä. Ilman kumpaakaan ohjelma tekee varmenteen nimelle `localhost`, ja selaimet varoittavat siitä.
 - **TLS-versiot.** Verkko-osoite vaatii vähintään TLS 1.2:n ja radiosolmuportti TLS 1.3:n.
 - **Avainta ei ole salattu levyllä.** Tiedostot voi lukea vain tili, jolla ohjelma toimii. Tiedoston `control.key` kopioija voi esiintyä klusterina.
@@ -103,7 +106,7 @@ Vaiheen 5 vuoksi ohjaussolmu on käynnistettävä uudelleen, jos tietokone saa u
 
 Kunnes klusteri on olemassa, ohjaussolmu kirjoittaa lokiinsa kertakäyttöisen linkin, kuten `http://localhost:8445/#TOKEN`. Tunniste on 24 satunnaista tavua ja vaihtuu jokaisella käynnistyksellä. Merkin `#` jälkeistä osaa ei koskaan lähetetä, kun sivu ladataan. Sivu laittaa sen jokaisen pyynnön `X-Setup-Token`-otsakkeeseen.
 
-Käyttöönotto-ohjelma käyttää salaamatonta HTTP:tä. Se on turvallista vain siksi, että siihen pääsee vain palvelimelta itseltään. Siksi `LFM_SETUP_ADDR` on oltava loopback-osoite, eikä ohjelma hyväksy muuta. Toiselta tietokoneelta siihen pääsee SSH-tunnelilla, joka huolehtii salauksesta. Perustamisen jälkeen käyttöönotto-ohjelma sulkeutuu lopullisesti, eikä `LFM_SETUP_ADDR` enää vaikuta.
+Käyttöönotto-ohjelma käyttää salaamatonta HTTP:tä. Se on turvallista vain siksi, että siihen pääsee vain palvelimelta itseltään. Siksi `LFM_SETUP_ADDR` on oltava loopback-osoite, eikä ohjelma hyväksy muuta. Toiselta tietokoneelta siihen pääsee SSH-tunnelilla, joka huolehtii salauksesta. Perustamisen jälkeen käyttöönotto-ohjelma sulkeutuu lopullisesti, eikä `LFM_SETUP_ADDR` enää vaikuta. Ensimmäinen sivu kysyy, perustetaanko klusteri vai [liitytäänkö sellaiseen](#ohjaussolmun-lisääminen). Perustaminen etenee näin:
 
 1. **Ensimmäinen klusterin pääkäyttäjä.** Perustaja täyttää tiedot. Ohjaussolmu laskee salasanasta tiivisteen ja luo todennussovelluksen salaisuuden. Pääkäyttäjä saa viisi koko klusterin laajuista oikeutta: klusterin pääkäyttäjä, radiosolmujen ylläpitäjä, kuuntelu, puhe ja kanavan vaihto.
 2. **Palautusavain.** Selain luo Ed25519-avaimen 32 satunnaisesta tavusta ja lähettää vain julkisen puoliskon. Se jakaa yksityisen puoliskon Shamirin salaisuudenjaolla tavu kerrallaan 3 osaan, joista mitkä tahansa 2 riittävät. Jokainen osa kirjoitetaan neljän kirjaimen ja numeron ryhmiin, ja siinä on tarkistussumma, joka paljastaa kirjoitusvirheet.
@@ -129,7 +132,7 @@ Tietokannassa on kolme osaa: `events` (muutosloki), `audit` (tapahtumaloki) ja `
 
 ### Muutosloki
 
-Asetuksia ei tallenneta sellaisinaan. Tietokannassa on jokainen muutos, ja ohjelma toistaa ne kaikki käynnistyessään. Jokaisessa merkinnässä on numero, aika, ohjaussolmun nimi, tekijä, muutos ja edellisen merkinnän SHA-256-tiiviste. Ohjaussolmu allekirjoittaa jokaisen merkinnän avaimellaan.
+Asetuksia ei tallenneta sellaisinaan. Tietokannassa on jokainen muutos, ja ohjelma toistaa ne kaikki käynnistyessään. Jokaisessa merkinnässä on numero, aika, ohjaussolmun nimi, tekijä, muutos ja edellisen merkinnän SHA-256-tiiviste. Pääohjaussolmu allekirjoittaa jokaisen merkinnän avaimellaan, ja muut kopioivat merkinnät sellaisinaan.
 
 Jokaisella käynnistyksellä ohjelma tarkistaa kaikki allekirjoitukset, numerot ja tiivisteet. Merkinnän muuttaminen, poistaminen tai siirtäminen keskeltä huomataan, ja ohjelma kieltäytyy käynnistymästä viestillä *the change log cannot be trusted*. **Lopusta** katkaistuja merkintöjä ei huomata, koska mikään niiden jälkeinen ei viittaa niihin. Vanha varmuuskopio näyttää siksi kelvolliselta.
 
@@ -154,12 +157,18 @@ Jokaisella käynnistyksellä ohjelma tarkistaa kaikki allekirjoitukset, numerot 
 | `removeRadio` | Poistaa radion ja kaikki vain sille annetut oikeudet |
 | `offerEnrolment` | Tekee liittämiskoodin ja lopettaa nykyisen tietokoneen pääsyn |
 | `enrolRadio` | Sitoo solmun sen tietokoneen avaimeen. Nimi on ajalta, jolloin jokaisella solmulla oli yksi radio |
+| `addPasskey` | Tallentaa käyttäjän uuden pääsyavaimen. Käyttäjällä voi olla niitä 10 |
+| `removePasskey` | Poistaa pääsyavaimen |
+| `startControlNodes` | Aloittaa ohjaussolmujen luettelon, jossa tämä on pääohjaussolmu. Tehdään ensimmäisen liittymiskoodin yhteydessä |
+| `addControlNode` | Lisää ohjaussolmun, sen nimen, osoitteet ja CA:n. Siinä on klusterin pääkäyttäjän pääsyavaimen allekirjoitus |
+| `removeControlNode` | Poistaa ohjaussolmun lopullisesti. Se vaatii samanlaisen allekirjoituksen |
+| `takeOver` | Tekee toisesta ohjaussolmusta pääohjaussolmun. Siinä on palautusavaimen allekirjoitus |
 
 Käyttäjiä ja puheryhmiä ei voi poistaa, eikä mitään voi nimetä uudelleen tai siirtää toiseen puheryhmään. Poistetun solmun tai radion numeroa (ID) ei koskaan käytetä uudelleen.
 
 **Vanhempien julkaisujen radiot.** Julkaisuun 0.2.0 asti solmulla oli täsmälleen yksi radio. Kun ohjelma toistaa tällaisen `addRadio`-muutoksen, se tekee radiolle solmun, jolla on sama ID ja nimi. Radiolla ei ole vielä liitäntäkorttia, joten se ei voi lähettää, ennen kuin ylläpitäjä valitsee kortin.
 
-Julkaisut 0.1.0 ja 0.1.1 eivät tunne muutoksia `setAccess` ja `setParrot` eivätkä verkkotyyppiä TEST. Kun jokin niistä on lokissa, nämä julkaisut eivät voi käynnistyä tietokannalla, joten niihin ei voi palata. Samoin julkaisut versioon 0.2.0 asti eivät tunne muutoksia `addNode`, `removeNode`, `setInterface` ja `removeRadio`, julkaisut versioon 0.3.0 asti muutoksia `setTalkgroupLimit` ja `setRadioLimit`, julkaisut versioon 0.5.0 asti muutosta `setDetails` eivätkä julkaisut versioon 0.9.0 asti muutosta `setAuthenticator`. Viimeksi mainitut myös ohittavat säännön, että käyttäjän on käytettävä todennussovellusta. **Varmuuskopioi datakansio ennen päivitystä, joka tuo ne.**
+Julkaisut 0.1.0 ja 0.1.1 eivät tunne muutoksia `setAccess` ja `setParrot` eivätkä verkkotyyppiä TEST. Kun jokin niistä on lokissa, nämä julkaisut eivät voi käynnistyä tietokannalla, joten niihin ei voi palata. Samoin julkaisut versioon 0.2.0 asti eivät tunne muutoksia `addNode`, `removeNode`, `setInterface` ja `removeRadio`, julkaisut versioon 0.3.0 asti muutoksia `setTalkgroupLimit` ja `setRadioLimit`, julkaisut versioon 0.5.0 asti muutosta `setDetails`, julkaisut versioon 0.9.0 asti muutosta `setAuthenticator` eivätkä julkaisut versioon 0.13.1 asti pääsyavaimia ja ohjaussolmuja. Julkaisut versioon 0.9.0 asti myös ohittavat säännön, että käyttäjän on käytettävä todennussovellusta. **Varmuuskopioi datakansio ennen päivitystä, joka tuo ne.**
 
 Jokainen muutos tarkistetaan uudelleen tallennushetkellä lukon sisällä. Pääkäyttäjä, joka on juuri menettänyt oikeutensa, ei voi saada muutosta livahtamaan läpi.
 
@@ -173,8 +182,12 @@ Tapahtumaloki kertoo, kuka teki mitä. Siinä säilyvät uusimmat 100 000 merkin
 - puhumisen aloitus ja lopetus sekä hylätyt yritykset puhua ilman oikeutta
 - kanavan vaihdot, radiosolmun lähetysaikarajan katkaisemat lähetykset ja radiot, jotka mykistettiin liian pitkän vastaanoton vuoksi
 - hallinnan muutokset ja hylätyt hallintapyynnöt
+- lisätyt, poistetut ja hylätyt pääsyavaimet sekä ohjaussolmut, jotka liittyivät, poistuivat tai ottivat pääroolin
+- kirjautumiset, jotka siirtyivät tänne toisesta ohjaussolmusta
 
 Siihen ei kirjata uloskirjautumisia, käytettyjä kutsulinkkejä, liittämisiä eikä radioista tulevia puheenvuoroja. Käytetyt kutsulinkit ja liittämiset ovat muutoslokissa. Radioiden puheenvuorot ovat ohjelman omassa lokissa.
+
+Jokaisella ohjaussolmulla on oma tapahtumaloki siitä, mitä siinä tapahtui. Lokeja ei yhdistetä.
 
 ## Kirjautuminen ja oikeudet
 
@@ -189,6 +202,17 @@ Siihen ei kirjata uloskirjautumisia, käytettyjä kutsulinkkejä, liittämisiä 
 - **Arvaamista** hidastetaan verkon ja nimen yhdistelmän mukaan sekä pelkän verkon mukaan. Verkko on yksi IPv4-osoite tai ne 2^64 IPv6-osoitetta, joiden ensimmäiset 64 bittiä ovat samat. Viides peräkkäinen epäonnistuminen lukitsee 1 sekunniksi, ja jokainen seuraava kaksinkertaistaa ajan 15 minuuttiin asti. Yritys lasketaan epäonnistuneeksi, kunnes se on onnistunut, joten yhtäaikaisetkin yritykset lasketaan. Onnistunut kirjautuminen nollaa molemmat laskurit. Saman osoitteen takana olevat ihmiset jakavat jälkimmäisen.
 - **Väärät kertakoodit oikean salasanan jälkeen** lasketaan myös käyttäjittäin, kaikista verkoista yhteensä, samoin odotusajoin. Tämä laskuri ei koske verkkoa, jossa käyttäjällä on kirjautuminen, jota ei ole lopetettu, joten kukaan ei voi lukita käyttäjää ulos siellä. Sivu vastaa samoin kuin väärään salasanaan. Tapahtumaloki kertoo todellisen syyn. Ohjaussolmun uudelleenkäynnistys nollaa kaikki nämä laskurit.
 - Muista verkoista tulevat väärät salasanat eivät koskaan lukitse käyttäjää ulos.
+
+### Pääsyavaimet
+
+Pääsyavain on avainpari puhelimessa, tietokoneessa tai fyysisessä turva-avaimessa (WebAuthn). Selain käyttää sitä vain oikeassa verkko-osoitteessa, joten väärä sivu ei voi saada siltä käyttökelpoista vastausta.
+
+- **Kenellä se voi olla.** Käyttäjät, joilla on hallintaoikeuksia, lisäävät pääsyavaimia **Hallinta**-sivun kohdassa **Pääsyavaimesi**. Ensimmäinen vaatii myös kertakoodin ja seuraavat kirjautumisen pääsyavaimella.
+- **Mitä se muuttaa.** `POST /api/passkey/login` kirjaa sisään pelkällä pääsyavaimella, koska avain kysyy PIN-koodin, sormenjäljen tai vastaavan. Kun käyttäjällä on pääsyavain, hänen hallintapyyntönsä hyväksytään vain kirjautumisesta, jossa sitä käytettiin. Salasanalla ja kertakoodilla hän pääsee edelleen sisään päivystäjänä.
+- **Milloin se vaaditaan.** Klusterin pääkäyttäjä tarvitsee pääsyavaimen ohjaussolmujen lisäämiseen ja poistamiseen. Kun ohjaussolmuja on useita, pääkäyttäjä ei voi poistaa viimeistä pääsyavaintaan.
+- **Verkkotunnus.** Pääsyavaimet kuuluvat siihen nimeen, joka on ensimmäisenä asetuksessa `LFM_DOMAINS` siinä ohjaussolmussa, jossa ensimmäinen pääsyavain tehtiin. Ne toimivat sillä nimellä ja sen alla olevilla nimillä. Jos ensimmäinen ohjaussolmu on `lfmconnect.example.com`, anna toiselle nimeksi `cn2.lfmconnect.example.com`. Jos ohjaussolmun nimi ei liity siihen, pääsyavaimet eivät toimi siinä.
+- **Tarkistukset.** Ohjaussolmu tarkistaa haasteen, sivun osoitteen, sen, että käyttäjä on varmennettu, ja allekirjoituksen. Haaste toimii 5 minuuttia. Laitteelta ei pyydetä todistusta sen alkuperästä, joten sen merkkiä ei tiedetä.
+- **Kaikki pääsyavaimet kadonneet.** Pysäytä pääohjaussolmu ja aja kerran `lfm-control -reset-passkeys HANDLE` samalla datakansiolla ja nimellä. Käyttäjä pääsee sitten hallintaan salasanalla ja kertakoodilla ja voi lisätä uusia.
 
 ### Kirjautumiset
 
@@ -210,6 +234,7 @@ Aika lasketaan kirjautumisesta, eikä käyttö pidennä sitä. Jatkuva yhteys su
 | Uusi kutsulinkki | Kaikki käyttäjän kirjautumiset poistetaan ja yhteydet sulkeutuvat |
 | Käyttäjä poistetaan käytöstä | Kaikki käyttäjän kirjautumiset poistetaan ja yhteydet sulkeutuvat heti. Käyttäjän ottaminen takaisin käyttöön ei palauta niitä. Julkaisussa 0.1.0 kirjautuminen, jonka aika ei ollut täynnä, toimi jälleen |
 | Ohjaussolmu käynnistyy uudelleen | Säilyvät |
+| Käytössä oleva ohjaussolmu menetetään | Toinen ohjaussolmu [jatkaa kirjautumista](#miten-sivut-ja-puhelimet-siirtyvät) |
 
 ### Kutsulinkit
 
@@ -262,6 +287,80 @@ Kaikki tarkistukset tehdään ohjaussolmussa. Sivu piilottaa sen, mitä käyttä
 - Yhdestä verkosta voi olla 200 yhteyttä verkkosivujen porttiin ja 200 radiosolmujen porttiin. Kumpikin portti ottaa yhteensä 2 000 yhteyttä. Sen yli yhdistämään pääsevät vain verkot, joita kirjautunut käyttäjä tai hyväksytty radiosolmu on käyttänyt. Luotettuja välityspalvelimia ei rajoiteta.
 - Kentät, joita ohjaussolmu ei tunne, hylätään.
 - Otsaketta `X-Forwarded-For` uskotaan vain verkoista, jotka ovat asetuksessa `LFM_TRUSTED_PROXIES`.
+
+## Useita ohjaussolmuja
+
+Klusterissa voi olla useita ohjaussolmuja. **Yksi niistä on pääohjaussolmu, ja vain se muuttaa asetuksia.** Muut kopioivat sen muutoslokin ja välittävät liikennettä. Jos niiden välinen yhteys katkeaa, kumpikin puoli jatkaa yksin niillä käyttäjillä ja radioilla, jotka se tavoittaa.
+
+| | Pääohjaussolmu | Muut |
+| --- | --- | --- |
+| Kirjautuminen, kuuntelu, puhuminen, kanavan vaihto | Kyllä | Kyllä |
+| Radiosolmut ottavat yhteyden | Kyllä | Kyllä |
+| Käyttäjät, oikeudet, puheryhmät, radiot ja pääsyavaimet | Voi muuttaa | Voi katsoa |
+| Käyttäjän poistaminen käytöstä | Kyllä, kaikkialla | Kyllä, kyseisessä ohjaussolmussa heti ja kaikkialla, kun pääohjaussolmu saa tiedon. Klusterin pääkäyttäjää ei voi poistaa käytöstä näin |
+| Kirjautumisen lopettaminen | Kyllä, kaikkialla | Kyllä, kaikkialla |
+
+### Ohjaussolmun lisääminen
+
+1. Klusterin pääkäyttäjä, jolla on pääsyavain, tekee liittymiskoodin **Hallinta**-sivun kohdassa **Ohjaussolmut**. Koodissa on `lfmj1.` ja sen jälkeen pääohjaussolmun osoite, sen CA-varmenteen SHA-256-tiiviste, tunniste ja päättymisaika. Se toimii 1 tunnin ja yhdelle ohjaussolmulle.
+2. Koodi liitetään uuden ohjaussolmun käyttöönottosivulle. Uusi solmu ottaa yhteyden pääohjaussolmun osoitteeseen `/v1/cluster/join`, tarkistaa CA:n tiivisteen ennen tunnisteen lähettämistä ja osoittaa, että sillä on oman CA:nsa avain.
+3. Kumpikin sivu näyttää uuden ohjaussolmun CA:n sormenjäljen: 5 ryhmää, joissa on 4 kirjainta ja numeroa. Pääkäyttäjä vertaa niitä.
+4. Pääkäyttäjä hyväksyy pääsyavaimella. Sen allekirjoitus kattaa uuden ohjaussolmun nimen, CA:n ja osoitteet, joten kukaan ei voi muuttaa niitä myöhemmin, ei myöskään se, jolla on vain pääkäyttäjän avoin sivu.
+5. Uusi ohjaussolmu saa koko muutoslokin ja tarkistaa jokaisen sen allekirjoituksen. Sitten se avaa porttinsa.
+
+Uusi ohjaussolmu tarvitsee oman nimen (`LFM_NAME`), oman asetuksen `LFM_DOMAINS` ja asetukseen `LFM_NODE_HOST` osoitteen, jonka muut ohjaussolmut ja kaikki radiosolmut tavoittavat. **Näitä ei voi muuttaa jälkeenpäin.** Toiseen osoitteeseen siirtynyt ohjaussolmu on poistettava ja liitettävä uudelleen tyhjällä datakansiolla ja uudella nimellä.
+
+**Se saa kaiken, mitä muutoslokissa on**, myös salasanojen tiivisteet ja todennussovellusten avaimet. Suojaa jokainen ohjaussolmu yhtä hyvin kuin ensimmäinen.
+
+### Ohjaussolmujen välinen yhteys
+
+Jokainen muu ohjaussolmu pitää yhden WebSocketin auki pääohjaussolmuun osoitteessa `/v1/cluster/link` radiosolmujen portissa (TCP 8444). Kumpikin pää näyttää oman CA:nsa varmenteen, ja TLS 1.3 salaa kaiken. Pääroolin siirron jälkeen suunta vaihtuu, joten **TCP 8444:n on oltava auki jokaiseen ohjaussolmuun**. Yhteydessä kulkevat:
+
+- muutoslokin uudet merkinnät
+- kunkin puheryhmän puhevuoron haltija 200 ms:n välein ja numero, joka toisen puolen on toistettava
+- puhe samoina Opus-paketteina, jotka tulivat puhujalta
+- yhteydessä olevat päätteet, radiot ja radiosolmut sekä pyynnöt vaihtaa kanavaa
+- lopetetut kirjautumiset ja estetyt käyttäjät
+
+**Vastaanottava ohjaussolmu tarkistaa kaiken uudelleen omasta kopiostaan asetuksista:** että käyttäjä on olemassa, saa puhua kyseiseen puheryhmään ja että hänellä on sen verkkotyyppi, tai että radio kuuluu siihen. Ohjaussolmu ei voi itse ilmoittaa, että sen viesti on sallittu.
+
+**Kuka puhuu.** Pääohjaussolmu päättää. Toisessa ohjaussolmussa puhuja aloittaa heti odottamatta sitä, ja hänet pysäytetään, jos pääohjaussolmu vastaa puhevuoron olevan jollakulla muulla. Kun kaksi aloittaa yhtä aikaa, häviäjä katkaistaan suunnilleen siinä ajassa, jonka viesti kulkee sinne ja takaisin.
+
+**Kun yhteys katkeaa tai jumiutuu**, sitä pitkin tullut puheenvuoro päättyy toisella puolella, kun uusin viesti on yli 0,8 sekuntia vanha. Sen puolen radiot vapauttavat PTT:n. Kun yhteys on ollut hiljaa 5 sekuntia, se suljetaan, ja sitä yritetään uudelleen 1–10 sekunnin välein. Yhteydet kulkevat TCP:llä, joten ohjaussolmujen välillä kadonneet paketit viivästyttävät puhetta.
+
+Radion lähettimen kytkee aina se ohjaussolmu, johon sen radiosolmu on yhteydessä, eikä mikään muu. **Katkon aikana vain radiosolmun kanssa samalla puolella olevat käyttäjät kuulevat radion ja puhuvat sen kautta.**
+
+### Jos pääohjaussolmu menetetään
+
+Liikenne jatkuu ilman sitä, mutta mitään ei voi muuttaa. Kun se on poissa lopullisesti tai pidempään kuin voit odottaa, klusterin pääkäyttäjä kirjautuu pääsyavaimella toiseen ohjaussolmuun ja valitsee **Tee tästä pääohjaussolmu**. Siihen tarvitaan kaksi palautusavaimen osaa. Selain yhdistää ne ja allekirjoittaa siirron, eikä itse avainta lähetetä.
+
+- Muutos saa suuremman numeron (kauden) kuin mikään aiempi siirto. Jokainen ohjaussolmu tarkistaa allekirjoituksen itse.
+- Uusi pääohjaussolmu ilmoittaa siitä muille osoitteessa `/v1/cluster/takeover` ja yrittää uudelleen 30 sekunnin välein, kunnes ne seuraavat sitä.
+- **Jos vanha palaa, se seuraa uutta.** Vain siinä tehdyt muutokset menetetään, ja sen tapahtumaloki kertoo, kuinka monta niitä oli.
+- Jos pääohjaussolmuun palautetaan vanha varmuuskopio, se saa uudemmat muutokset takaisin toiselta ohjaussolmulta.
+
+Poistettu ohjaussolmu sulkee yhteytensä, kun se saa tiedon poistosta, ja muut torjuvat sen. Siihen asti se voi edelleen palvella ihmisiä, jotka ottavat siihen yhteyden.
+
+### Miten sivut ja puhelimet siirtyvät
+
+Verkkosivun ja sovelluksen saamassa tilassa on kaikkien ohjaussolmujen luettelo. Se tulee yhteydellä, jolla ne ovat kirjautuneina, joten se on yhtä luotettava kuin kyseinen ohjaussolmu. Ne käyttävät yhtä ohjaussolmua kerrallaan.
+
+1. Kun ohjaussolmuja on useita, pääte saa myös jatkoluvan (pass), uuden 10 minuutin välein. Ohjaussolmu allekirjoittaa sen. Siinä ovat käyttäjä ja kirjautuminen, ja se toimii 24 tuntia.
+2. Kahden peräkkäisen epäonnistumisen jälkeen pääte siirtyy luettelon seuraavaan ohjaussolmuun ja aloittaa viimeisen jälkeen alusta.
+3. Se lähettää siellä jatkoluvan pyynnöllä `POST /api/pass`. Ohjaussolmu tarkistaa allekirjoituksen, sen, että kirjautumista ei ole lopetettu, ja sen, että käyttäjä saa edelleen kirjautua samalla salasanalla. Vastauksena on yhden yhteyden lippu (ticket), joka toimii 30 sekuntia.
+
+- **Puheenvuoro ei koskaan siirry.** Se päättyy yhteyden mukana, ja käyttäjän on painettava uudelleen.
+- **Sivu** pysyy auki, mutta hallinta on piilossa, kun se käyttää toista ohjaussolmua. Se palaa vasta, kun se ladataan uudelleen tai toinen vikaantuu. Kun ohjaussolmu lisätään, avoin sivu pyytää lataamaan itsensä uudelleen, koska selain sallii sille yhteydet vain niihin ohjaussolmuihin, jotka se tunsi avattaessa.
+- **Sivu, joka avataan ohjaussolmun ollessa poissa,** ei voi tulla siitä. Service worker näyttää sivun, jolla on linkit muihin. Se toimii vain selaimessa, jossa sivua on käytetty aiemmin.
+- **Sovellus** säilyttää luettelon ja jatkoluvan kirjautumisen kanssa salattuina. Se aloittaa siitä ohjaussolmusta, johon käyttäjä kirjautui. Vain se voi lopettaa kirjautumisen: jos muut hylkäävät vanhan jatkoluvan, sovellus kertoo siitä ja yrittää edelleen ensimmäistä.
+
+### Miten radiosolmut siirtyvät
+
+Ohjaussolmu lähettää luettelon jokaiselle radiosolmulle, joka tallentaa sen tiedostoon `node.json`. Kahden peräkkäisen epäonnistumisen jälkeen solmu siirtyy seuraavaan ohjaussolmuun kaikkien radioidensa kanssa yhtä aikaa. Se vapauttaa ensin PTT:n, joten radiolla ei koskaan ole kahta ohjaussolmua, jotka kertovat sille, mitä lähettää. Se pysyy uudessa, kunnes sekin vikaantuu. ESP32-S3:lla toimiva radiosolmu ei vielä siirry.
+
+### Klusterin päivittäminen
+
+Päivitä ensin muut ohjaussolmut ja viimeiseksi pääohjaussolmu. Ohjaussolmu, joka ei tunne uutta muutoslajia, lopettaa kopioinnin, kertoo siitä hallintasivullaan ja välittää edelleen liikennettä.
 
 ## Jatkuva yhteys
 
@@ -512,12 +611,13 @@ Liittämiskoodi on `lfm1.` ja sen perässä base64url-tekstiä. Siinä on JSON-m
 - Ohjaussolmu muistaa solmun julkisen avaimen tiivisteen. Se, eikä vain varmenne, ratkaisee, hyväksytäänkö solmu.
 - **Vaihda solmu** tekee uuden koodin ja poistaa vanhan avaimen tiivisteen. Vanha solmu katkaistaan heti, ja sen varmenne on hyödytön.
 - Koodissa oleva osoite tulee asetuksesta `LFM_NODE_HOST` ja tallentuu solmuun. Jos muutat asetusta myöhemmin, nykyiset solmut käyttävät yhä vanhaa osoitetta, ja ne on liitettävä uudelleen.
+- Yhdessä ohjaussolmussa liitetty solmu kelpaa niille kaikille, koska jokainen tarkistaa sen avaimen tiivisteen.
 
 ### Tiedostot
 
 | Tiedosto | Sisältö |
 | --- | --- |
-| `/var/lib/lfmconnect/node.json` | Osoite, solmun ID, yksityinen avain, varmenne ja klusterin CA |
+| `/var/lib/lfmconnect/node.json` | Osoite, solmun ID, yksityinen avain, varmenne, klusterin CA sekä kaikkien ohjaussolmujen osoitteet ja CA:t |
 | `/var/lib/lfmconnect/cards-in-use.json` | Liitäntäkortit, joiden lähetin voi olla kytkettynä. Lukijana `lfm-node -release` ja käynnistys |
 | `/etc/lfmconnect/node.env` | Asetukset |
 | `/etc/lfmconnect/enrol.txt` | Uusi liittämiskoodi. Siirretään ja poistetaan, kun palvelu käynnistyy |
@@ -655,7 +755,9 @@ Sivu on tavallista HTML:ää, CSS:ää ja JavaScriptiä ilman kehystä tai ulkop
 | --- | --- |
 | `app.js` | Kirjautuminen, jatkuva yhteys, puhepainikkeet, puheryhmäpaneelit |
 | `sound.js` | Mikrofoni, kaiutin, tasot, merkkiäänet ja kokeet |
-| `admin.js` | Hallinta |
+| `admin.js`, `cluster.js`, `keys.js` | Hallinta, ohjaussolmut ja pääsyavaimet |
+| `nodes.js` | Ohjaussolmujen luettelo ja siirtyminen toiseen |
+| `sw.js`, `offline.html`, `offline.js` | Sivu, joka näkyy, kun ohjaussolmu ei vastaa |
 | `setup.js`, `shamir.js` | Käyttöönotto-ohjelma ja palautusavain |
 | `lang.js`, `fi.js` | Kielen valinta ja suomenkieliset tekstit |
 
@@ -665,7 +767,7 @@ Sivu on tavallista HTML:ää, CSS:ää ja JavaScriptiä ilman kehystä tai ulkop
 - **Se vapauttaa itsestään**, kun ikkuna menettää kohdistuksen painikkeen ollessa painettuna, sivu piilotetaan, mikrofoni katoaa tai merkkiä ei ole tullut 1,5 sekuntiin.
 - **Katkaisun jälkeen** käyttäjän on vapautettava painike ja painettava uudelleen.
 - **Lukittuva puhepainike** on selainkohtainen valinta, joka on aluksi pois. Yksi painallus aloittaa puheen ja seuraava lopettaa. Kaikki turvasäännöt pysyvät ennallaan: sivu vastaa edelleen merkkeihin, ja puheaikaraja päättää puheenvuoron. Lukittu puheenvuoro jatkuu, kun käyttäjä työskentelee toisessa ikkunassa, mutta päättyy, kun sivu piilotetaan. Katkaisun jälkeen sivu ohittaa painallukset 1 sekunnin ajan, jottei lopettaa aikonut aloita uudelleen.
-- **Sen voi asentaa sovellukseksi.** Tiedosto `app.webmanifest` antaa nimen, kuvakkeet ja oman ikkunan. Service worker puuttuu tarkoituksella: sivu tulee aina ohjaussolmusta, joten asennettu sovellus ei voi pitää vanhaa kopiota. Ilman yhteyttä se ei toimi.
+- **Sen voi asentaa sovellukseksi.** Tiedosto `app.webmanifest` antaa nimen, kuvakkeet ja oman ikkunan. Sivu tulee aina ohjaussolmusta, joten asennettu sovellus ei voi pitää vanhaa kopiota. Service worker säilyttää vain sivun, joka näkyy, kun ohjaussolmu ei vastaa.
 - **Ohjaussolmun päivityksen jälkeen** avoin sivu näkee tilassa eri version kuin yhdistäessään ensimmäisen kerran. Silloin se tarjoutuu lataamaan itsensä uudelleen. Se ei tee sitä itsestään, koska ääni pysähtyy, kunnes käyttäjä käynnistää sen uudelleen.
 - **Selaimessa säilyvät:** valittu mikrofoni ja kaiutin, tasot, äänenvoimakkuudet, lukittuva puhepainike, viimeksi yksin yhdistetty puheryhmä, sijainti tai tehtävä ja kieli, jos käyttäjä on valinnut sen. Salasana ei säily.
 
@@ -686,7 +788,7 @@ Sovelluksessa on kaksi puoliskoa. Go-kielisessä ytimessä (`phone/`) ovat yhtey
 - **Kirjautuminen.** Salaisuus tallennetaan salattuna (AES-GCM) Androidin avainsäilössä olevalla avaimella, eikä sitä oteta varmuuskopioihin. Sovellus varoittaa 1 päivä ennen 30 päivän kirjautumisen päättymistä tai 1 tunti ennen 12 tunnin kirjautumisen päättymistä.
 - **Pääkäyttäjä kirjaa ulos.** Sovellus pysäyttää äänen ja palvelun, unohtaa kirjautumisen ja näyttää ilmoituksen.
 - **Varmenteet.** Vain testikoonti voi hyväksyä ohjaussolmun oman testivarmenteen, ja se näyttää ensin sormenjäljen.
-- **Uudelleen yhdistäminen** alkaa 1–2 sekunnin kuluttua ja harvenee 15–30 sekuntiin.
+- **Uudelleen yhdistäminen** alkaa 1–2 sekunnin kuluttua ja harvenee 15–30 sekuntiin. Kun ohjaussolmuja on useita, sovellus [siirtyy toiseen](#miten-sivut-ja-puhelimet-siirtyvät) kahden epäonnistumisen jälkeen.
 - **Tietoja** kirjautumisnäytöllä ja puheryhmien alla näyttää version, tekijänoikeuden, lisenssitiedon, lähdekoodin osoitteen ja kaikkien sovelluksen osien lisenssit.
 - **Versio.** Julkaisusta 0.2.0 alkaen sovelluksella on sama versionumero kuin julkaisulla.
 
@@ -804,7 +906,7 @@ Jokainen asetus toimii ympäristömuuttujana tai valitsimena. Valitsin menee muu
 
 | Muuttuja | Valitsin | Oletus | Mitä se tekee |
 | --- | --- | --- | --- |
-| `LFM_NAME` | `-name` | Pakollinen | Ohjaussolmun nimi. Siitä tulee osa uusien käyttäjien tunnisteita ja jokaista muutoslokin merkintää. Älä koskaan muuta sitä. Ohjelma ei huomaa, jos teet niin |
+| `LFM_NAME` | `-name` | Pakollinen | Ohjaussolmun nimi. Siitä tulee osa uusien käyttäjien tunnisteita ja jokaista muutoslokin merkintää. Älä koskaan muuta sitä. Ohjelma ei huomaa, jos teet niin. Klusterin jokainen ohjaussolmu tarvitsee oman nimen. Siinä ei saa olla välilyöntejä eikä merkkejä `/`, `"`, `:` ja `@` |
 | `LFM_DATA` | `-data` | `data` | Tietokannan ja avainten kansio. Kontissa `/data` |
 | `LFM_DOMAINS` | `-domains` | Tyhjä | Verkko-osoitteen nimet pilkuilla erotettuina. Ottaa käyttöön Let's Encryptin, joka tarvitsee portin 443. Ensimmäinen nimi näytetään käyttäjille |
 | `LFM_WEB_ADDR` | `-web` | `:8443` | Verkkosivujen osoite ja portti |
@@ -818,6 +920,7 @@ Jokainen asetus toimii ympäristömuuttujana tai valitsimena. Valitsin menee muu
 | `LFM_TRUSTED_PROXIES` | `-trusted-proxies` | Tyhjä | Verkot, kuten `192.0.2.0/24`, joiden `X-Forwarded-For`-otsaketta uskotaan. Jätä tyhjäksi, jos sinulla ei ole omaa välityspalvelinta |
 | `LFM_NODE_UPDATES` | `-node-updates` | Tyhjä | Radiosolmujen päivitystiedostojen kansio, kontissa `/node-updates`. Ilman sitä solmuja ei päivitetä |
 | Ei ole | `-debug` | Pois | Kirjoittaa lokiin enemmän |
+| Ei ole | `-reset-passkeys` | | Poistaa kaikki sen käyttäjän [pääsyavaimet](#pääsyavaimet), jolla on tämä käyttäjätunnus, ja pysähtyy. Vain pääohjaussolmussa, kun se on pysäytetty |
 | Ei ole | `-version` | | Tulostaa version, tekijänoikeuden ja lisenssin ja pysähtyy |
 
 Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.13.1`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
@@ -854,7 +957,10 @@ Asiakasohjelmat käyttävät ensimmäistä ryhmää. Hallintasivu käyttää toi
 | `POST /api/logout` | Kirjautunut | Kirjaa ulos |
 | `POST /api/invite` | Kutsulinkin haltija | Asettaa salasanan |
 | `POST /api/authenticator` | Salasanan haltija, jolla ei ole todennussovellusta | Luo salaisuuden sovellukselle ja tallentaa sen, kun koodi on oikein |
-| `GET /ws` | Kirjautunut | Jatkuva yhteys |
+| `POST /api/passkey/options` | Kuka tahansa | Mitä pääsyavaimen on allekirjoitettava |
+| `POST /api/passkey/login` | Pääsyavaimen haltija | Kirjaa sisään |
+| `POST /api/pass` | Klusterin minkä tahansa ohjaussolmun jatkoluvan haltija | Jatkaa kirjautumista täällä ja antaa lipun yhteen yhteyteen |
+| `GET /ws` | Kirjautunut tai lipun haltija | Jatkuva yhteys |
 | `GET /api/admin` | Kumpi tahansa hallintaoikeus | Kaikki, minkä hallintasivu näyttää. Käyttäjät, kirjautumiset ja tapahtumaloki vain klusterin pääkäyttäjälle |
 | `POST /api/admin/talkgroups` | Klusterin pääkäyttäjä | Lisää puheryhmän |
 | `POST /api/admin/talkgroups/parrot` | Klusterin pääkäyttäjä | Lisää tai poistaa puheryhmän papukaijan |
@@ -875,8 +981,19 @@ Asiakasohjelmat käyttävät ensimmäistä ryhmää. Hallintasivu käyttää toi
 | `POST /api/admin/radios/details` | Radiosolmujen ylläpitäjä | Muuttaa radiosta ja sen kanavista kirjattuja tietoja |
 | `POST /api/admin/radios/remove` | Radiosolmujen ylläpitäjä | Poistaa radion |
 | `POST /api/admin/radios/test` | Radiosolmujen ylläpitäjä | Lähettää äänimerkkiä 5 sekuntia |
+| `POST /api/admin/passkeys/options` | Kumpi tahansa hallintaoikeus | Mitä uusi pääsyavain tarvitsee |
+| `POST /api/admin/passkeys` | Kumpi tahansa hallintaoikeus | Lisää käyttäjälle itselleen pääsyavaimen |
+| `POST /api/admin/passkeys/remove` | Kumpi tahansa hallintaoikeus | Poistaa käyttäjän oman pääsyavaimen |
+| `POST /api/admin/control/invite` | Klusterin pääkäyttäjä, jolla on pääsyavain | Tekee liittymiskoodin ohjaussolmulle |
+| `POST /api/admin/control/cancel` | Klusterin pääkäyttäjä | Lopettaa liittymiskoodin voimassaolon |
+| `POST /api/admin/control/challenge` | Klusterin pääkäyttäjä | Mitä pääsyavaimen tai palautusavaimen on allekirjoitettava |
+| `POST /api/admin/control/approve` | Klusterin pääkäyttäjä, jolla on pääsyavain | Lisää odottavan ohjaussolmun |
+| `POST /api/admin/control/remove` | Klusterin pääkäyttäjä, jolla on pääsyavain | Poistaa ohjaussolmun |
+| `POST /api/admin/control/takeover` | Klusterin pääkäyttäjä, jolla on kaksi palautusavaimen osaa | Tekee tästä pääohjaussolmun |
 
-Käyttöönotto-ohjelmalla on oma osoite ja kolme pyyntöä: `POST /api/setup/manager`, `POST /api/setup/recovery` ja `POST /api/setup/finish`. Radiosolmuportissa niitä on neljä: `POST /v1/enrol`, `GET /v1/setup`, `GET /v1/node` ja `GET /v1/update`, joka lähettää päivitystiedoston.
+Muissa kuin pääohjaussolmussa asetuksia muuttavat pyynnöt hylätään, paitsi käyttäjän poistaminen käytöstä ja pääroolin siirto.
+
+Käyttöönotto-ohjelmalla on oma osoite ja neljä pyyntöä: `POST /api/setup/manager`, `POST /api/setup/recovery`, `POST /api/setup/finish` ja `POST /api/setup/join`. Radiosolmuportissa niitä on neljä radiosolmuja varten: `POST /v1/enrol`, `GET /v1/setup`, `GET /v1/node` ja `GET /v1/update`, joka lähettää päivitystiedoston. Ohjaussolmuja varten siinä on kolme: `POST /v1/cluster/join`, `GET /v1/cluster/link` ja `POST /v1/cluster/takeover`.
 
 ## Ajat ja rajat
 
@@ -932,6 +1049,18 @@ Nämä arvot ovat osa koodia, eikä niitä voi asettaa. Viimeisessä sarakkeessa
 | Yhteydet porttia kohti | 2 000 | `internal/control/limits.go` | `maxConns = 2000` |
 | Lyhin salasana | 12 merkkiä | `internal/auth/auth.go` | `MinPassword = 12` |
 | Aika vahvistaa uusi todennussovelluksen salaisuus | 30 min | `internal/control/authenticator.go` | `authenticatorSetupLife = 30 * time.Minute` |
+| Ohjaussolmun liittymiskoodin voimassaolo | 1 h | `internal/control/join.go` | `joinLife = time.Hour` |
+| Ensimmäinen odotus, ennen kuin ohjaussolmu yrittää uudelleen | 1 s | `internal/control/cluster.go` | `retryLink    = time.Second` |
+| Pisin odotus, ennen kuin ohjaussolmu yrittää uudelleen | 10 s | `internal/control/cluster.go` | `maxRetryLink = 10 * time.Second` |
+| Pääroolin siirrosta ilmoittamisen yritysväli | 30 s | `internal/control/cluster.go` | `announceEvery = 30 * time.Second` |
+| Toisessa ohjaussolmussa olevan radion lisäaika puheenvuorolle | 2 s | `internal/control/bridge.go` | `remoteLimit = 2 * time.Second` |
+| Jatkoluvan voimassaolo | 24 h | `internal/control/pass.go` | `passLife = 24 * time.Hour` |
+| Uusien jatkolupien väli | 10 min | `internal/control/pass.go` | `passEvery = 10 * time.Minute` |
+| Lipun voimassaolo | 30 s | `internal/control/pass.go` | `ticketLife = 30 * time.Second` |
+| Aika vastata pääsyavaimella | 5 min | `internal/auth/passkey.go` | `ChallengeLife = 5 * time.Minute` |
+| Radiosolmu: epäonnistumiset ennen siirtymistä toiseen ohjaussolmuun | 2 | `internal/node/uplink.go` | `triesBeforeMoving = 2` |
+| Puhelin: sama | 2 | `phone/nodes.go` | `triesBeforeMoving = 2` |
+| Puhelin: vastauksen odotus, kun ohjaussolmuja on useita | 6 s | `phone/nodes.go` | `dialTime = 6 * time.Second` |
 | Kutsulinkin voimassaolo | 7 päivää | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
 | Varoitus ennen lataustunnisteen vanhenemista | 7 päivää | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |
 | Milloin ennen vanhenemista varoitetaan kaikkia päivystäjiä | 2 päivää | `internal/control/token.go` | `tokenWarnAll = 2 * 24 * time.Hour` |
@@ -969,6 +1098,8 @@ Kontti ei pidä omaa lokia, joten `docker logs` ei näytä mitään. Julkaisulla
 | `offering an update`, `update of the radio node` | Ohjaus | Solmun päivitys ja sen tila: lataa, asentaa, valmis, käynnistyy uudelleen, koeajalla tai epäonnistui |
 | `refused an enrolment` | Ohjaus | Koodi oli käytetty, korvattu tai liian vanha |
 | `refused to connect network types` | Ohjaus | Väärän verkkotyypin jäsen pidettiin ulkona |
+| `connected to another control node`, `control node disconnected`, `not connected to the main control node` | Ohjaus | Ohjaussolmujen välinen yhteys ja syy |
+| `this is the main control node now` | Ohjaus | Pääroolin siirron jälkeen |
 | `not connected to the control node` | Radio | Virhe ja aika, jolloin yritetään uudelleen |
 | `the control node does not accept this node` | Radio | Solmu on vaihdettu. Se tarvitsee uuden koodin |
 | `radio started`, `this radio cannot run` | Radio | Kortti tai syy |
@@ -1020,10 +1151,15 @@ Näitä asioita ei ole tässä versiossa. Yleissuunnitelma kuvaa tavoitellun rak
 | Koe oikealla radiolaitteistolla | RIM-Lite-ajuri on testattu vain simuloidulla kortilla. Tee [ensimmäinen koe](../first-radio-test.md) keinokuormaan |
 | Kanavan vaihto oikeassa radiossa | RIM-Litessä ei ole siihen linjoja. Radio pysyy kanavalla, jolle se on asetettu |
 | CTCSS-kohinasalpa | CTCSS-tulo luetaan, mutta sitä ei käytetä |
-| Useita ohjaussolmuja | Jos ohjaussolmu pysähtyy, kaikki pysähtyy. Radiosolmut vapauttavat PTT:n |
-| Pääsyavaimet | Pääkäyttäjä käyttää salasanaa ja kertakoodia, ja ohjaussolmu allekirjoittaa muutokset |
-| Palautusavaimen käyttö | Se tehdään ja kokeillaan, mutta mikään ei ota sitä vastaan |
-| Useampi kuin yksi pääkäyttäjä | Jos ainoa pääkäyttäjä menettää puhelimen ja tallennetun todennussovelluksen avaimen, kukaan ei voi hallita klusteria |
+| Useiden ohjaussolmujen koe oikeilla palvelimilla | Niitä on kokeiltu vain yhdellä tietokoneella simuloiduilla radioilla ja katkoilla |
+| Muutokset pääohjaussolmun ollessa poissa | Mitään ei voi muuttaa, ennen kuin se palaa tai toinen ottaa pääroolin. Käyttäjän voi kuitenkin poistaa käytöstä |
+| Radiot ja käyttäjät katkon molemmilla puolilla | Puoli, jolla ei ole yhteyttä radiosolmuun, ei kuule radiota eikä voi puhua sen kautta |
+| Itsestään palaaminen | Radiosolmut, sivut ja sovellukset pysyvät toisessa ohjaussolmussa, kunnes se vikaantuu tai kunnes ne käynnistetään tai ladataan uudelleen |
+| Ohjaussolmun nimen tai osoitteiden muuttaminen | Poista se ja liitä se uudelleen |
+| Ohjaussolmujen välinen puhe UDP:llä | Se käyttää TCP:tä, joten huono yhteys viivästyttää sitä |
+| Pääsyavaimet Android-sovelluksessa ja käyttäjille, joilla ei ole hallintaoikeuksia | He kirjautuvat salasanalla ja kertakoodilla, jos käyttävät sellaista |
+| Pääsyavaimen allekirjoitus jokaisessa muutoksessa | Se vaaditaan vain ohjaussolmuja koskeviin muutoksiin. Pääohjaussolmu allekirjoittaa muut muutokset, joten siihen on luotettava |
+| Useampi kuin yksi pääkäyttäjä | Jos ainoa pääkäyttäjä menettää kaikki pääsyavaimet, puhelimen ja tallennetun todennussovelluksen avaimen, kukaan ei voi hallita klusteria |
 | Hallintaoikeuksien muuttaminen, uudelleennimeäminen sekä käyttäjien ja puheryhmien poisto | Käyttäjän voi poistaa käytöstä ja hänen muita oikeuksiaan voi muuttaa. Radiosolmut ja radiot voi poistaa |
 | Radiosolmun varmenteen uusiminen | Solmu on liitettävä uudelleen 2 vuoden kuluttua |
 | Muiden kuin levykuvasta asennettujen radiosolmujen päivitys | Asenna uusi paketti käsin |

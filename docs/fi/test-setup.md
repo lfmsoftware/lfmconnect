@@ -2,7 +2,7 @@
 
 # Testiympäristö yhdellä tietokoneella
 
-*Suomennos englanninkielisestä sivusta, tilanne 24.12.2026. [Englanninkielinen sivu](../test-setup.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 25.12.2026. [Englanninkielinen sivu](../test-setup.md) on ensisijainen.*
 
 Tässä ovat käynnissä yksi ohjaussolmu, yksi radiosolmu, jossa on simuloitu radio, ja
 päivystäjän verkkosivu. Radiota tai palvelinta ei tarvita.
@@ -61,19 +61,32 @@ Pidä pohjassa puhepainiketta tai välilyöntiä. Valitsimella `-sim-parrot` sim
 toistaa, mitä sanoit. Valitsimella `-sim-calls 20s` siitä tulee myös kutsu 20 sekunnin
 välein.
 
+## 6. Toinen ohjaussolmu
+
+Käynnistä toinen, jolla on oma kansio, nimi ja portit:
+
+```sh
+./bin/lfm-control -name test-2 -data data-2 -web :9443 -nodes :9444 \
+  -setup 127.0.0.1:9445 -media-port 9443
+```
+
+1. Avaa ensimmäisen selaimessa **Hallinta** ja lisää pääsyavain kohdassa
+   **Pääsyavaimesi**. Kirjaudu sisään sillä.
+2. Valitse kohdasta **Ohjaussolmut** painike **Tee liittymiskoodi**.
+3. Avaa toisen käyttöönottolinkki, valitse **Klusterin uusi ohjaussolmu** ja liitä koodi.
+4. Vertaa kummankin sivun sormenjälkiä ja hyväksy.
+
+Lataa ensimmäinen sivu uudelleen, aloita kuuntelu ja pysäytä ensimmäinen ohjaussolmu.
+Sivu siirtyy toiseen muutamassa sekunnissa. Avaa sitä ennen kerran
+<https://localhost:9443> ja hyväksy sen testivarmenne, tai selain kieltäytyy yhteydestä.
+
 ## Mitä tämä versio ei vielä tee
 
 - Oikeille radion liitäntäkorteille on ajuri, mutta sitä ei ole kokeiltu oikealla
   laitteistolla. Katso [Ensimmäinen koe oikealla radiolla](first-radio-test.md).
-- Pääsyavaimet. Pääkäyttäjät kirjautuvat salasanalla ja kertakoodilla, ja ohjaussolmu
-  allekirjoittaa heidän muutoksensa. Pääsyavainten on oltava valmiina, ennen kuin toinen
-  ohjaussolmu voi liittyä.
-- Useampi kuin yksi ohjaussolmu, tallennus, yhteenkytkennät, hätäristikytkentä ja äänten
-  sekoitus. Jokaisessa puheryhmässä puhuu yksi kerrallaan.
+- Tallennus, yhteenkytkennät, hätäristikytkentä ja äänten sekoitus. Jokaisessa puheryhmässä puhuu yksi kerrallaan.
 - Hallintaoikeuksien muuttaminen, minkään nimen muuttaminen sekä käyttäjien ja
   puheryhmien poistaminen.
 - Useampi kuin yksi klusterin pääkäyttäjä. Jos ainoa pääkäyttäjä menettää sekä puhelimen
   että tallentamansa todennussovelluksen avaimen, kukaan ei voi hallita klusteria.
-- Palautusavaimen käyttö. Se tehdään ja testataan, mutta sitä ei voi vielä käyttää
-  missään.
 - Radiosolmun varmenteen uusiminen. Varmenne on voimassa kaksi vuotta.
