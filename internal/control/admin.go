@@ -16,6 +16,7 @@ import (
 
 	"github.com/lfmsoftware/lfmconnect/internal/auth"
 	"github.com/lfmsoftware/lfmconnect/internal/lang"
+	"github.com/lfmsoftware/lfmconnect/internal/link"
 	"github.com/lfmsoftware/lfmconnect/internal/radio"
 	"github.com/lfmsoftware/lfmconnect/internal/store"
 )
@@ -54,6 +55,15 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/nodes", s.needs(radios, s.addNode))
 	mux.HandleFunc("POST /api/admin/nodes/enrol", s.needs(radios, s.offerEnrolment))
 	mux.HandleFunc("POST /api/admin/nodes/remove", s.needs(radios, s.removeNode))
+	mux.HandleFunc("POST /api/admin/passkeys/options", s.needs(either, s.newPasskeyOptions))
+	mux.HandleFunc("POST /api/admin/passkeys", s.needs(either, s.addPasskey))
+	mux.HandleFunc("POST /api/admin/passkeys/remove", s.needs(either, s.removePasskey))
+	mux.HandleFunc("POST /api/admin/control/invite", s.needs(cluster, s.inviteControlNode))
+	mux.HandleFunc("POST /api/admin/control/cancel", s.needs(cluster, s.cancelControlJoin))
+	mux.HandleFunc("POST /api/admin/control/challenge", s.needs(cluster, s.controlChallenge))
+	mux.HandleFunc("POST /api/admin/control/approve", s.needs(cluster, s.approveControlNode))
+	mux.HandleFunc("POST /api/admin/control/remove", s.needs(cluster, s.removeControlNode))
+	mux.HandleFunc("POST /api/admin/control/takeover", s.needs(cluster, s.takeOver))
 	mux.HandleFunc("GET /api/admin/nodes/live", s.needs(radios, s.nodeLive))
 	mux.HandleFunc("GET /api/admin/nodes/report", s.needs(radios, s.nodeReport))
 }
@@ -63,7 +73,7 @@ type userHandler func(w http.ResponseWriter, r *http.Request, u store.User)
 // needs lets a request through only if the user holds one of the rights.
 func (s *Server) needs(rights []store.Right, next userHandler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		u, _, ok := s.signedIn(r)
+		u, sess, ok := s.signedIn(r)
 		if !ok {
 			fail(w, http.StatusUnauthorized, "Sign in first.")
 			return
@@ -72,6 +82,14 @@ func (s *Server) needs(rights []store.Right, next userHandler) http.HandlerFunc 
 		if !slices.ContainsFunc(rights, func(right store.Right) bool { return st.Manages(u.ID, right) }) {
 			s.audit(u.ID, "refused management", r.Method+" "+r.URL.Path)
 			fail(w, http.StatusForbidden, "You do not have the right to do this.")
+			return
+		}
+		if len(u.Passkeys) > 0 && !sess.Strong {
+			askForPasskey(w)
+			return
+		}
+		if sess.Moved {
+			fail(w, http.StatusForbidden, "Sign out, and sign in on this control node to manage it.")
 			return
 		}
 		next(w, r, u)
@@ -105,6 +123,12 @@ type adminUser struct {
 	// Authenticator tells whether the user has set up an authenticator app.
 	Authenticator        bool `json:"authenticator"`
 	RequireAuthenticator bool `json:"requireAuthenticator"`
+}
+
+type viewPasskey struct {
+	ID    []byte    `json:"id"`
+	Name  string    `json:"name"`
+	Added time.Time `json:"added"`
 }
 
 type adminSession struct {
@@ -215,6 +239,11 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		Users          []adminUser        `json:"users"`
 		Sessions       []adminSession     `json:"sessions"`
 		Audit          []store.AuditEntry `json:"audit"`
+		// Control is only for cluster managers.
+		Control  *viewCluster  `json:"control,omitempty"`
+		Passkeys []viewPasskey `json:"passkeys"`
+		// CanChange is false on a control node that is not the main one.
+		CanChange bool `json:"canChange"`
 	}{
 		ClusterManager: st.Manages(u.ID, store.RightClusterManager),
 		RadioManager:   st.Manages(u.ID, store.RightRadioNodeManager),
@@ -226,6 +255,11 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 			Plans: map[string][]radio.PlanChannel{store.NetworkRHA68: radio.RHA68Plan},
 		}.translated(language),
 		Talkgroups: []store.Talkgroup{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
+	}
+	out.CanChange = s.store.IsMain()
+	out.Passkeys = []viewPasskey{}
+	for _, p := range u.Passkeys {
+		out.Passkeys = append(out.Passkeys, viewPasskey{p.ID, p.Name, p.Added})
 	}
 	for i := range out.Profiles {
 		out.Profiles[i].Name = language.Text(out.Profiles[i].Name)
@@ -239,6 +273,9 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 	}
 	slices.SortFunc(out.Talkgroups, func(a, b store.Talkgroup) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
 	if out.ClusterManager {
+		control := s.viewCluster(st)
+		control.Problem = language.Text(control.Problem)
+		out.Control = &control
 		out.Sessions = s.signIns(r)
 		for i, x := range out.Sessions {
 			if x.Device == webDevice {
@@ -267,6 +304,8 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 				entries[i].Actor = st.Radios[id].Name
 			} else if id, ok := strings.CutPrefix(e.Actor, "node:"); ok {
 				entries[i].Actor = st.Nodes[id].Name
+			} else if name, ok := strings.CutPrefix(e.Actor, link.ControlNamePrefix); ok {
+				entries[i].Actor = name
 			} else if e.Actor == nobody {
 				entries[i].Actor = language.Text(nobody)
 			}
@@ -470,6 +509,10 @@ func (s *Server) disableUser(w http.ResponseWriter, r *http.Request, u store.Use
 		action = "disabled user"
 	}
 	handle := s.store.State().Users[req.User].Handle
+	if !s.store.IsMain() {
+		s.blockUser(w, u, req, handle)
+		return
+	}
 	if s.commit(w, u, store.RightClusterManager, store.Change{SetDisabled: &req}, action, handle) {
 		// Otherwise the old sign-ins would work again if the user is enabled.
 		if err := s.sessions.EndUser(req.User); err != nil {
@@ -477,4 +520,29 @@ func (s *Server) disableUser(w http.ResponseWriter, r *http.Request, u store.Use
 		}
 		writeJSON(w, struct{}{})
 	}
+}
+
+// blockUser is disableUser on a control node that is not the main one. The block
+// works here at once, and everywhere when the main one hears of it.
+func (s *Server) blockUser(w http.ResponseWriter, u store.User, req store.Disable, handle string) {
+	block, action := func() error { return s.store.BlockUser(req.User, u.ID) }, "blocked user"
+	if !req.Disabled {
+		block, action = func() error { return s.store.UnblockUser(req.User) }, "unblocked user"
+		if _, ok := s.store.Blocked()[req.User]; !ok {
+			fail(w, http.StatusConflict, sentence(store.ErrNotMain))
+			return
+		}
+	}
+	if err := block(); err != nil {
+		fail(w, http.StatusBadRequest, sentence(err))
+		return
+	}
+	s.audit(u.ID, action, handle)
+	if err := s.sessions.EndUser(req.User); err != nil {
+		s.log.Error("could not delete a sign-in", "error", err)
+	}
+	for _, l := range s.cluster.list() {
+		l.tell(link.ClusterMessage{Blocked: s.blockedBy()})
+	}
+	writeJSON(w, struct{}{})
 }

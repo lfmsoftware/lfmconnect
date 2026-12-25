@@ -33,13 +33,14 @@ import (
 const (
 	voiceBitrate = 32000
 	maxBackoff   = 15 * time.Second
+	dialTime     = 6 * time.Second
 	// maxPacketSamples is the longest Opus packet, 120 ms.
 	maxPacketSamples = radio.FrameSamples * 6
 )
 
 // Agent runs one radio.
 type Agent struct {
-	id      *Identity
+	up      *uplink
 	radioID string
 	port    radio.Port
 	caps    radio.Capabilities
@@ -85,6 +86,14 @@ type outMessage struct {
 
 // NewAgent prepares a radio. maxTX is the time-out timer.
 func NewAgent(id *Identity, radioID string, port radio.Port, maxTX time.Duration, log *slog.Logger) (*Agent, error) {
+	up, err := newUplink(id, "", log)
+	if err != nil {
+		return nil, err
+	}
+	return newAgent(up, radioID, port, maxTX, log)
+}
+
+func newAgent(up *uplink, radioID string, port radio.Port, maxTX time.Duration, log *slog.Logger) (*Agent, error) {
 	if maxTX <= 0 {
 		return nil, errors.New("the transmit time-out must be more than zero")
 	}
@@ -93,7 +102,7 @@ func NewAgent(id *Identity, radioID string, port radio.Port, maxTX time.Duration
 		return nil, err
 	}
 	a := &Agent{
-		id: id, radioID: radioID, port: port, caps: port.Capabilities(), log: log, enc: enc, deviceOK: true,
+		up: up, radioID: radioID, port: port, caps: port.Capabilities(), log: log, enc: enc, deviceOK: true,
 		keyer:   newKeyer(port, maxTX, log),
 		out:     make(chan outMessage, 64),
 		encoded: make([]byte, 1500),
@@ -107,10 +116,6 @@ func NewAgent(id *Identity, radioID string, port radio.Port, maxTX time.Duration
 // Run keeps the radio connected until ctx ends. It always releases PTT before
 // it returns.
 func (a *Agent) Run(ctx context.Context) error {
-	client, err := a.id.client()
-	if err != nil {
-		return err
-	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	radioDone := make(chan struct{})
@@ -120,27 +125,19 @@ func (a *Agent) Run(ctx context.Context) error {
 	}()
 	defer func() { <-radioDone }()
 	defer a.keyer.drop()
-	stayConnected(ctx, a.log, func() error {
+	stayConnected(ctx, a.log, a.up.woken, func() error {
 		defer a.keyer.drop()
-		return a.connect(ctx, client)
+		return a.connect(ctx)
 	})
 	return nil
 }
 
-// client returns an HTTP client that is signed in as this node.
-func (id *Identity) client() (*http.Client, error) {
-	tlsConf, err := id.tlsConfig()
-	if err != nil {
-		return nil, err
-	}
-	return &http.Client{Transport: &http.Transport{TLSClientConfig: tlsConf}}, nil
-}
-
-// stayConnected calls connect again and again until ctx ends.
-func stayConnected(ctx context.Context, log *slog.Logger, connect func() error) {
+// stayConnected calls connect again and again until ctx ends. The channel that
+// woken returns ends a pause.
+func stayConnected(ctx context.Context, log *slog.Logger, woken func() <-chan struct{}, connect func() error) {
 	backoff := time.Second
 	for {
-		started := time.Now()
+		started, wake := time.Now(), woken()
 		err := connect()
 		if ctx.Err() != nil {
 			return
@@ -154,6 +151,7 @@ func stayConnected(ctx context.Context, log *slog.Logger, connect func() error) 
 		select {
 		case <-ctx.Done():
 			return
+		case <-wake:
 		case <-time.After(wait):
 		}
 		backoff = min(backoff*2, maxBackoff)
@@ -161,10 +159,10 @@ func stayConnected(ctx context.Context, log *slog.Logger, connect func() error) 
 }
 
 // dial connects to the control node.
-func (id *Identity) dial(ctx context.Context, client *http.Client, path string) (*websocket.Conn, error) {
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+func (t *target) dial(ctx context.Context, path string) (*websocket.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, dialTime)
 	defer cancel()
-	conn, res, err := websocket.Dial(ctx, "wss://"+id.Address+path, &websocket.DialOptions{HTTPClient: client})
+	conn, res, err := websocket.Dial(ctx, "wss://"+t.Address+path, &websocket.DialOptions{HTTPClient: t.client})
 	if res != nil && res.Body != nil {
 		defer func() { _ = res.Body.Close() }()
 	}
@@ -179,7 +177,8 @@ func (id *Identity) dial(ctx context.Context, client *http.Client, path string) 
 	return conn, err
 }
 
-func (a *Agent) connect(ctx context.Context, client *http.Client) error {
+func (a *Agent) connect(ctx context.Context) error {
+	t, left := a.up.goal()
 	// Speech over UDP goes to the same computer as this connection.
 	var host netip.Addr
 	dialCtx := httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(c httptrace.GotConnInfo) {
@@ -187,7 +186,7 @@ func (a *Agent) connect(ctx context.Context, client *http.Client) error {
 			host = addr.AddrPort().Addr().Unmap()
 		}
 	}})
-	conn, err := a.id.dial(dialCtx, client, link.NodePath+"?"+link.RadioParam+"="+url.QueryEscape(a.radioID))
+	conn, err := t.dial(dialCtx, link.NodePath+"?"+link.RadioParam+"="+url.QueryEscape(a.radioID))
 	if err != nil {
 		return err
 	}
@@ -198,13 +197,21 @@ func (a *Agent) connect(ctx context.Context, client *http.Client) error {
 		<-a.out // left over from the previous connection
 	}
 	a.send(link.FromNode{Hello: &link.Hello{Version: version.Version, Capabilities: a.caps, MaxTX: int(a.keyer.maxTX / time.Second), UDP: true}})
-	a.log.Info("connected to the control node", "address", a.id.Address)
+	a.log.Info("connected to the control node", "address", t.Address)
 
 	ctx, cancel := context.WithCancelCause(ctx)
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	defer cancel(nil)
 	defer a.media.Store(nil)
+	wg.Go(func() {
+		select {
+		case <-left:
+			a.keyer.drop() // at once, whatever the old control node still sends
+			cancel(errMoved)
+		case <-ctx.Done():
+		}
+	})
 	go func() { cancel(a.write(ctx, conn)) }()
 	var dog link.Watchdog
 	go func() { cancel(dog.Run(ctx, func() bool { m := a.media.Load(); return m != nil && m.path.Up() })) }()

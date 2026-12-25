@@ -98,11 +98,11 @@ func TestSessionsSurviveARestartUntilTheyEnd(t *testing.T) {
 		return s
 	}
 	s := open()
-	token, made, err := s.Create("u", "Phone", "192.0.2.1", true)
+	token, made, err := s.Create(Session{User: "u", Device: "Phone", Network: "192.0.2.1", Phone: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	other, _, err := s.Create("u", "Browser", "192.0.2.2", false)
+	other, _, err := s.Create(Session{User: "u", Device: "Browser", Network: "192.0.2.2"})
 	if err != nil {
 		t.Fatal(err)
 	}

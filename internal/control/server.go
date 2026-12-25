@@ -79,11 +79,14 @@ type Server struct {
 	nodeNetworks sync.Map
 	// paths has the *nodeMedia of each connected radio that can use UDP, by
 	// its path ID.
-	paths   sync.Map
-	totp    auth.TOTP
-	setups  authenticatorSetups
-	audits  chan [3]string
-	refresh chan struct{}
+	paths      sync.Map
+	totp       auth.TOTP
+	challenges *auth.Challenges
+	cluster    cluster
+	tickets    tickets
+	setups     authenticatorSetups
+	audits     chan [3]string
+	refresh    chan struct{}
 
 	mu       sync.Mutex
 	radios   map[string]*radioLink
@@ -135,6 +138,9 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 		parrots:  map[string]*parrot{},
 		founded:  make(chan struct{}),
 
+		challenges: auth.NewChallenges(),
+		cluster:    cluster{links: map[string]*controlLink{}, changed: make(chan struct{}, 1)},
+
 		signInPlaces: make(chan struct{}, maxSignIns), knownPlaces: make(chan struct{}, maxSignIns),
 	}
 	if s.media, err = newMedia(cfg.MediaPort, cfg.PublicIP, s.nodePacket); err != nil {
@@ -144,12 +150,8 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	if st.State().Cluster != nil {
 		close(s.founded)
 	}
-	st.OnChange(func(*store.State) {
-		select {
-		case s.refresh <- struct{}{}:
-		default:
-		}
-	})
+	st.OnChange(func(*store.State) { s.refreshNow() })
+	st.OnEvent(s.copied)
 	s.syncHub()
 	return s, nil
 }
@@ -207,6 +209,7 @@ func (s *Server) Run(ctx context.Context) error {
 	}
 	serve("web", &http.Server{Handler: limitTime(s.webHandler())}, tls.NewListener(s.limitConns(web, s.knownUser), webTLS))                 //nolint:gosec // serve sets the time-outs
 	serve("radio nodes", &http.Server{Handler: limitTime(s.nodeHandler())}, tls.NewListener(s.limitConns(nodes, s.knownNode), s.nodeTLS())) //nolint:gosec // serve sets the time-outs
+	wg.Go(func() { s.runCluster(ctx) })
 	s.log.Info("control node running", "web", s.cfg.WebAddr, "radioNodes", s.cfg.NodeAddr, "audioPort", s.cfg.MediaPort)
 
 	<-ctx.Done()
@@ -264,32 +267,54 @@ func (s *Server) housekeeping(ctx context.Context) {
 // syncHub makes the hub's talkgroups and parrots follow the configuration.
 func (s *Server) syncHub() {
 	st := s.store.State()
+	// A talkgroup has one parrot in the whole cluster: the main control node's.
+	// The others have one of their own while they are alone.
+	parrotHere := s.store.IsMain() || !s.linked()
 	for _, tg := range st.Talkgroups {
 		if err := s.hub.SetTalkgroup(tg.ID, tg.Network, time.Duration(st.TalkLimit(tg.ID))*time.Second); err != nil {
 			s.log.Error("could not set up a talkgroup", "talkgroup", tg.Name, "error", err)
 			continue
 		}
-		p := s.parrots[tg.ID]
+		p, wanted := s.parrots[tg.ID], tg.Parrot && parrotHere
 		switch {
-		case tg.Parrot && p == nil:
+		case wanted && p == nil:
 			p = newParrot(s.hub, s.log, tg)
 			if err := p.join(); err != nil {
 				s.log.Error("could not add a parrot", "talkgroup", tg.Name, "error", err)
 				continue
 			}
 			s.parrots[tg.ID] = p
-		case !tg.Parrot && p != nil:
+		case !wanted && p != nil:
 			p.leave()
 			delete(s.parrots, tg.ID)
 		}
+	}
+	for _, l := range s.cluster.list() {
+		l.joinTalkgroups(st)
 	}
 }
 
 // applyState makes open connections follow a configuration change.
 func (s *Server) applyState() {
 	st := s.store.State()
+	s.roleChanged()
+	for _, l := range s.cluster.list() {
+		poke(l.wake) // to send the change on
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.removed(st) {
+		for _, l := range s.radios {
+			l.cancel(errRemoved)
+		}
+		for _, l := range s.nodes {
+			l.cancel(errRemoved)
+		}
+		for b := range s.browsers {
+			b.cancel(errRemoved)
+		}
+		return
+	}
 	for _, l := range s.radios {
 		if err := l.accepts(st); err != nil {
 			l.cancel(err)
@@ -336,11 +361,19 @@ func (s *Server) writeAudits(ctx context.Context) {
 	}
 }
 
-// nudgeBrowsers tells every browser that some state changed.
+// nudgeBrowsers tells every browser, and the other control nodes, that some
+// state changed.
 func (s *Server) nudgeBrowsers() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	for b := range s.browsers {
 		b.nudge()
+	}
+	s.mu.Unlock()
+	s.nudgeOthers()
+}
+
+func (s *Server) nudgeOthers() {
+	for _, l := range s.cluster.list() {
+		poke(l.wake)
 	}
 }

@@ -123,7 +123,7 @@ func ReleaseAll(dir string, hw Hardware) error {
 
 // Manager runs the radios that the control node has set up on this node.
 type Manager struct {
-	id    *Identity
+	up    *uplink
 	dir   string
 	hw    Hardware
 	maxTX time.Duration
@@ -163,7 +163,11 @@ func NewManager(id *Identity, dir string, hw Hardware, maxTX time.Duration, log 
 	if err := ReleaseAll(dir, hw); err != nil {
 		log.Warn("could not check that PTT is released; a missing card is the usual reason", "error", err)
 	}
-	return &Manager{id: id, dir: dir, hw: hw, maxTX: maxTX, log: log, radios: map[string]*runner{}, air: map[string]*airtime{}}, nil
+	up, err := newUplink(id, dir, log)
+	if err != nil {
+		return nil, err
+	}
+	return &Manager{up: up, dir: dir, hw: hw, maxTX: maxTX, log: log, radios: map[string]*runner{}, air: map[string]*airtime{}}, nil
 }
 
 // UpdateItself lets the node install new versions. platform names its image, and
@@ -177,17 +181,16 @@ func (m *Manager) UpdateItself(platform, stateFile string) {
 // Run keeps the node connected until ctx ends. It releases PTT on every radio
 // before it returns.
 func (m *Manager) Run(ctx context.Context) error {
-	client, err := m.id.client()
-	if err != nil {
-		return err
-	}
 	defer m.stopAll()
 	if u := m.updates; u != nil {
-		u.Address, u.Client = m.id.Address, client
+		u.Source = func() (string, *http.Client) {
+			t, _ := m.up.goal()
+			return t.Address, t.client
+		}
 		u.Linked(false)
 		go u.Run(ctx)
 	}
-	stayConnected(ctx, m.log, func() error { return m.connect(ctx, client) })
+	stayConnected(ctx, m.log, m.up.woken, func() error { return m.connect(ctx) })
 	return nil
 }
 
@@ -204,14 +207,18 @@ func (m *Manager) stopAll() {
 	}
 }
 
-func (m *Manager) connect(ctx context.Context, client *http.Client) error {
-	conn, err := m.id.dial(ctx, client, link.SetupPath)
+func (m *Manager) connect(ctx context.Context) error {
+	t, left := m.up.goal()
+	conn, err := t.dial(ctx, link.SetupPath)
 	if err != nil {
+		if ctx.Err() == nil {
+			m.up.failed()
+		}
 		return err
 	}
 	defer func() { _ = conn.CloseNow() }()
 	conn.SetReadLimit(link.MaxSetup)
-	m.log.Info("connected to the control node", "address", m.id.Address)
+	m.log.Info("connected to the control node", "address", t.Address)
 	if m.updates != nil {
 		m.updates.Linked(true)
 		defer m.updates.Linked(false)
@@ -256,6 +263,8 @@ func (m *Manager) connect(ctx context.Context, client *http.Client) error {
 	if err := send(false); err != nil {
 		return err
 	}
+	m.up.connected()
+	go func() { cancel(m.probe(ctx, conn)) }()
 	tick := time.NewTicker(link.WatchInterval)
 	defer tick.Stop()
 	sent, watched := time.Now(), time.Time{}
@@ -264,7 +273,12 @@ func (m *Manager) connect(ctx context.Context, client *http.Client) error {
 		select {
 		case <-ctx.Done():
 			return context.Cause(ctx)
+		case <-left:
+			return errMoved
 		case s := <-setups:
+			if len(s.Controls) > 0 {
+				m.up.update(s.Controls)
+			}
 			if s.Radios != nil {
 				m.apply(s.Radios)
 			}
@@ -284,6 +298,29 @@ func (m *Manager) connect(ctx context.Context, client *http.Client) error {
 			return err
 		}
 		sent = time.Now()
+	}
+}
+
+// probe finds out soon when the control node has gone without closing the
+// connection. That matters only if there is another one to go to.
+func (m *Manager) probe(ctx context.Context, conn *websocket.Conn) error {
+	tick := time.NewTicker(link.DeadAfter / 2)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-tick.C:
+		}
+		if !m.up.several() {
+			continue
+		}
+		pctx, cancel := context.WithTimeout(ctx, link.DeadAfter)
+		err := conn.Ping(pctx)
+		cancel()
+		if err != nil {
+			return errors.New("the control node does not answer")
+		}
 	}
 }
 
@@ -421,7 +458,7 @@ func (m *Manager) runRadio(ctx context.Context, r *runner, before []*runner) {
 		return
 	}
 	defer func() { _ = port.Close() }()
-	agent, err := NewAgent(m.id, r.setup.ID, port, m.timer(r.setup), log)
+	agent, err := newAgent(m.up, r.setup.ID, port, m.timer(r.setup), log)
 	if err != nil {
 		r.fail(log, err)
 		return
@@ -473,7 +510,7 @@ func (m *Manager) each(stopping bool) []*runner {
 
 // State describes the node, its cards and its radios.
 func (m *Manager) State() link.NodeState {
-	s := link.NodeState{Version: version.Version, Computer: computer(), Cards: m.hw.Cards(), Radios: []link.RadioState{}}
+	s := link.NodeState{Version: version.Version, Roams: true, Computer: computer(), Cards: m.hw.Cards(), Radios: []link.RadioState{}}
 	for _, r := range m.each(false) {
 		s.Radios = append(s.Radios, r.state())
 	}

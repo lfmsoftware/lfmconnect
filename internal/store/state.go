@@ -67,18 +67,21 @@ type Cluster struct {
 
 // User is a person who can sign in.
 type User struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Email        string   `json:"email"`
-	Phone        string   `json:"phone"`
-	Callsign     string   `json:"callsign,omitempty"`
-	RHA68Handle  string   `json:"rha68Handle,omitempty"`
-	Handle       string   `json:"handle"`
-	PasswordHash string   `json:"passwordHash,omitempty"`
-	TOTPSecret   []byte   `json:"totpSecret,omitempty"`
-	Networks     []string `json:"networks"`
-	Grants       []Grant  `json:"grants"`
-	Disabled     bool     `json:"disabled,omitempty"`
+	ID           string `json:"id"`
+	Name         string `json:"name"`
+	Email        string `json:"email"`
+	Phone        string `json:"phone"`
+	Callsign     string `json:"callsign,omitempty"`
+	RHA68Handle  string `json:"rha68Handle,omitempty"`
+	Handle       string `json:"handle"`
+	PasswordHash string `json:"passwordHash,omitempty"`
+	TOTPSecret   []byte `json:"totpSecret,omitempty"`
+	// Passkeys are another way to sign in. Cluster managers must have one in a
+	// cluster with several control nodes.
+	Passkeys []Passkey `json:"passkeys,omitempty"`
+	Networks []string  `json:"networks"`
+	Grants   []Grant   `json:"grants"`
+	Disabled bool      `json:"disabled,omitempty"`
 	// RequireAuthenticator is set when a manager has decided that the user must
 	// use an authenticator app. Users with management rights always must.
 	RequireAuthenticator bool `json:"requireAuthenticator,omitempty"`
@@ -155,11 +158,22 @@ type State struct {
 	Talkgroups map[string]Talkgroup
 	Nodes      map[string]Node
 	Radios     map[string]Radio
+	// ControlNodes is empty while the cluster has only one control node.
+	ControlNodes map[string]ControlNode
+	// Main names the control node that makes changes. Term counts how often
+	// the role has moved.
+	Main string
+	Term int
+	// TakenOver is the latest takeover, or nil.
+	TakenOver *Takeover
 }
 
 // NewState returns the state before the first change.
 func NewState() *State {
-	return &State{Users: map[string]User{}, Talkgroups: map[string]Talkgroup{}, Nodes: map[string]Node{}, Radios: map[string]Radio{}}
+	return &State{
+		Users: map[string]User{}, Talkgroups: map[string]Talkgroup{}, Nodes: map[string]Node{}, Radios: map[string]Radio{},
+		ControlNodes: map[string]ControlNode{},
+	}
 }
 
 // Can reports whether the user holds the right on a talkgroup. It covers
@@ -226,6 +240,11 @@ func (s *State) clone() *State {
 		Talkgroups: maps.Clone(s.Talkgroups),
 		Nodes:      maps.Clone(s.Nodes),
 		Radios:     maps.Clone(s.Radios),
+
+		ControlNodes: maps.Clone(s.ControlNodes),
+		Main:         s.Main,
+		Term:         s.Term,
+		TakenOver:    s.TakenOver,
 	}
 }
 
@@ -253,6 +272,15 @@ type Change struct {
 	SetDetails        *Details   `json:"setDetails,omitempty"`
 
 	SetAuthenticator *Authenticator `json:"setAuthenticator,omitempty"`
+	AddPasskey       *NewPasskey    `json:"addPasskey,omitempty"`
+	RemovePasskey    *OldPasskey    `json:"removePasskey,omitempty"`
+
+	// StartControlNodes puts the first control node on the list, just before
+	// the second one is invited.
+	StartControlNodes *ControlNode  `json:"startControlNodes,omitempty"`
+	AddControlNode    *ControlJoin  `json:"addControlNode,omitempty"`
+	RemoveControlNode *ControlLeave `json:"removeControlNode,omitempty"`
+	TakeOver          *Takeover     `json:"takeOver,omitempty"`
 }
 
 // Founded creates the cluster and its first manager.
@@ -389,6 +417,7 @@ func (s *State) apply(c Change) (*State, error) {
 			return nil, errors.New("no such user")
 		}
 		u.PasswordHash, u.TOTPSecret, u.InviteHash, u.InviteExpires = "", nil, c.Reinvite.TokenHash, c.Reinvite.Expires
+		u.Passkeys = nil
 		n.Users[u.ID] = u
 	case c.SetAuthenticator != nil:
 		u, ok := n.Users[c.SetAuthenticator.User]
@@ -400,6 +429,19 @@ func (s *State) apply(c Change) (*State, error) {
 		}
 		u.TOTPSecret = c.SetAuthenticator.Secret
 		n.Users[u.ID] = u
+	case c.AddPasskey != nil:
+		return n, n.addPasskey(*c.AddPasskey)
+	case c.RemovePasskey != nil:
+		return n, n.removePasskey(*c.RemovePasskey)
+	case c.StartControlNodes != nil:
+		return n, n.startControlNodes(*c.StartControlNodes)
+	case c.AddControlNode != nil:
+		return n, n.addControlNode(*c.AddControlNode)
+	case c.RemoveControlNode != nil:
+		return n, n.removeControlNode(*c.RemoveControlNode)
+	case c.TakeOver != nil:
+		n.Main, n.Term, n.TakenOver = c.TakeOver.Name, c.TakeOver.Term, c.TakeOver
+		return n, s.CheckTakeover(*c.TakeOver)
 	case c.AddTalkgroup != nil:
 		return n, n.addTalkgroup(*c.AddTalkgroup)
 	case c.SetParrot != nil:

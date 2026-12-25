@@ -56,6 +56,8 @@ type Floor struct {
 	Since  time.Time
 	// Limit is how long the turn may last. 0 means that it has no limit here.
 	Limit time.Duration
+	// Via is the talker's Member.Via.
+	Via string
 }
 
 // Sink receives what happens in a talkgroup. The hub calls it while holding its
@@ -78,6 +80,11 @@ type Member struct {
 	Networks []string
 	CanTalk  bool
 	Sink     Sink
+	// Via is the ID of the member that links to another control node, if this
+	// member is connected there. That link does not get the member's audio back.
+	// The other control node follows the member's squelch and time limits, so a
+	// radio there takes the floor only with Talk or Take.
+	Via string
 }
 
 type group struct {
@@ -180,10 +187,32 @@ func (h *Hub) Leave(talkgroup, member string) {
 func (h *Hub) Talk(talkgroup, member string, limit time.Duration) (spurt uint64, err error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	return h.talk(talkgroup, member, limit)
+	return h.talk(talkgroup, member, limit, false)
 }
 
-func (h *Hub) talk(talkgroup, member string, limit time.Duration) (uint64, error) {
+// Take is like Talk, but interrupts anyone. It is for a turn that the main
+// control node has decided about. It does nothing if the talk spurt that it is
+// to end, or 0 for a free talkgroup, is no longer the current one.
+func (h *Hub) Take(talkgroup, member string, limit time.Duration, over uint64) (spurt uint64, err error) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if g, ok := h.groups[talkgroup]; ok && g.floor.Spurt != over {
+		return 0, ErrBusy
+	}
+	return h.talk(talkgroup, member, limit, true)
+}
+
+// End ends a talk spurt that the main control node has not accepted, or has
+// ended. Unlike Cancel, it does not mute a radio.
+func (h *Hub) End(talkgroup string, spurt uint64) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if g, ok := h.groups[talkgroup]; ok && spurt != 0 && g.floor.Spurt == spurt {
+		h.setFloor(talkgroup, g, Floor{})
+	}
+}
+
+func (h *Hub) talk(talkgroup, member string, limit time.Duration, take bool) (uint64, error) {
 	g, ok := h.groups[talkgroup]
 	if !ok {
 		return 0, ErrUnknown
@@ -198,7 +227,7 @@ func (h *Hub) talk(talkgroup, member string, limit time.Duration) (uint64, error
 			g.heard = now
 			return g.floor.Spurt, nil
 		}
-		if m.Kind <= g.floor.Kind || m.Kind == KindParrot {
+		if !take && (m.Kind <= g.floor.Kind || m.Kind == KindParrot) {
 			return 0, ErrBusy
 		}
 	}
@@ -207,7 +236,7 @@ func (h *Hub) talk(talkgroup, member string, limit time.Duration) (uint64, error
 	}
 	h.spurt++
 	g.heard = now
-	h.setFloor(talkgroup, g, Floor{Spurt: h.spurt, Member: member, Name: m.Name, Kind: m.Kind, Since: now, Limit: limit})
+	h.setFloor(talkgroup, g, Floor{Spurt: h.spurt, Member: member, Name: m.Name, Kind: m.Kind, Since: now, Limit: limit, Via: m.Via})
 	return h.spurt, nil
 }
 
@@ -298,11 +327,11 @@ func (h *Hub) Audio(talkgroup, member string, opus []byte) {
 	if !ok {
 		return
 	}
-	if m.Kind == KindRadio {
+	if m.Kind == KindRadio && m.Via == "" {
 		if !h.receive(talkgroup, g, member) {
 			return
 		}
-		if _, err := h.talk(talkgroup, member, 0); err != nil {
+		if _, err := h.talk(talkgroup, member, 0, false); err != nil {
 			return
 		}
 	}
@@ -310,7 +339,7 @@ func (h *Hub) Audio(talkgroup, member string, opus []byte) {
 		return
 	}
 	for id, other := range g.members {
-		if id == member {
+		if id == member || id == m.Via {
 			continue
 		}
 		// Checked again here on purpose, so that a mistake in the
@@ -339,7 +368,7 @@ func (h *Hub) Expire() {
 			continue
 		}
 		limit := userSilence
-		if g.floor.Kind == KindRadio {
+		if g.floor.Kind == KindRadio && g.floor.Via == "" {
 			limit = radioHang
 		}
 		tooLong := g.floor.Limit > 0 && now.Sub(g.floor.Since) > g.floor.Limit

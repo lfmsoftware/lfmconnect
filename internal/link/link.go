@@ -96,6 +96,17 @@ type NodeSetup struct {
 	Report bool `json:"report,omitempty"`
 	// Update offers a newer version of the whole node.
 	Update *UpdateOffer `json:"update,omitempty"`
+	// Controls lists the control nodes of the cluster, the main one first. It
+	// goes only to nodes that have said Roams, and replaces the whole list.
+	Controls []ControlAddress `json:"controls,omitempty"`
+}
+
+// ControlAddress is where a node can find a control node, and the certificate
+// authority to know it by.
+type ControlAddress struct {
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	CA      []byte `json:"ca"`
 }
 
 // RadioSetup is one radio that a node must run.
@@ -118,6 +129,9 @@ type NodeState struct {
 	// how its updating goes. Only such nodes update themselves.
 	Platform string        `json:"platform,omitempty"`
 	Update   *UpdateStatus `json:"update,omitempty"`
+	// Roams is set by nodes that can move to another control node by
+	// themselves.
+	Roams bool `json:"roams,omitempty"`
 }
 
 // RadioState holds the readings of one radio on its node.
@@ -156,5 +170,7 @@ func DecodeAudio(b []byte) (spurt uint64, opus []byte, err error) {
 	if len(b) <= 8 {
 		return 0, nil, errors.New("audio message is too short")
 	}
-	return binary.BigEndian.Uint64(b), b[8:], nil
+	return be64(b), b[8:], nil
 }
+
+func be64(b []byte) uint64 { return binary.BigEndian.Uint64(b) }

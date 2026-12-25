@@ -53,10 +53,10 @@ func TestDispatchersSeeTheChannelInUse(t *testing.T) {
 		r := anna.in("tg").Radios
 		return len(r) == 1 && r[0].Current != nil && r[0].Current.Name == "Rescue" && r[0].Current.Tactical == "SAR OPS 1" && len(r[0].List) == 2
 	})
-	if err := s.setChannel(t.Context(), "r1", 3); err == nil {
+	if err := s.setChannel(t.Context(), "boss", "r1", 3); err == nil {
 		t.Error("changed to a channel that is not in the list")
 	}
-	if err := s.setChannel(t.Context(), "r1", 2); err != nil {
+	if err := s.setChannel(t.Context(), "boss", "r1", 2); err != nil {
 		t.Error(err)
 	}
 	eventually(t, "the new channel is shown", func() bool {

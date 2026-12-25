@@ -7,6 +7,8 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -53,4 +55,38 @@ func ParseKey(b []byte) (ed25519.PrivateKey, error) {
 		return nil, errors.New("not an Ed25519 key")
 	}
 	return ed, nil
+}
+
+// ErrPinned means that the other side is not the one that made the code.
+var ErrPinned = errors.New("this is not the control node that the code was made for")
+
+// PinnedTLS returns settings for connecting to a control node whose CA is known
+// only by its hash, from a code that the control node made. found gets the CA,
+// and may be nil.
+func PinnedTLS(caHash []byte, found func(*x509.Certificate)) *tls.Config {
+	return &tls.Config{
+		MinVersion: tls.VersionTLS13,
+		ServerName: ServerName,
+		// The usual check cannot work without the CA. VerifyConnection replaces
+		// it with a stricter one: the CA must be the one named in the code.
+		InsecureSkipVerify: true, //nolint:gosec // see VerifyConnection
+		VerifyConnection: func(cs tls.ConnectionState) error {
+			for _, c := range cs.PeerCertificates {
+				h := sha256.Sum256(c.Raw)
+				if subtle.ConstantTimeCompare(h[:], caHash) != 1 {
+					continue
+				}
+				pool := x509.NewCertPool()
+				pool.AddCert(c)
+				if _, err := cs.PeerCertificates[0].Verify(x509.VerifyOptions{Roots: pool, DNSName: ServerName}); err != nil {
+					return err
+				}
+				if found != nil {
+					found(c)
+				}
+				return nil
+			}
+			return ErrPinned
+		},
+	}
 }

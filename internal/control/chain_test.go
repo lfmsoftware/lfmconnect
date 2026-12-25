@@ -5,6 +5,7 @@ package control
 
 import (
 	"context"
+	"crypto/ed25519"
 	"fmt"
 	"io"
 	"log/slog"
@@ -57,24 +58,40 @@ func freePort(t *testing.T, network string) int {
 	return 0
 }
 
+// recoveryKey is the master recovery key of every test cluster.
+var recoveryKey = ed25519.NewKeyFromSeed(make([]byte, 32))
+
 // startServer runs a control node with a founded cluster and one talkgroup.
 func startServer(t *testing.T) (*Server, context.CancelFunc) {
 	t.Helper()
+	s := newServer(t, "test", t.TempDir())
+	s.found(t)
+	return s, s.start(t)
+}
+
+func newServer(t *testing.T, name, dir string) *Server {
+	t.Helper()
 	nodeAddr := fmt.Sprintf("127.0.0.1:%d", freePort(t, "tcp"))
 	s, err := New(Config{
-		Dir: t.TempDir(), Name: "test", SetupAddr: "127.0.0.1:0",
+		Dir: dir, Name: name, SetupAddr: fmt.Sprintf("127.0.0.1:%d", freePort(t, "tcp")),
 		WebAddr:  fmt.Sprintf("127.0.0.1:%d", freePort(t, "tcp")),
 		NodeAddr: nodeAddr, NodeHost: nodeAddr, MediaPort: freePort(t, "udp"),
 	}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatal(err)
 	}
+	return s
+}
+
+func (s *Server) found(t *testing.T) {
+	t.Helper()
 	boss := store.User{
 		ID: "boss", Name: "Boss", Email: "boss@example.com", Phone: "1", Handle: "boss", RHA68Handle: "R1",
 		TOTPSecret: auth.RandomToken(20), Networks: []string{store.NetworkRHA68},
 	}
+	key := recoveryKey.Public().(ed25519.PublicKey)
 	for _, c := range []store.Change{
-		{Founded: &store.Founded{Cluster: store.Cluster{Name: "Test", RecoveryKey: make([]byte, 32)}, Manager: boss}},
+		{Founded: &store.Founded{Cluster: store.Cluster{Name: "Test", RecoveryKey: key}, Manager: boss}},
 		{AddTalkgroup: &store.Talkgroup{ID: "tg", Name: "TG", Network: store.NetworkRHA68}},
 	} {
 		if err := s.store.Commit("test", c, nil); err != nil {
@@ -83,17 +100,21 @@ func startServer(t *testing.T) (*Server, context.CancelFunc) {
 	}
 	close(s.founded)
 	s.syncHub()
+}
+
+func (s *Server) start(t *testing.T) (stop context.CancelFunc) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() { done <- s.Run(ctx) }()
-	stop := sync.OnceFunc(func() {
+	stop = sync.OnceFunc(func() {
 		cancel()
 		if err := <-done; err != nil {
 			t.Errorf("control node: %v", err)
 		}
 	})
 	t.Cleanup(stop)
-	return s, stop
+	return stop
 }
 
 func (s *Server) testCode(t *testing.T, radioID string) string {

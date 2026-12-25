@@ -47,6 +47,9 @@ status and the other fields, never from the text.
   password is right, but the user must set up an authenticator app first. Do that
   with `/api/authenticator`, or show the message, which sends the user to the web
   page.
+- `POST /api/passkey/options` and `POST /api/passkey/login` are for passkeys on the
+  web page. A manager who has a passkey can sign in without it, but not use the
+  management requests.
 - A client that is not a web page should not send an `Origin` header.
 
 ## The live connection
@@ -61,6 +64,7 @@ From the control node:
 | `state` | The complete current state. It replaces the one before |
 | `offer` | A WebRTC offer (SDP), sent once after the first `state` |
 | `tick` | A number, sent every 200 ms |
+| `pass` | Text that continues the sign-in on another control node, see [below](#several-control-nodes). Sent now and then while there are several. Keep the newest one as secret as the cookie |
 | `denied` | `{"talkgroup", "reason"}`: a request was refused. `talkgroup` is missing if the request was not about talking |
 
 From the client:
@@ -72,6 +76,7 @@ From the client:
 | `ptt` | `{"talkgroup", "on", "tick"}`: press (`on: true`, with the newest tick) or release. `talkgroups`, a list, can be used instead of `talkgroup` |
 | `channel` | `{"radio", "channel"}`: change a radio's channel, counted from 1 |
 | `language` | `"en"` or `"fi"`: the language for the texts from now on, if the user changes it while connected |
+| `signOut` | `true`: end the sign-in. For a client that came with a ticket. Others use `/api/logout` |
 | `place` | Text: this terminal's location or role, for example `"Station 2"` or `"Shift leader"` |
 
 The control node closes the connection after 5 seconds without a message. It
@@ -147,6 +152,32 @@ or two in both cases, and check `/api/session` first.
 - A talkgroup of the type `TEST` can have a parrot, which repeats each call after
   half a second, up to 30 seconds of it. It is listed in `terminals` with the ID
   `parrot`, and needs nothing special from a client.
+
+### Several control nodes
+
+`controlNodes` in the state lists the control nodes of the cluster, the main one
+first. It is missing while there is only one.
+
+```json
+"controlNodes": [
+  {"name": "cn1", "web": "https://lfmconnect.example.com", "main": true, "self": true, "online": true},
+  {"name": "cn2", "web": "https://cn2.lfmconnect.example.com", "online": true}
+]
+```
+
+Keep the newest list, and use one control node at a time. When the one in use has
+failed twice in a row, go on to the next one:
+
+1. Send `POST /api/pass` with `{"pass": "..."}` to its `web` address, without the
+   cookie. It answers `{"ticket"}`.
+2. Open `wss://HOST/ws?ticket=TICKET` within 30 seconds. A ticket works once.
+3. If that fails too, go on. After the last one, start again from the control node
+   where the user signed in, with the cookie.
+
+Status 401 from `/api/pass` means that the pass is not accepted. It works for 24
+hours after it was sent. A phone app must then not forget the sign-in, because it
+may still be good where it was made. Never send the cookie to another control node,
+and never press the talk button again for the user after a move.
 
 ### Location or role
 

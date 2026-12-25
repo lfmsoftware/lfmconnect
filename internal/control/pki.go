@@ -33,7 +33,7 @@ const (
 )
 
 // identity is the control node's own key and the certificate authority that
-// signs radio node certificates. With a single control node both use one key.
+// signs radio node certificates. Both use one key. Every control node has its own.
 type identity struct {
 	key ed25519.PrivateKey
 	ca  *x509.Certificate
@@ -137,6 +137,11 @@ func testCert(name string) (*tls.Certificate, error) {
 
 // serverCert makes a short-lived certificate for the radio node port.
 func (id *identity) serverCert(names ...string) (*tls.Certificate, error) {
+	return id.leaf(names[0], x509.ExtKeyUsageServerAuth, names...)
+}
+
+// leaf makes a certificate and its key, for this control node itself.
+func (id *identity) leaf(commonName string, usage x509.ExtKeyUsage, names ...string) (*tls.Certificate, error) {
 	pub, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		return nil, err
@@ -144,11 +149,11 @@ func (id *identity) serverCert(names ...string) (*tls.Certificate, error) {
 	now := time.Now()
 	tmpl := &x509.Certificate{
 		SerialNumber: link.Serial(),
-		Subject:      pkix.Name{CommonName: names[0]},
+		Subject:      pkix.Name{CommonName: commonName},
 		NotBefore:    now.Add(-time.Hour),
 		NotAfter:     now.Add(serverLife),
 		KeyUsage:     x509.KeyUsageDigitalSignature,
-		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+		ExtKeyUsage:  []x509.ExtKeyUsage{usage},
 	}
 	for _, n := range names {
 		if ip := net.ParseIP(n); ip != nil {

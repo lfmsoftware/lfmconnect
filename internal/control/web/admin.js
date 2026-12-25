@@ -3,10 +3,12 @@
 
 import { $, el, api, say, onSubmit, mhz, channelName } from './lib.js';
 import { dateTime, decimal, T } from './lang.js';
+import { canPasskey, passkeyLogin } from './keys.js';
+import { controlSection, passkeySection } from './cluster.js';
 
 const option = (label, value) => new Option(label, value);
-const field = (label, props) => el('label', {}, `${label} `, el('input', props));
-const table = (heads, rows) => el('div', { className: 'scroll' }, el('table', {},
+export const field = (label, props) => el('label', {}, `${label} `, el('input', props));
+export const table = (heads, rows) => el('div', { className: 'scroll' }, el('table', {},
   el('thead', {}, el('tr', {}, ...heads.map((h) => el('th', {}, h)))),
   el('tbody', {}, ...rows.map((r) => el('tr', {}, ...r.map((c) => el('td', {}, c ?? '')))))));
 
@@ -20,16 +22,34 @@ const UPDATE = {
   failed: (v) => T`${v} did not work, so this is the previous version again`,
 };
 
-async function run(f) {
+export async function run(f) {
   say('');
   try { await f(); } catch (e) { say(e.message); }
 }
 
 export async function showAdmin() {
-  await run(async () => draw(await api('GET', '/api/admin')));
+  await run(async () => {
+    let d;
+    try {
+      d = await api('GET', '/api/admin');
+    } catch (e) {
+      if (!e.data?.passkey) throw e;
+      askPasskey(e.message);
+      return;
+    }
+    draw(d);
+  });
 }
 
-function result(...children) {
+// askPasskey is shown to a manager who has a passkey but signed in without it.
+function askPasskey(why) {
+  const button = el('button', { type: 'button', className: 'primary', disabled: !canPasskey() }, T('Use your passkey'));
+  button.addEventListener('click', () => run(async () => { await passkeyLogin(); await showAdmin(); }));
+  $('result').hidden = true;
+  $('admin-body').replaceChildren(el('section', { className: 'card narrow' }, el('h2', {}, T('Management')), el('p', {}, why), button));
+}
+
+export function result(...children) {
   $('result').replaceChildren(...children);
   $('result').hidden = false;
   $('result').focus();
@@ -73,7 +93,8 @@ function draw(d) {
   const body = $('admin-body');
   const refresh = el('button', { type: 'button' }, T('Refresh'));
   refresh.addEventListener('click', showAdmin);
-  const parts = [el('h3', {}, T('Radio nodes')), refresh, ...d.nodes.map((n) => nodeCard(d, n))];
+  refresh.dataset.anywhere = '1';
+  const parts = [d.canChange ? null : notMain(d), el('h3', {}, T('Radio nodes')), refresh, ...d.nodes.map((n) => nodeCard(d, n))];
 
   if (d.radioManager) {
     const form = el('form', { className: 'card' }, el('h2', {}, T('Add a radio node')),
@@ -105,6 +126,7 @@ function draw(d) {
 
     parts.push(el('h3', {}, T('Users')), table([T('Handle'), T('Name'), T('Email'), T('Phone'), T('Networks'), T('Authenticator app'), T('State'), ''], d.users.map((u) => {
       const button = el('button', { type: 'button' }, u.disabled ? T('Enable') : T('Disable'));
+      if (d.control.blocked.includes(u.id) || (!u.disabled && !u.grants.some((g) => g.right === 'cluster_manager'))) button.dataset.anywhere = '1';
       button.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/users/disable', { user: u.id, disabled: !u.disabled });
         await showAdmin();
@@ -125,12 +147,13 @@ function draw(d) {
       const access = el('button', { type: 'button', ariaLabel: T`Change the access of ${u.handle}` }, T('Change access'));
       access.addEventListener('click', () => { say(''); result(accessForm(d, u)); });
       const buttons = el('div', { className: 'buttons' }, access, u.self ? null : button, u.self || u.disabled ? null : invite);
-      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), appState(u), u.disabled ? T('Disabled') : u.invited ? T('Invited') : T('Active'), buttons];
+      return [u.handle, u.name, u.email, u.phone, u.networks.join(', '), appState(u), d.control.blocked.includes(u.id) ? T('Blocked here') : u.disabled ? T('Disabled') : u.invited ? T('Invited') : T('Active'), buttons];
     })));
     parts.push(el('p'), userForm(d));
 
     parts.push(el('h3', {}, T('Active sign-ins')), table([T('User'), T('Device'), T('Signed in'), T('Ends'), T('State'), ''], d.sessions.map((x) => {
       const button = x.self ? null : el('button', { type: 'button', ariaLabel: T`End the sign-in of ${x.handle} on ${x.device}` }, T('End now'));
+      if (button) button.dataset.anywhere = '1';
       button?.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/sessions/end', { id: x.id });
         await showAdmin();
@@ -139,14 +162,29 @@ function draw(d) {
         x.self ? T('This sign-in') : x.online ? T('Connected') : T('Not connected'), button];
     })));
 
+    parts.push(...controlSection(d));
     parts.push(el('h3', {}, T('Latest events')), table([T('Time'), T('Who'), T('What'), T('Details')],
       d.audit.map((a) => [dateTime(a.time), a.actor, a.action, a.detail])));
   }
-  body.replaceChildren(...parts);
+  parts.push(...passkeySection(d));
+  body.replaceChildren(...parts.filter(Boolean));
+  if (!d.canChange) {
+    for (const f of body.querySelectorAll('form')) f.remove();
+    for (const e of body.querySelectorAll('button, select, input')) if (!e.dataset.anywhere) e.disabled = true;
+  }
+}
+
+// notMain explains what can be done on a control node that is not the main one.
+function notMain(d) {
+  const main = d.control?.nodes.find((n) => n.main);
+  return el('div', { className: 'message' },
+    el('strong', {}, main ? T`Changes are made on the main control node, ${main.name}.` : T('Changes are made on the main control node.')), ' ',
+    main ? el('a', { href: `${main.web}/` }, T('Open it')) : null, ' ',
+    d.clusterManager ? T('Here you can still disable a user, for example when the main control node cannot be reached. The main control node then disables the user everywhere.') : null);
 }
 
 // sure makes a button ask before it does something that is hard to undo.
-function sure(label, question, f) {
+export function sure(label, question, f) {
   const button = el('button', { type: 'button' }, label);
   button.addEventListener('click', () => {
     if (!question || button.dataset.sure) {
@@ -161,7 +199,7 @@ function sure(label, question, f) {
 
 function nodeCard(d, n) {
   const used = n.radios.map((r) => r.interface?.card);
-  const state = n.online ? T('Online') : n.enrolled ? T('Offline') : T('Waiting for enrolment');
+  const state = n.control ? T`Online, connected to ${n.control}` : n.online ? T('Online') : n.enrolled ? T('Offline') : T('Waiting for enrolment');
   const rows = n.radios.map((r) => {
     const x = r.interface;
     const card = x ? n.cards.find((c) => c.id === x.card) : null;
@@ -195,7 +233,8 @@ function nodeCard(d, n) {
   }
   if (d.radioManager) {
     const add = n.online ? el('button', { type: 'button', className: 'primary', onclick: () => showInterface(d, n, null) }, T('Add a radio')) : null;
-    const report = n.online ? el('button', { type: 'button', onclick: () => run(() => saveReport(n)) }, T('Save a report')) : null;
+    const report = n.online && !n.control ? el('button', { type: 'button', onclick: () => run(() => saveReport(n)) }, T('Save a report')) : null;
+    if (report) report.dataset.anywhere = '1';
     parts.push(el('div', { className: 'buttons' }, add, report,
       sure(n.enrolled ? T('Replace node') : T('New code'), n.enrolled ? T('Disconnect the current node?') : '', async () => {
         showCode(await api('POST', '/api/admin/nodes/enrol', { node: n.id }));
@@ -248,9 +287,9 @@ function showInterface(d, n, r) {
   card.addEventListener('change', kinds);
   kinds();
 
-  const live = el('p', { role: 'status' }, T('Waiting for readings…'));
+  const live = el('p', { role: 'status' }, n.control ? T`The radio node is connected to ${n.control}. Open the management page there for readings and tests.` : T('Waiting for readings…'));
   const meter = el('meter', { min: -60, max: 0, high: -6, value: -60, ariaLabel: T('Received sound') });
-  const test = r ? sure(T('Test transmission'), T('Transmit a tone for 5 seconds?'), async () => {
+  const test = r && !n.control ? sure(T('Test transmission'), T('Transmit a tone for 5 seconds?'), async () => {
     delete test.dataset.sure;
     test.textContent = T('Test transmission');
     await api('POST', '/api/admin/radios/test', { radio: r.id });
@@ -286,7 +325,7 @@ function showInterface(d, n, r) {
     showInterface(fresh, node, node.radios.find((x) => x.id === id));
   });
   result(form);
-  if (r) follow(n, r, form, live, meter);
+  if (r && !n.control) follow(n, r, form, live, meter);
 }
 
 // hertz reads a frequency typed in MHz, with a decimal point or comma.

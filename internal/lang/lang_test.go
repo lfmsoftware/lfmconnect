@@ -70,7 +70,8 @@ func TestEvent(t *testing.T) {
 // notShown are errors that only go to the log.
 var notShown = []string{
 	"unknown kind of change: %s",
-	"the control node needs a name",
+	"the control node needs a name", "this is only possible on the main control node",
+	"the other control node did not accept the sign-in",
 	"unreadable message: %w",
 	"channel %d is outside 1 to %d",
 	"this radio has been removed", "this radio node has been replaced", "the radio's interface has been changed",
@@ -78,7 +79,13 @@ var notShown = []string{
 	"the audio connection failed", "the connection is stuck", "audio: %w", "unreadable state: %w", "signed out",
 	"the sign-in was ended", "the radio node connected again", "setup: %w", "encoding: %w",
 	"the user needs a %s", // TestText has all its forms
-	"48 kHz audio: %w", "%s: %w", "short write", "stopped",
+	"user %s: %w", "the control node has been removed from the cluster", "the main control node is not known",
+	"the control node connected again", "the control node did not introduce itself", "another control node has taken over",
+	"the connection to the control node is stuck", "the main control node has changed",
+	"the configuration comes from another cluster", "the configuration does not have this control node",
+	"the cluster's first key is missing", "the copied log is empty", "the copied log belongs to another cluster",
+	"the cluster already has a list of control nodes", "the cluster has no list of control nodes yet",
+	"speech message is too short", "48 kHz audio: %w", "%s: %w", "short write", "stopped",
 }
 
 // TestNothingIsMissing reads the source, so that a new message gets its Finnish
@@ -87,7 +94,7 @@ func TestNothingIsMissing(t *testing.T) {
 	made := regexp.MustCompile(`(?:errors\.New|fmt\.Errorf)\("((?:[^"\\]|\\.)*)"`)
 	failed := regexp.MustCompile(`fail\(w, [\w.]+, "((?:[^"\\]|\\.)*)"\)`)
 	named := regexp.MustCompile(`\bName: "([^"]*)"|\buse[A-Z]\w+\s+= "([^"]*)"|Problem = "([^"]*)"|\bproblem = "([^"]*)"|\.(?:fail|text|TalkRefused)\("([^"]*)"`)
-	action := regexp.MustCompile(`audit\([^"\n]*ID, "([^"]*)"|audit\((?:l\.)?member(?:\(\))?, "([^"]*)"|audit\(nobody, "([^"]*)"|commit\(.*?\}, "([^"]*)"|commit\(.*?, change, "([^"]*)"|action :?= "([^"]*)"`)
+	action := regexp.MustCompile(`audit\([^"\n]*ID, "([^"]*)"|audit\((?:l\.)?member(?:\(\))?, "([^"]*)"|audit\(nobody, "([^"]*)"|commit\(.*?\}, "([^"]*)"|commit\(.*?, change, "([^"]*)"|action :?= "([^"]*)"|audit\("control:"\+[\w.]+, "([^"]*)"|\}, "((?:un)?blocked user)"|action = [^\n]*, "((?:un)?blocked user)"|audit\(who, "([^"]*)"|audit\(p\.User, "([^"]*)"`)
 	names := []string{"DMR", "C4FM", "D-STAR", "AM", "FM, 25 kHz", "FM, 12.5 kHz", "Repeater Builder RIM-Lite"} // the same in Finnish
 	check := func(file string, l *list, patterns ...*regexp.Regexp) {
 		t.Helper()
@@ -116,8 +123,9 @@ func TestNothingIsMissing(t *testing.T) {
 	for _, file := range []string{
 		"control/admin.go", "control/authenticator.go", "control/setup.go", "control/web.go",
 		"control/interfaces.go", "store/state.go", "auth/auth.go", "core/hub.go", "radio/details.go", "radio/settings.go",
-		"radio/radio.go", "../phone/client.go", "../phone/session.go", "radio/cmedia/scan.go", "radio/cmedia/linux.go",
-		"radio/cmedia/port.go",
+		"radio/radio.go", "../phone/client.go", "../phone/session.go", "../phone/nodes.go", "radio/cmedia/scan.go", "radio/cmedia/linux.go",
+		"radio/cmedia/port.go", "control/join.go", "control/passkeys.go", "control/pass.go", "control/cluster.go",
+		"store/cluster.go", "store/copy.go", "auth/passkey.go", "link/cluster.go",
 	} {
 		check(file, messages, made, failed, named)
 	}
@@ -127,7 +135,7 @@ func TestNothingIsMissing(t *testing.T) {
 	check("control/nodes.go", messages, regexp.MustCompile(`return errors\.New\("([^"]*)"`))
 	for _, file := range []string{
 		"control/admin.go", "control/authenticator.go", "control/browser.go", "control/interfaces.go", "control/nodes.go",
-		"control/setup.go", "control/web.go",
+		"control/setup.go", "control/web.go", "control/join.go", "control/passkeys.go", "control/pass.go", "control/cluster.go",
 	} {
 		check(file, actions, action)
 	}

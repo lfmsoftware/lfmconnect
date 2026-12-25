@@ -130,7 +130,7 @@ func TestWrongPasswordsNeverLockTheUserElsewhere(t *testing.T) {
 
 func TestAFloodLeavesPlacesForKnownNetworks(t *testing.T) {
 	s, h := startWithPassword(t)
-	if _, _, err := s.sessions.Create("boss", "Browser", "192.0.2.1", false); err != nil {
+	if _, _, err := s.sessions.Create(auth.Session{User: "boss", Device: "Browser", Network: "192.0.2.1"}); err != nil {
 		t.Fatal(err)
 	}
 	for range maxSignIns {
