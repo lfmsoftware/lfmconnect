@@ -6,6 +6,10 @@ This turns a new Debian 13 server into a control node: operating system
 settings, firewall, automatic security updates, container and service. It works
 with any provider that accepts cloud-init user data.
 
+For the whole process, with the choice of a platform, your own virtual server or bare
+metal, SSH and monitoring, see
+[Installing LFMconnect Control Node](../../docs/guides/installing-control-node.md).
+
 Keep your filled-in copy of the file outside this repository. Real names and
 addresses do not belong here.
 

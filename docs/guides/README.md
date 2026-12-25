@@ -13,6 +13,10 @@ only planned.
 | [Control node admin](control-node-admin.md) | Installing, updating and backing up control nodes | [PDF](<pdf/LFMconnect control node admin guide v0.24.pdf>) |
 | [Radio node admin](radio-node-admin.md) | Adding, installing and replacing radio nodes | [PDF](<pdf/LFMconnect radio node admin guide v0.18.pdf>) |
 
+To set up a new server from the beginning, with its network, SSH and monitoring, read
+[Installing LFMconnect Control Node](installing-control-node.md)
+([PDF](<pdf/Installing LFMconnect Control Node v0.1.pdf>)).
+
 For the first time a card or a radio is connected, there is also
 [First test with a real radio](../first-radio-test.md)
 ([PDF](<pdf/LFMconnect first test with a real radio v0.4.pdf>)).
