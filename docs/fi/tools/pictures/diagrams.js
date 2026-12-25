@@ -181,9 +181,9 @@ function audio() {
 
 function roadmap() {
   const phases = [
-    ["1 Prototyyppi", ["1 radiosolmu + CM360", "1 ohjaussolmu", "Verkkosivu, jossa PTT", "Radioajurin rajapinta", "Kohinasalpa, kanavalinjat"]],
-    ["2 Pilotti", ["3 ohjaussolmua, synkr.", "Käyttäjät, verkkotyypit", "Allekirjoitetut A/B-päivit.", "Vikasietoisuus, vahtikoira", "Puheryhmät, miksaus"]],
-    ["3 Tuotanto v1", ["Android- ja iOS-sovellus", "Yhteenkytkentä ja DTMF", "MFA, SSO, tapahtumaloki", "Ulkoinen murtotestaus", "Tallennus ja toisto"]],
+    ["1 Prototyyppi", ["Ohjaussolmu, 2 päätettä", "1 radiosolmu + CM360", "Verkkosivu, jossa PTT", "Radioajurin rajapinta", "Kohinasalpa, kanavalinjat"]],
+    ["2 Pilotti, v1.0.0", ["2+ ohjaussolmua", "Vikatilanteet testattu", "2+ oikeaa radiosolmua", "Turvallinen lähetys, hälyt.", "Varmuuskopiot, varmenteet"]],
+    ["3 v1.0.0:n jälkeen", ["iPhone-sovellus", "Ristikytkentä, DTMF", "Tallennus, kuuntelu", "CTCSS vastaanotossa", "SSO, ulkoinen murtotesti"]],
     ["4 Laajennus", ["Dupleksitoistimet", "DMR-radioiden ajurit", "SIP-yhdyskäytävä", "Lisää radiomalleja"]],
   ];
   let s = path("M21 200H650", "e");
@@ -192,11 +192,11 @@ function roadmap() {
     s += frame(x, 49.5, 147, 124, i === 0) + text(x + 73.5, 70.5, head, { size: 11.6, weight: 600, fill: ink }) +
       rows.map((r, n) => text(x + 9, 93.5 + n * 16, r, { size: 9.5, fill: ink, anchor: "start" })).join("");
   });
-  ["Viive ja PTT todennettu", "Vikasietoisuus ja tietoturva kunnossa", "Murtotestaus, pilotti hyväksytty"].forEach((g, i) => {
+  ["Viive ja PTT todennettu", "v1.0.0:n vaatimukset täyttyvät", "Ulkoinen murtotesti läpäisty"].forEach((g, i) => {
     const x = 175 + i * 161;
-    s += `<path d="M${x - 8.5} 200L${x} 191.5L${x + 8.5} 200L${x} 208.5z" fill="${blue}"/>` + text(x + [0, 0, 26][i], 226.5, g, { size: 9.4 });
+    s += `<path d="M${x - 8.5} 200L${x} 191.5L${x + 8.5} 200L${x} 208.5z" fill="${blue}"/>` + text(x, 226.5, g, { size: 9.4 });
   });
-  return picture(672, 251, "Neljä vaihetta, joista kunkin avaa edellisen todentava portti", s);
+  return picture(672, 251, "Neljä vaihetta; v1.0.0 valmistuu pilotin lopussa", s);
 }
 
 function board() {

@@ -4,7 +4,7 @@
 
 | Asiakirja | Versio | A4-asiakirja |
 | --- | --- | --- |
-| [Yleissuunnitelma](concept-plan.md) | 0.32 | [PDF](<pdf/LFMconnect yleissuunnitelma v0.32.pdf>) |
+| [Yleissuunnitelma](concept-plan.md) | 0.33 | [PDF](<pdf/LFMconnect yleissuunnitelma v0.33.pdf>) |
 | [Avoimen lähdekoodin RoIP-alustat](roip-platforms-analysis.md) | 0.3 | [PDF](<pdf/LFMconnect avoimen lähdekoodin RoIP-alustat v0.3.pdf>) |
 | [Radioliitännän vaihtoehdot](radio-interface-considerations.md) | 0.9 | [PDF](<pdf/LFMconnect radioliitännän vaihtoehdot v0.9.pdf>) |
 | [Radiosolmun tietokoneen valinta](radio-node-computer-considerations.md) | 0.3 | [PDF](<pdf/LFMconnect radiosolmun tietokoneen valinta v0.3.pdf>) |
