@@ -2,17 +2,17 @@
 
 # LFMconnect: control node admin guide
 
-Version 0.23 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.24 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A control node admin, also called the core node admin, installs and looks after the computers that run LFMconnect's control nodes. You should be comfortable with a Linux command line.
 
-**About this version.** The control node program works in the test version. The cloud server installer has been used **only once** on a real cloud server, with release 0.1.0. It fetches the newest released version of the program. Do not use it for real operations.
+**About this version.** The control node program works in the test version. The cloud server installer has been used **only once** on a real cloud server, with release 0.1.0. It fetches the newest released version of the program. Several control nodes have been tried together only on one computer. Do not use it for real operations.
 
 ## What the role covers
 
-A control node signs users in, connects the talkgroups' audio and links the radio nodes. The test version supports one control node.
+A control node signs users in, connects the talkgroups' audio and links the radio nodes. A cluster can have [several control nodes](#add-another-control-node), so that traffic goes on when one fails. They came in the first release after 0.13.1.
 
 | You do | You do not |
 | --- | --- |
@@ -44,9 +44,11 @@ Copy `cloud-init.yaml` and change the values marked `CHANGE`:
 | --- | --- |
 | SSH public key | Your own public key. Password sign-in is turned off |
 | `LFM_NAME` | The control node's permanent name |
-| `LFM_DOMAINS` | The users' address first, then the control node's own name |
+| `LFM_DOMAINS` | The users' address first, then the control node's own name. Passkeys belong to the first name |
 | `LFM_NODE_HOST` | The address and port for radio nodes, for example `cn1.lfmconnect.example.com:8444` |
 | `admin4` | The network addresses that may use SSH. Start with your own current address, and see [Protect SSH](#protect-ssh) |
+
+**Choose `LFM_DOMAINS` and `LFM_NODE_HOST` with care.** They must not change after the first passkey or join code. For `LFM_NODE_HOST`, use a name and not a number address.
 
 Do not put passwords in the file, because the provider stores it. Keep your copy private and out of the project's repository.
 
@@ -61,7 +63,7 @@ If you use IPv6, also limit `admin6`. It allows every address unless you change 
 | Port | Open to | Used for |
 | --- | --- | --- |
 | TCP 443 | Everyone | Web pages and the web certificate |
-| TCP 8444 | Everyone | Radio nodes |
+| TCP 8444 | Everyone | Radio nodes and other control nodes |
 | UDP 8443 | Everyone | Audio to and from browsers, phones and radio nodes |
 | TCP 22 | Your address only | Administration |
 
@@ -139,6 +141,42 @@ sudo journalctl -a -u lfm-control |
 The cluster manager opens the link in a browser on that computer and follows the *cluster manager guide*. Do not look at or copy the recovery key.
 
 When setup is complete, the page closes for good. Check that users can open the web address. The first visit can take some seconds, while the server gets its certificate.
+
+## Add another control node
+
+A second control node keeps the traffic going when the first one fails. Put it in another place, preferably with another provider. At least one should run on hardware that your organisation controls.
+
+**One control node is the main one,** and changes are made only there. The others copy them. The cluster manager can move the main role with the recovery key, as the *cluster manager guide* tells.
+
+**Before you start:**
+
+- Update the first control node to a release after 0.13.1, and check `LFM_DOMAINS` and `LFM_NODE_HOST` on it. Later they cannot be changed.
+- Make a backup of it and copy it away from the server. **After the first passkey or join code, you cannot go back to release 0.13.1 or older.**
+- Ask the cluster manager to add two passkeys.
+
+**Install the new server** in the same way as the first one, up to the setup page, with the same release. Give it settings of its own:
+
+| Value | Example |
+| --- | --- |
+| `LFM_NAME` | The new control node's own permanent name |
+| `LFM_DOMAINS` | `cn2.lfmconnect.example.com` |
+| `LFM_NODE_HOST` | `cn2.lfmconnect.example.com:8444` |
+
+- **The web name must be below the first one's web address,** as in the example. Otherwise the cluster manager's passkeys do not work there.
+- **Open the same ports as on the first one.** TCP 8444 must be open at both, because the control nodes use it between themselves, in both directions.
+- **Use a fixed address.** If the server's address changes, sound to web pages and phones can stop.
+
+**Join the cluster** together with the cluster manager:
+
+1. Open the setup page through the tunnel, as in [step 5](#5-open-the-setup-page-with-the-cluster-manager). On the new server you can do this yourself.
+2. Choose **Another control node for a cluster**.
+3. Paste the join code that the cluster manager gives you, and choose **Ask to join**. The code works for 1 hour.
+4. Read the fingerprint on the page aloud to the cluster manager, who compares it with their own page and approves.
+5. Wait until the page says **This control node is now in the cluster**. Then open its web address and check that you can sign in.
+
+**The new server now has everything,** also password hashes and the keys of the authenticator apps. Protect and back it up as well as the first one.
+
+If a control node must get another name or address, the cluster manager removes it, and you install it again as a new one, with an empty data folder and a new name.
 
 ## Protect SSH
 
@@ -325,6 +363,8 @@ sudo lfm-update 0.10.0
 
 An update cuts all audio for a moment, like a restart. People stay signed in. Open pages say that the control node has been updated and offer to reload.
 
+**With several control nodes,** update the others first and the main one last, one at a time. Check under **Control nodes** in **Management** that each one is connected again before you go on. If a control node is too old to understand a new kind of change, it stops copying changes but still carries traffic.
+
 **The radio nodes follow.** From release 0.4.0, the control node also brings updates to the radio nodes that were installed from an image. It updates them one at a time, each when its radios have been quiet for 10 minutes. They do not go back if you go back to an older release.
 
 - Tell the radio node admins before you update.
@@ -334,6 +374,7 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 
 **You cannot always go back to an older release.** The way back is then the backup from before the update.
 
+- **The first release after 0.13.1** brings passkeys and several control nodes. After the first passkey or join code, the control node cannot go back to 0.13.1 or older.
 - **Release 0.10.0** lets every user have an authenticator app. Once somebody other than the first cluster manager has set one up, the control node cannot go back to 0.9.0 or older. Those releases also do not know the rule that a user must have one.
 - **Release 0.5.1** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
 - **Release 0.4.0** brings talk time limits. Once somebody has set one, the control node cannot go back to 0.3.0 or older. Calls then end after 1 minute unless a manager changes the limit, so tell the dispatchers before you update.
@@ -377,7 +418,7 @@ sudo lfm-backup
 - **Sound is held for about a tenth of a second.** Nobody is disconnected, so you can make a backup at any time.
 - **The state** shows when each backup was made, its folder, its size and whether it is good or damaged, and then the free disk space. `sudo lfm-backup status` shows this without making a backup.
 
-Make a backup before each update and after larger changes to users or radio nodes.
+With several control nodes, back up each of them. Make a backup before each update and after larger changes to users or radio nodes.
 
 **Copy the backups away from the server.** They are lost if the server is lost. Run this on your own computer, in Linux, macOS or the Windows Command Prompt (not PowerShell, which can damage the file), and save the file on an encrypted disk:
 
@@ -442,7 +483,22 @@ systemctl start lfm-control
 
 Changes made after the backup are lost. That includes disabled users, so check with the cluster manager that nobody has got their access back.
 
+**With several control nodes,** a main control node that is restored from an old backup gets the newer changes back from the others. If it is gone for good, the cluster manager can make another one the main one instead.
+
 Restoring the program, settings and data from a copied backup has been tested in a test environment. The full restore on a new cloud server has not, so practise it before you need it.
+
+## Remove a cluster manager's lost passkeys
+
+Use this when a cluster manager has lost all their passkeys and cannot open **Management**. **Make sure that the request really comes from them.** Do it on the main control node, with their cluster handle in place of `HANDLE`. All audio on that control node stops for a moment.
+
+```sh
+sudo systemctl stop lfm-control
+cd /etc/lfmconnect
+sudo docker compose --env-file control.env run --rm control -reset-passkeys HANDLE
+sudo systemctl start lfm-control
+```
+
+The command says how many passkeys it removed. The manager then opens **Management** with their password and one-time code, and adds new passkeys.
 
 ## If something goes wrong
 
@@ -455,15 +511,11 @@ Restoring the program, settings and data from a copied backup has been tested in
 | All radio nodes are offline | Check TCP port 8444, `LFM_NODE_HOST` and that the control node's name is not behind a proxy |
 | The log shows `blob data` instead of text | Add `-a` to the command: `sudo journalctl -a -u lfm-control`. This happens on servers set up with the settings file of version 0.1.0 |
 | The log repeats `unauthorized` or `denied` | Check the address in the `LFM_IMAGE` line. If the server has an old GitHub token, [remove it](#remove-an-old-github-token) |
+| A control node is **Not connected** under **Control nodes** | Check that it runs, and that TCP port 8444 is open at both servers. The log tells why: `sudo journalctl -u lfm-control -n 50` |
+| The new control node cannot join | The join code may be used or older than 1 hour. Ask for a new one. Check that the new server reaches TCP port 8444 of the main one |
 | The setup link does not work | A new link is made at each start. Use the newest one, and check that the tunnel is open. If the command prints no link, see step 5 |
 | The server may have been broken into | Stop it, keep the disk for study and tell the cluster manager |
 
 ## Planned: sign a user out at once
 
 You will be able to end any user's sign-in and drop their connection at once, for example when a phone is lost. In the test version, only a cluster manager can do this, under **Active sign-ins** in **Management**. If a user tells you about a lost phone, contact a cluster manager at once.
-
-## Planned: several control nodes
-
-Several control nodes will work together as one cluster, so that radio traffic continues when one fails. Three nodes in different places is the suggested number. At least one should run on hardware that your organisation controls.
-
-To add one, you will install it in the same way and read its fingerprint, a short code that identifies it, to the cluster manager. The cluster manager gives you a join code and approves the node. The new node then copies the cluster's data before it takes users.

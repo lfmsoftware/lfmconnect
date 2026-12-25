@@ -2,7 +2,7 @@
 
 # LFMconnect: radio node admin guide
 
-Version 0.17 · 24 December 2026 · Kauto Huopio OH2LFM
+Version 0.18 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -10,7 +10,7 @@ A radio node is a small computer next to one or more radios. It connects them to
 
 **About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. The Raspberry Pi Zero 2 W and Wi-Fi have been tried only in an emulator, not with a real Zero 2 W or a real Wi-Fi network. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes release 0.13.0. Releases 0.11.0 and 0.12.0 do not have the limit of 20 minutes for [all transmissions together](#how-a-radio-node-works). Releases 0.8.0 to 0.10.0 also do not have Wi-Fi or support for the Raspberry Pi Zero 2 W. Otherwise they work in the same way. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection) either. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes the first release after 0.13.1. Releases 0.13.0 and 0.13.1 do not go on to [another control node](#several-control-nodes). Releases 0.11.0 and 0.12.0 also do not have the limit of 20 minutes for [all transmissions together](#how-a-radio-node-works). Releases 0.8.0 to 0.10.0 also do not have Wi-Fi or support for the Raspberry Pi Zero 2 W. Otherwise they work in the same way. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection) either. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
@@ -152,7 +152,7 @@ The radio's row in **Management** shows how its speech travels:
 | Connected without UDP | The radio works, but its speech goes over TCP and breaks up more easily on a poor connection |
 | Not connected | The radio cannot be used now |
 
-If the site's network limits outgoing traffic, ask its owner to allow these to the control node:
+If the site's network limits outgoing traffic, ask its owner to allow these to every control node of the cluster:
 
 | Outgoing port | Needed for |
 | --- | --- |
@@ -162,6 +162,17 @@ If the site's network limits outgoing traffic, ask its owner to allow these to t
 **Connected without UDP** also shows when the node has release 0.7.2 or older. Check its version before you look for a fault in the network.
 
 This has been tested behind a simulated router, not yet on a real mobile or satellite connection.
+
+### Several control nodes
+
+If the cluster has several control nodes, a radio node gets a list of them all. When it loses the one that it uses, it goes on to the next one by itself, with all its radios.
+
+- **It first stops transmitting.** A call that is going on ends.
+- **It stays on the new one** until that one fails too.
+- **Management shows where it is,** for example **Online, connected to cn2.lfmconnect.example.com**. Readings, the test transmission and **Save a report** work only on that control node. Open its web address to use them. Settings are changed only on the main control node.
+- **The node needs a release after 0.13.1.** Nodes that were installed from an image update themselves. Update the others by hand.
+
+This has been tested on one computer, not yet with real radios or servers.
 
 ## Set the levels
 
@@ -313,6 +324,7 @@ An image node lets nobody in over the network, and nobody can sign in at its key
 | The radio transmits when it should not | Turn off its power at once, and tell the project what happened |
 | **Connected without UDP** beside a radio | See [Check the connection](#check-the-connection). If all radios show it, contact the control node admin |
 | Every node is offline | Contact the control node admin |
+| "The radio node is connected to" another control node | Open the management page there for readings and tests. See [Several control nodes](#several-control-nodes) |
 | The computer does not start from the stick | Check that it is set to start with UEFI, and choose the stick in its start menu. Write the stick again if it does not help |
 | "There was no enrolment code on the USB stick" | Copy the code to a USB stick, put it in the computer and turn it on |
 | The Raspberry Pi 4 does not start | See [Start a Raspberry Pi](#start-a-raspberry-pi) |
@@ -329,4 +341,3 @@ An image node lets nobody in over the network, and nobody can sign in at its key
 
 - **More cards.** Other USB cards, and add-on boards for the Raspberry Pi.
 - **Changing channels.** The first radio is the Motorola CM360, with up to 7 channels. The RIM-Lite has no lines for this, so it needs another card. LFMconnect does not program the radio itself.
-- **Two or more control nodes.** The radio node will switch to another control node if the first one fails.
