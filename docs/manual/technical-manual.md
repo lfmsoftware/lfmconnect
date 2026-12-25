@@ -16,7 +16,7 @@ LFMconnect is two Go programs, a web page and an Android app. The control node (
 
 ![The parts of LFMconnect and how they connect](images/overview.png)
 
-*The control node is in the middle. Browsers, phones and radio nodes all connect to it, and never to each other.*
+*The control node is in the middle. Browsers, phones and radio nodes all connect to it, and never to each other. A cluster can have [several control nodes](#several-control-nodes).*
 
 | Part | Runs on | Source code |
 | --- | --- | --- |
@@ -34,9 +34,9 @@ LFMconnect is two Go programs, a web page and an Android app. The control node (
 | Port | Default in the program | On a server installed with cloud-init | Used for |
 | --- | --- | --- | --- |
 | Web address | TCP 8443 | TCP 443 | Pages, sign-in, live connection, Let's Encrypt |
-| Radio nodes | TCP 8444 | TCP 8444 | Enrolment and control of radio nodes, and their audio if UDP does not get through |
+| Radio nodes | TCP 8444 | TCP 8444 | Enrolment and control of radio nodes, and their audio if UDP does not get through. Also everything between control nodes |
 | Audio | UDP 8443 | UDP 8443 | All WebRTC audio, for all users, and the audio and heartbeats of radio nodes |
-| Setup wizard | TCP 8445, loopback only | The same | Founding the cluster, once |
+| Setup wizard | TCP 8445, loopback only | The same | Founding a cluster or joining one, once |
 | SSH | Not part of LFMconnect | TCP 22 | Administration, and the tunnel to the wizard |
 
 A radio node needs no open ports. It only makes outgoing connections, so it works [behind address translation (NAT)](#behind-nat). Nothing listens on TCP port 80.
@@ -63,7 +63,8 @@ A radio node needs no open ports. It only makes outgoing connections, so it work
 3. It loads its key and certificate authority from the data folder, or makes them on the first start.
 4. It opens the database, checks the whole change log and rebuilds the configuration from it. If a check fails, the program stops.
 5. It loads the saved sign-ins and opens the UDP audio port on every network address that the computer has at that moment.
-6. If the cluster has not been founded, it runs only the setup wizard and waits. The web address and the radio node port open after that.
+6. If the cluster has not been founded or joined, it runs only the setup wizard and waits. The web address and the radio node port open after that.
+7. If the cluster has several control nodes, it connects to the main one.
 
 Because of step 5, restart the control node if the computer gets a new IP address.
 
@@ -90,10 +91,12 @@ Because of step 5, restart the control node if the computer gets a new IP addres
 | Radio node port certificate (Ed25519) | Memory only | 90 days. Replaced after 45 days and at each start | Shows radio nodes that this is their cluster |
 | Radio node key and certificate (Ed25519) | `node.json` on the node | 2 years, no renewal yet | Shows the control node which radio this is |
 | Web certificate | `certificates/` | Set by Let's Encrypt | HTTPS for browsers and phones |
-| Master recovery key (Ed25519) | On paper, in 3 parts | No end | Nothing yet. The control node has only the public half |
+| Master recovery key (Ed25519) | On paper, in 3 parts | No end | Moves the role of the main control node. The control node has only the public half |
+| Passkeys (usually ECDSA P-256) | In the user's phone, computer or security key | Until removed | Sign in, and approve control nodes. The control node has only the public half |
 
 - **Two separate worlds of trust.** The web address uses a public certificate. The radio node port uses only the cluster's own CA, and its certificate always has the name `control.lfmconnect.internal`. A radio node therefore does not care about the control node's DNS name or address, and no public certificate can stand in for the cluster.
 - **Web certificate.** With `LFM_DOMAINS` set, the program gets certificates from Let's Encrypt by itself. The proof runs inside TLS on port 443 (TLS-ALPN-01), so a proxy that ends TLS in front of the server breaks it. With `LFM_TLS_CERT`, your own files are used instead, and they are read only at the start. With neither, the program makes a certificate for `localhost` that browsers warn about.
+- **Each control node has its own CA** and key. All of them are in the configuration, so a radio node and a control node can check any member of the cluster. A certificate must come from the authority of the control node that it names, so no control node can pose as another.
 - **TLS versions.** The web address needs TLS 1.2 or newer, and the radio node port TLS 1.3.
 - **The key is not encrypted on disk.** The files can be read only by the account that runs the program. Anyone who copies `control.key` can pretend to be the cluster.
 
@@ -101,7 +104,7 @@ Because of step 5, restart the control node if the computer gets a new IP addres
 
 Until a cluster exists, the control node writes a one-time link such as `http://localhost:8445/#TOKEN` to its log. The token is 24 random bytes and new at each start. The part after `#` is never sent when the page loads. The page puts it in the `X-Setup-Token` header of each request.
 
-The wizard uses plain HTTP. That is safe only because it can be reached from the server itself, so `LFM_SETUP_ADDR` must be a loopback address and the program refuses anything else. From another computer you reach it through an SSH tunnel, which does the encryption. After founding, the wizard closes for good and `LFM_SETUP_ADDR` has no effect.
+The wizard uses plain HTTP. That is safe only because it can be reached from the server itself, so `LFM_SETUP_ADDR` must be a loopback address and the program refuses anything else. From another computer you reach it through an SSH tunnel, which does the encryption. After founding, the wizard closes for good and `LFM_SETUP_ADDR` has no effect. The first page asks whether to found a cluster or to [join one](#adding-a-control-node). This is how founding goes:
 
 1. **First cluster manager.** The founder fills in the details. The control node hashes the password and makes the secret for the authenticator app. The manager gets five rights on the whole cluster: cluster manager, radio node manager, listen, talk and channel.
 2. **Recovery key.** The browser makes an Ed25519 key from 32 random bytes and sends only the public half. It splits the private half with Shamir's secret sharing, byte by byte, into 3 parts of which any 2 are enough. Each part is written in groups of four letters and digits, with a checksum that catches typing mistakes.
@@ -127,7 +130,7 @@ The database has three parts, called buckets: `events` (the change log), `audit`
 
 ### The change log
 
-The configuration is not stored as it is. The database keeps every change, and the program replays them all when it starts. Each entry has a number, the time, the control node's name, who made it, the change, and the SHA-256 of the entry before it. The control node signs each entry with its key.
+The configuration is not stored as it is. The database keeps every change, and the program replays them all when it starts. Each entry has a number, the time, the control node's name, who made it, the change, and the SHA-256 of the entry before it. The main control node signs each entry with its key, and the others copy the entries as they are.
 
 At each start the program checks every signature, number and hash. Changing, removing or reordering an entry in the middle is noticed, and the program refuses to start with *the change log cannot be trusted*. Entries cut off **from the end** are not noticed, because nothing after them refers to them. An old backup therefore looks valid.
 
@@ -151,13 +154,19 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `setDetails` | Replaces what is written down about a radio and its channels |
 | `removeRadio` | Removes a radio, and every right that was given for it alone |
 | `offerEnrolment` | Makes an enrolment code, and ends the current computer's access |
+| `addPasskey` | Saves a user's new passkey. A user can have 10 |
+| `removePasskey` | Removes a passkey |
+| `startControlNodes` | Starts the list of control nodes, with this one as the main one. Made with the first join code |
+| `addControlNode` | Adds a control node, with its name, addresses and CA. It holds the signature of a cluster manager's passkey |
+| `removeControlNode` | Removes a control node for good. It needs the same kind of signature |
+| `takeOver` | Makes another control node the main one. It holds the recovery key's signature |
 | `enrolRadio` | Ties a node to the key of its computer. The name dates from when each node had one radio |
 
 Users and talkgroups cannot be removed, and nothing can be renamed or moved to another talkgroup. The number (ID) of a removed node or radio is never used again.
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, and releases up to 0.9.0 do not know `setAuthenticator`. Those also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, releases up to 0.9.0 do not know `setAuthenticator`, and releases up to 0.13.1 do not know passkeys and control nodes. Those also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -171,6 +180,10 @@ The audit log answers who did what. It keeps the newest 100,000 entries, and **M
 - starting and stopping to talk, and refused tries to talk without the right
 - channel changes, transmissions cut by a radio node's time-out timer, and radios muted because they received for too long
 - management changes, and refused management requests
+- passkeys added, removed or refused, and control nodes that joined, left or took over
+- sign-ins that moved here from another control node
+
+Each control node has an audit log of its own, about what happened on it. The logs are not joined.
 
 It does not record sign-outs, accepted invitations, enrolments or calls received from radios. Accepted invitations and enrolments are in the change log. Radio calls are in the program's own log.
 
@@ -187,6 +200,17 @@ It does not record sign-outs, accepted invitations, enrolments or calls received
 - **Guessing** is slowed down per network and name together, and per network alone. A network is one IPv4 address, or the 2^64 IPv6 addresses that share their first 64 bits. The fifth failure in a row locks for 1 second, and each further one doubles the time, up to 15 minutes. A try counts as a failure until it has succeeded, so simultaneous tries count too. A successful sign-in clears both counters. People behind the same address share the second one.
 - **Wrong one-time codes after the right password** are also counted per user, from all networks together, with the same waiting times. This count does not apply on a network where the user has a sign-in that has not been ended, so nobody can lock the user out there. The page gives the same answer as for a wrong password. The audit log tells the real reason. Restarting the control node clears all these counters.
 - Wrong passwords from other networks never lock a user out.
+
+### Passkeys
+
+A passkey is a key pair in a phone, computer or security key (WebAuthn). The browser uses it only on the right web address, so a false page cannot get a usable answer from it.
+
+- **Who can have one.** Users with management rights add passkeys under **Management**, **Your passkeys**. The first one needs a one-time code too, and later ones a sign-in with a passkey.
+- **What it changes.** `POST /api/passkey/login` signs in with the passkey alone, because it asks for a PIN, a fingerprint or the like. After a user has a passkey, their management requests are accepted only from a sign-in that used one. The password and a one-time code still sign them in as a dispatcher.
+- **When it is required.** A cluster manager needs a passkey to add or remove control nodes. While there are several control nodes, managers cannot remove their last one.
+- **The domain.** The passkeys belong to the first name in `LFM_DOMAINS` of the control node where the first one was made. They work on that name and on names below it. If the first control node is `lfmconnect.example.com`, call the second one `cn2.lfmconnect.example.com`. On a control node with an unrelated name, passkeys do not work.
+- **Checks.** The control node checks the challenge, the address of the page, that the user was verified, and the signature. A challenge works for 5 minutes. No attestation is asked for, so the make of the device is not known.
+- **All passkeys lost.** Stop the main control node, and run `lfm-control -reset-passkeys HANDLE` once with the same data folder and name. The user can then sign in to management with the password and a one-time code, and add new ones.
 
 ### Sign-ins
 
@@ -208,6 +232,7 @@ The time counts from signing in and is not extended by use. The live connection 
 | New invitation | All of the user's sign-ins are deleted and connections close |
 | User disabled | All of the user's sign-ins are deleted and connections close at once. Enabling the user again does not bring them back. In release 0.1.0, a sign-in that had not run out worked again |
 | Control node restarts | They stay |
+| The control node in use is lost | Another one [continues the sign-in](#how-pages-and-phones-move) |
 
 ### Invitations
 
@@ -260,6 +285,80 @@ All checks happen on the control node. The page hides what a user may not do, bu
 - One network can have 200 connections to the web port and 200 to the radio node port. Each port takes 2,000 in all. Above that, only networks that a signed-in user or an accepted radio node has used can connect. Trusted reverse proxies are not limited.
 - Fields that the control node does not know are refused.
 - `X-Forwarded-For` is believed only from the networks in `LFM_TRUSTED_PROXIES`.
+
+## Several control nodes
+
+A cluster can have several control nodes. **One of them is the main one, and only it changes the configuration.** The others copy its change log and carry traffic. If the connection between them breaks, each side goes on by itself with the users and radios that it can reach.
+
+| | Main control node | The others |
+| --- | --- | --- |
+| Sign-in, listening, talking, changing channel | Yes | Yes |
+| Radio nodes connect | Yes | Yes |
+| Users, rights, talkgroups, radios and passkeys | Can be changed | Can be seen |
+| Disabling a user | Yes, everywhere | Yes, on that control node at once, and everywhere when the main one hears of it. Cluster managers cannot be disabled this way |
+| Ending a sign-in | Yes, everywhere | Yes, everywhere |
+
+### Adding a control node
+
+1. A cluster manager with a passkey makes a join code under **Management**, **Control nodes**. The code is `lfmj1.` followed by the main control node's address, the SHA-256 of its CA certificate, a token and the end time. It works for 1 hour and for one control node.
+2. The code is pasted on the setup page of the new control node. It connects to the main one at `/v1/cluster/join`, checks the CA hash before it sends the token, and proves that it has the key of its own CA.
+3. Both pages show the fingerprint of the new control node's CA: 5 groups of 4 letters and digits. The manager compares them.
+4. The manager approves with the passkey. Its signature covers the new control node's name, CA and addresses, so nobody can change them later, and neither can anyone who has only the manager's open page.
+5. The new control node gets the whole change log and checks every signature in it. Then it opens its ports.
+
+The new control node needs a name of its own (`LFM_NAME`), its own `LFM_DOMAINS`, and an address in `LFM_NODE_HOST` that other control nodes and all radio nodes can reach. **These cannot be changed afterwards.** A control node that has moved to another address must be removed, and joined again with an empty data folder and a new name.
+
+**It gets everything in the change log**, also password hashes and the keys of the authenticator apps. Protect every control node as well as the first one.
+
+### The link between control nodes
+
+Each of the others keeps one WebSocket open to the main one, at `/v1/cluster/link` on the port for radio nodes (TCP 8444). Both ends show a certificate from their own CA, and TLS 1.3 encrypts everything. After a takeover the direction changes, so **TCP 8444 must be open to every control node**. The link carries:
+
+- the new entries of the change log
+- who has the floor in each talkgroup, every 200 ms, with a number that the other side must repeat
+- the speech, as the same Opus packets that came from the talker
+- which terminals, radios and radio nodes are connected, and requests to change a channel
+- ended sign-ins and blocked users
+
+**The receiving control node checks everything again from its own copy of the configuration:** that the user exists, may talk in that talkgroup and has its network type, or that the radio belongs to it. A control node cannot say that its message is allowed.
+
+**Who talks.** The main control node decides. On another one, a talker starts at once without waiting for it, and is stopped if the main one answers that somebody else has the floor. The loser of such a tie is cut after about the time that a message takes there and back.
+
+**When the link breaks or freezes**, a turn that came over it ends on the other side when the newest message is older than 0.8 seconds. The radios there release PTT. After 5 seconds of silence the link is closed, and it is tried again every 1 to 10 seconds. The links go through TCP, so lost packets between the control nodes delay the speech.
+
+A radio is always keyed by the control node that its radio node is connected to, and by no other. **During a break, only users on the same side as the radio node hear the radio and talk through it.**
+
+### If the main control node is lost
+
+Traffic goes on without it, but nothing can be changed. When it is gone for good, or for longer than you can wait, a cluster manager signs in with a passkey on another control node and chooses **Make this the main control node**. Two parts of the recovery key are needed. The browser joins them and signs the takeover, and the key itself is not sent.
+
+- The change gets a higher number (term) than any takeover before it. Every control node checks the signature by itself.
+- The new main one tells the others at `/v1/cluster/takeover`, and tries again every 30 seconds until they follow.
+- **If the old one comes back, it follows the new one.** Changes that were made only on it are lost, and its audit log tells how many there were.
+- If an old backup is put back on the main control node, it gets the newer changes back from another one.
+
+A control node that has been removed closes its connections when it hears of it, and the others refuse it. Until then it may still serve people who connect to it.
+
+### How pages and phones move
+
+The state that the web page and the app get has the list of all control nodes. It comes over the connection that they are signed in on, so it is as trustworthy as that control node. They use one control node at a time.
+
+1. While there are several control nodes, the client also gets a pass, a new one every 10 minutes. The control node signs it. It names the user and the sign-in, and works for 24 hours.
+2. After two failures in a row, the client goes on to the next one on the list, and starts from the beginning after the last.
+3. It sends the pass to `POST /api/pass` there. That control node checks the signature, that the sign-in has not been ended, and that the user may still sign in with the same password. The answer is a ticket for one connection, which works for 30 seconds.
+
+- **A turn never moves.** It ends when the connection does, and the user must press again.
+- **The page** stays open, but management is hidden while it uses another control node. It goes back only when it is loaded again, or when the other one fails. When a control node is added, an open page asks to be reloaded, because the browser allows it to connect only to the control nodes that it knew when it was opened.
+- **A page that is opened while its control node is down** cannot come from there. A service worker shows a page with links to the others. It works only in a browser that has used the page before.
+- **The app** keeps the list and the pass with the sign-in, encrypted. It starts from the control node where the user signed in. Only that one can end the sign-in: if the others refuse an old pass, the app says so and keeps trying the first one.
+
+### How radio nodes move
+
+The control node sends the list to every radio node, which saves it in `node.json`. After two failures in a row, the node goes on to the next one with all its radios together. It releases PTT first, so a radio never has two control nodes that tell it what to transmit. It stays on the new one until that fails too. A radio node on an ESP32-S3 does not move yet.
+
+### Updating a cluster
+
+Update the other control nodes first and the main one last. A control node that does not know a new kind of change stops copying, says so on its management page, and keeps carrying traffic.
 
 ## The live connection
 
@@ -510,12 +609,13 @@ The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the
 - The control node remembers the hash of the node's public key. That, not only the certificate, decides whether a node is accepted.
 - **Replace node** makes a new code and removes the old key hash. The old node is disconnected at once and its certificate is useless.
 - The address in the code comes from `LFM_NODE_HOST` and is saved on the node. If you change the setting later, existing nodes still use the old address and must be enrolled again.
+- A node enrolled on one control node is accepted by all of them, because each checks the hash of its key.
 
 ### Files
 
 | File | Contents |
 | --- | --- |
-| `/var/lib/lfmconnect/node.json` | Address, node ID, private key, certificate and the cluster's CA |
+| `/var/lib/lfmconnect/node.json` | Address, node ID, private key, certificate, the cluster's CA, and the addresses and CAs of all control nodes |
 | `/var/lib/lfmconnect/cards-in-use.json` | The interface cards that may be keyed. Read by `lfm-node -release` and at the start |
 | `/etc/lfmconnect/node.env` | Settings |
 | `/etc/lfmconnect/enrol.txt` | A new enrolment code. Moved and deleted when the service starts |
@@ -653,7 +753,9 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 | --- | --- |
 | `app.js` | Sign-in, live connection, talk buttons, talkgroup panels |
 | `sound.js` | Microphone, speaker, levels, tones and tests |
-| `admin.js` | Management |
+| `admin.js`, `cluster.js`, `keys.js` | Management, control nodes and passkeys |
+| `nodes.js` | The list of control nodes, and going on to another one |
+| `sw.js`, `offline.html`, `offline.js` | The page for when the control node does not answer |
 | `setup.js`, `shamir.js` | The setup wizard and the recovery key |
 | `lang.js`, `fi.js` | The choice of language, and the Finnish texts |
 
@@ -663,7 +765,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **It releases by itself** when the window loses focus while a button is held, the page is hidden, the microphone disappears, or no tick has come for 1.5 seconds.
 - **After a cut**, the user must release and press again.
 - **The sticky talk button** is a choice kept in each browser, off at first. One press starts to talk and the next one stops. Every safety rule stays the same: the page still answers the ticks, and the talk time limit still ends the turn. A sticky call goes on while the user works in another window, but ends when the page is hidden. For 1 second after a cut the page ignores presses, so that somebody who meant to stop does not start again.
-- **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. There is no service worker on purpose: the page always comes from the control node, so an installed app cannot keep an old copy. It does not work without a connection.
+- **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. The page always comes from the control node, so an installed app cannot keep an old copy. The service worker keeps only the page that is shown when the control node does not answer.
 - **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
 - **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself, the location or role, and the language if the user has chosen one. Not the password.
 
@@ -684,7 +786,7 @@ The app has two halves. The core in Go (`phone/`) holds the connection, the talk
 - **Sign-in.** The secret is stored encrypted (AES-GCM) with a key in Android's key store, and is left out of backups. The app warns 1 day before a 30-day sign-in ends, or 1 hour before a 12-hour one.
 - **Signed out by a manager.** The app stops the sound and the service, forgets the sign-in and shows a notification.
 - **Certificates.** Only a debug build can accept a control node's own test certificate, and it shows the fingerprint first.
-- **Connecting again** starts after 1 to 2 seconds and backs off to 15 to 30 seconds.
+- **Connecting again** starts after 1 to 2 seconds and backs off to 15 to 30 seconds. With several control nodes, the app [goes on to another one](#how-pages-and-phones-move) after two failures.
 - **About**, on the sign-in screen and under the talkgroups, shows the version, the copyright, the licence notice, the address of the source code and the licences of everything in the app.
 - **Version.** Since release 0.2.0, the app has the same version number as the release.
 
@@ -802,7 +904,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 
 | Variable | Flag | Default | What it does |
 | --- | --- | --- | --- |
-| `LFM_NAME` | `-name` | Required | The control node's name. It becomes part of new user IDs and of each change log entry. Never change it. The program does not notice if you do |
+| `LFM_NAME` | `-name` | Required | The control node's name. It becomes part of new user IDs and of each change log entry. Never change it. The program does not notice if you do. Each control node of a cluster needs its own. It cannot have spaces or the characters `/`, `"`, `:` and `@` |
 | `LFM_DATA` | `-data` | `data` | Folder for the database and keys. `/data` in the container |
 | `LFM_DOMAINS` | `-domains` | Empty | Names of the web address, separated by commas. Turns on Let's Encrypt, which needs port 443. The first name is the one shown to users |
 | `LFM_WEB_ADDR` | `-web` | `:8443` | Address and port of the web pages |
@@ -816,6 +918,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | `LFM_TRUSTED_PROXIES` | `-trusted-proxies` | Empty | Networks, such as `192.0.2.0/24`, whose `X-Forwarded-For` header is believed. Leave it empty without a proxy of your own |
 | `LFM_NODE_UPDATES` | `-node-updates` | Empty | Folder with the update files for radio nodes, `/node-updates` in the container. Without it, the nodes are not updated |
 | None | `-debug` | Off | Logs more |
+| None | `-reset-passkeys` | | Removes all [passkeys](#passkeys) of the user with this cluster handle, and stops. Only on the main control node, while it is stopped |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
 `LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.13.1`. The value `latest` means the newest release at the time you run `lfm-update`.
@@ -852,7 +955,10 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `POST /api/logout` | Signed in | Signs out |
 | `POST /api/invite` | Holder of an invitation | Sets the password |
 | `POST /api/authenticator` | Holder of a password, without an authenticator app | Makes a secret for the app, then saves it when the code is right |
-| `GET /ws` | Signed in | The live connection |
+| `POST /api/passkey/options` | Anyone | What a passkey has to sign |
+| `POST /api/passkey/login` | Holder of a passkey | Signs in |
+| `POST /api/pass` | Holder of a pass from any control node of the cluster | Continues a sign-in here, and gives a ticket for one connection |
+| `GET /ws` | Signed in, or with a ticket | The live connection |
 | `GET /api/admin` | Either manager | Everything that the management page shows. Users, sign-ins and the audit log only for a cluster manager |
 | `POST /api/admin/talkgroups` | Cluster manager | Adds a talkgroup |
 | `POST /api/admin/talkgroups/parrot` | Cluster manager | Adds or removes a talkgroup's parrot |
@@ -873,8 +979,19 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `POST /api/admin/radios/details` | Radio node manager | Changes what is written down about a radio and its channels |
 | `POST /api/admin/radios/remove` | Radio node manager | Removes a radio |
 | `POST /api/admin/radios/test` | Radio node manager | Transmits a tone for 5 seconds |
+| `POST /api/admin/passkeys/options` | Either manager | What a new passkey needs |
+| `POST /api/admin/passkeys` | Either manager | Adds a passkey for the manager |
+| `POST /api/admin/passkeys/remove` | Either manager | Removes one of the manager's own passkeys |
+| `POST /api/admin/control/invite` | Cluster manager with a passkey | Makes a join code for a control node |
+| `POST /api/admin/control/cancel` | Cluster manager | Ends the join code |
+| `POST /api/admin/control/challenge` | Cluster manager | What the passkey or the recovery key has to sign |
+| `POST /api/admin/control/approve` | Cluster manager with a passkey | Adds the control node that waits |
+| `POST /api/admin/control/remove` | Cluster manager with a passkey | Removes a control node |
+| `POST /api/admin/control/takeover` | Cluster manager with two parts of the recovery key | Makes this the main control node |
 
-The setup wizard has its own address and three requests: `POST /api/setup/manager`, `POST /api/setup/recovery` and `POST /api/setup/finish`. The radio node port has four: `POST /v1/enrol`, `GET /v1/setup`, `GET /v1/node` and `GET /v1/update`, which sends an update file.
+On a control node that is not the main one, requests that change the configuration are refused, except disabling a user and taking over.
+
+The setup wizard has its own address and four requests: `POST /api/setup/manager`, `POST /api/setup/recovery`, `POST /api/setup/finish` and `POST /api/setup/join`. The radio node port has four for radio nodes: `POST /v1/enrol`, `GET /v1/setup`, `GET /v1/node` and `GET /v1/update`, which sends an update file. It has three for control nodes: `POST /v1/cluster/join`, `GET /v1/cluster/link` and `POST /v1/cluster/takeover`.
 
 ## Times and limits
 
@@ -930,6 +1047,18 @@ These values are part of the code and cannot be set. The last column is the exac
 | Connections per port | 2,000 | `internal/control/limits.go` | `maxConns = 2000` |
 | Shortest password | 12 characters | `internal/auth/auth.go` | `MinPassword = 12` |
 | Time to confirm a new authenticator secret | 30 min | `internal/control/authenticator.go` | `authenticatorSetupLife = 30 * time.Minute` |
+| Life of a join code for a control node | 1 h | `internal/control/join.go` | `joinLife = time.Hour` |
+| First wait before a control node tries again | 1 s | `internal/control/cluster.go` | `retryLink    = time.Second` |
+| Longest wait before a control node tries again | 10 s | `internal/control/cluster.go` | `maxRetryLink = 10 * time.Second` |
+| Time between tries to tell others of a takeover | 30 s | `internal/control/cluster.go` | `announceEvery = 30 * time.Second` |
+| Longer turn allowed to a radio on another control node | 2 s | `internal/control/bridge.go` | `remoteLimit = 2 * time.Second` |
+| Life of a pass | 24 h | `internal/control/pass.go` | `passLife = 24 * time.Hour` |
+| Time between new passes | 10 min | `internal/control/pass.go` | `passEvery = 10 * time.Minute` |
+| Life of a ticket | 30 s | `internal/control/pass.go` | `ticketLife = 30 * time.Second` |
+| Time to answer with a passkey | 5 min | `internal/auth/passkey.go` | `ChallengeLife = 5 * time.Minute` |
+| Radio node: failures before it goes on to another control node | 2 | `internal/node/uplink.go` | `triesBeforeMoving = 2` |
+| Phone: the same | 2 | `phone/nodes.go` | `triesBeforeMoving = 2` |
+| Phone: wait for an answer, when there are several control nodes | 6 s | `phone/nodes.go` | `dialTime = 6 * time.Second` |
 | Life of an invitation | 7 days | `internal/control/admin.go` | `inviteLife = 7 * 24 * time.Hour` |
 | Warning before the download token expires | 7 days | `internal/control/token.go` | `tokenWarning = 7 * 24 * time.Hour` |
 | Before it expires, when every dispatcher is warned | 2 days | `internal/control/token.go` | `tokenWarnAll = 2 * 24 * time.Hour` |
@@ -967,6 +1096,8 @@ The container keeps no log of its own, so `docker logs` shows nothing. On a serv
 | `offering an update`, `update of the radio node` | Control | A node's update, with its state: downloading, installing, ready, restarting, trial or failed |
 | `refused an enrolment` | Control | The code was used, replaced or too old |
 | `refused to connect network types` | Control | A member of the wrong network type was kept out |
+| `connected to another control node`, `control node disconnected`, `not connected to the main control node` | Control | The link between control nodes, with the reason |
+| `this is the main control node now` | Control | After a takeover |
 | `not connected to the control node` | Radio | With the error, and when it tries again |
 | `the control node does not accept this node` | Radio | It was replaced. It needs a new code |
 | `radio started`, `this radio cannot run` | Radio | With the card, or the reason |
@@ -1018,10 +1149,15 @@ These things do not exist in this version. The concept plan describes the intend
 | A test with real radio hardware | The RIM-Lite driver has been tested only against a simulated card. Do [the first test](../first-radio-test.md) with a dummy load |
 | Changing channel on a real radio | The RIM-Lite has no lines for it. The radio stays on the channel it is set to |
 | Tone squelch (CTCSS) | The tone input is read, but not used |
-| Several control nodes | If the control node stops, everything stops. Radio nodes release PTT |
-| Passkeys | The manager uses a password and a one-time code, and the control node signs the changes |
-| Use of the recovery key | It is made and tested, but nothing accepts it |
-| More than one manager | If the only manager loses the phone and the saved authenticator key, nobody can manage the cluster |
+| A test of several control nodes on real servers | They have been tried only on one computer, with simulated radios and breaks |
+| Changes while the main control node is away | Nothing can be changed until it is back or another one takes over, except that a user can be disabled |
+| Radios and users on both sides of a break | A side that has no connection to the radio node cannot hear the radio or talk through it |
+| Going back by itself | Radio nodes, pages and apps stay on the other control node until it fails, or until they are started or loaded again |
+| Changing a control node's name or addresses | Remove it and join it again |
+| Speech between control nodes over UDP | It uses TCP, so a bad connection delays it |
+| Passkeys in the Android app, and for users without management rights | They sign in with a password, and a one-time code if they use one |
+| A passkey's signature on every change | It is needed for control nodes only. The main control node signs the other changes, so it must be trusted |
+| More than one manager | If the only manager loses all passkeys, the phone and the saved authenticator key, nobody can manage the cluster |
 | Changing management rights, renaming, and removing users or talkgroups | A user can be disabled, and their other rights changed. Radio nodes and radios can be removed |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
 | Updating radio nodes that were not installed from an image | Install the new package by hand |

@@ -243,6 +243,7 @@ func (s *Server) runLink(ctx context.Context, conn *websocket.Conn, name string,
 	s.cluster.links[name] = l
 	s.cluster.mu.Unlock()
 	s.cluster.setProblem(nil)
+	s.log.Info("connected to another control node", "controlNode", name)
 	defer func() {
 		l.leave()
 		s.cluster.mu.Lock()

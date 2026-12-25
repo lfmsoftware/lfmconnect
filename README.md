@@ -29,13 +29,11 @@ web browser or an Android phone.
 >   dummy load.
 > - **The ready-made radio node images have not been tried on real computers**, only
 >   in virtual machines, and Wi-Fi only with a simulated chip.
-> - **Passkeys are missing.** Everyone signs in with a password, and managers
->   also with a one-time code. Other users can use one too, and a manager can
->   require it.
 > - **You cannot reset a forgotten password yourself.** A cluster manager has to
->   send a new invitation. There can be only one cluster manager, and nothing
->   accepts the recovery key yet, so a manager who loses access cannot get back in.
-> - **There is only one control node.** If it stops, everything stops.
+>   send a new invitation. There can be only one cluster manager, so a manager
+>   who loses access cannot get back in.
+> - **Several control nodes have not been tried on real servers**, only on one
+>   computer with simulated radios.
 > - **Nobody outside the project has reviewed its security.**
 >
 > The technical manual lists [what is missing](docs/manual/technical-manual.md#limits-and-plans).
@@ -108,18 +106,15 @@ You are responsible for having the licences that your radios need.
 None of this works yet. The [concept plan](docs/design/concept-plan.md) has the
 details, and parts of it are still proposals.
 
-**Several control nodes.** Today everything stops if the only control node stops.
-The plan is a cluster of equal control nodes that keep each other up to date.
-Each radio node connects to at least two of them, and if one fails, another takes
-over within seconds. If the network splits, each part keeps working with the
-radios and users it can reach.
+**More independent control nodes.** Several control nodes can already work
+together, and radio nodes, web pages and phones go on to another one when theirs is
+gone. One of them is the main one, where users and rights are changed. The plan is
+that each radio node keeps a second connection ready, so that the change is faster.
 
 ![The planned cluster: control nodes A, B and C keep in step. People connect to any of them. Each radio node has one connection in use and a second one to another control node, ready to take over.](docs/images/future-cluster.png)
 
 Other plans:
 
-- **Safer sign-in** with passkeys, which must come before a second control node
-  can join.
 - **Recording and replay** for chosen talkgroups, with strict rights.
 - **Emergency cross-connect** between talkgroups, for a limited time and only by
   specially authorised people.
