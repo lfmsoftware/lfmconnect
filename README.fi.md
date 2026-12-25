@@ -14,7 +14,7 @@
   <a href="https://github.com/lfmsoftware/lfmconnect/releases">Lataukset</a>
 </p>
 
-*Suomennos englanninkielisestä sivusta, tilanne 24.12.2026. [Englanninkielinen sivu](README.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 25.12.2026. [Englanninkielinen sivu](README.md) on ensisijainen.*
 
 Hajautettu RoIP-ohjausjärjestelmä (radio over IP, radioliikenne IP-verkon yli):
 pienet radiosolmut yhdistävät radiot ohjausklusteriin, ja ihmiset kuuntelevat,
@@ -31,14 +31,11 @@ puhuvat ja hallitsevat verkkoa selaimella tai Android-puhelimella.
 >   keinokuormaan.
 > - **Radiosolmujen valmiita levykuvia ei ole kokeiltu oikeilla tietokoneilla**,
 >   vain virtuaalikoneissa, ja Wi-Fiä vain simuloidulla piirillä.
-> - **Pääsyavaimet puuttuvat.** Kaikki kirjautuvat salasanalla ja klusterin
->   pääkäyttäjät lisäksi kertakoodilla. Muutkin käyttäjät voivat käyttää kertakoodia,
->   ja pääkäyttäjä voi vaatia sitä.
 > - **Unohdettua salasanaa ei voi vaihtaa itse.** Klusterin pääkäyttäjän on
->   lähetettävä uusi kutsulinkki. Pääkäyttäjiä voi olla vain yksi, eikä
->   palautusavainta voi vielä käyttää missään, joten pääsynsä menettänyt pääkäyttäjä
->   ei pääse takaisin.
-> - **Ohjaussolmuja on vain yksi.** Jos se pysähtyy, kaikki pysähtyy.
+>   lähetettävä uusi kutsulinkki. Pääkäyttäjiä voi olla vain yksi, joten
+>   pääsynsä menettänyt pääkäyttäjä ei pääse takaisin.
+> - **Useita ohjaussolmuja ei ole kokeiltu oikeilla palvelimilla**, vain yhdellä
+>   tietokoneella simuloiduilla radioilla.
 > - **Kukaan projektin ulkopuolinen ei ole arvioinut tietoturvaa.**
 >
 > Tekninen käsikirja luettelee, [mitä puuttuu](docs/fi/manual/technical-manual.md#rajoitukset-ja-suunnitelmat).
@@ -111,18 +108,15 @@ Mikään näistä ei toimi vielä. Tarkemmat tiedot ovat
 [yleissuunnitelmassa](docs/fi/design/concept-plan.md), ja osa siitä on edelleen
 ehdotuksia.
 
-**Useita ohjaussolmuja.** Nyt kaikki pysähtyy, jos ainoa ohjaussolmu pysähtyy.
-Suunnitelmana on tasavertaisten ohjaussolmujen klusteri, jonka solmut pitävät
-toisensa ajan tasalla. Jokainen radiosolmu on yhteydessä vähintään kahteen niistä, ja
-jos yksi vikaantuu, toinen ottaa sen tehtävät muutamassa sekunnissa. Jos verkko
-jakautuu, kumpikin osa jatkaa niillä radioilla ja käyttäjillä, jotka se tavoittaa.
+**Itsenäisemmät ohjaussolmut.** Useat ohjaussolmut voivat jo toimia yhdessä, ja
+radiosolmut, verkkosivut ja puhelimet siirtyvät toiseen, kun oma ei enää vastaa.
+Yksi niistä on pääohjaussolmu, jossa käyttäjiä ja oikeuksia muutetaan. Suunnitelmana
+on, että jokainen radiosolmu pitää toisen yhteyden valmiina, jotta vaihto on nopeampi.
 
 ![Suunniteltu klusteri: ohjaussolmut A, B ja C pitävät toisensa ajan tasalla. Ihmiset ovat yhteydessä mihin tahansa niistä. Jokaisella radiosolmulla on yksi käytössä oleva yhteys ja toinen yhteys toiseen ohjaussolmuun valmiina ottamaan tehtävän.](docs/fi/images/future-cluster.png)
 
 Muita suunnitelmia:
 
-- **Turvallisempi kirjautuminen** pääsyavaimilla. Sen on oltava valmiina, ennen kuin
-  toinen ohjaussolmu voi liittyä.
 - **Tallennus ja toisto** valituille puheryhmille tarkoin oikeuksin.
 - **Hätäristikytkentä** puheryhmien välillä rajoitetuksi ajaksi ja vain erikseen
   valtuutettujen käytössä.

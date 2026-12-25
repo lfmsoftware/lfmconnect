@@ -2,17 +2,17 @@
 
 # LFMconnect: päivystäjän ohje
 
-Versio 0.27 · 25.12.2026 · Kauto Huopio OH2LFM
+Versio 0.29 · 25.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.27. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.29. Englanninkielinen asiakirja on ensisijainen.*
 
 Päivystäjänä kuuntelet puheryhmiä, puhut niihin ja vaihdat radioiden kanavia. Tarvitset vain tietokoneen, jossa on selain, ja kuulokemikrofonin. Myös Android-puhelin käy liikkuvaksi päivystyspäätteeksi.
 
 **Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Järjestelmää ei ole vielä kokeiltu yhdelläkään oikealla radiolla, joten älä luota siihen tositoiminnassa.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.13.1. Julkaisussa 0.13.0 ja sitä vanhemmissa Android-sovelluksessa ei ole painiketta **Mykistä**, puhepainike pysyy puheryhmien alla, vaikka puhelin on vaakasuorassa, ja puhelimen kääntäminen päättää puheenvuorosi. Julkaisut 0.10.0–0.12.0 ovat vain englanniksi, mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi myöskään ottaa käyttöön todennussovellusta. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
+**Mikä julkaisu.** Ohje kuvaa julkaisua 0.14.0. Julkaisu 0.13.1 ja sitä vanhemmat eivät siirry [toiseen ohjaussolmuun](#jos-ohjaussolmu-ei-vastaa). Julkaisussa 0.13.0 ja sitä vanhemmissa Android-sovelluksessa ei ole painiketta **Mykistä**, puhepainike pysyy puheryhmien alla, vaikka puhelin on vaakasuorassa, ja puhelimen kääntäminen päättää puheenvuorosi. Julkaisut 0.10.0–0.12.0 ovat vain englanniksi, mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi myöskään ottaa käyttöön todennussovellusta. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
 
 ## Sanoja, joita kohtaat
 
@@ -23,6 +23,7 @@ Päivystäjänä kuuntelet puheryhmiä, puhut niihin ja vaihdat radioiden kanavi
 | Käyttäjätunnus | Lyhyt nimesi LFMconnectissa. Muut päivystäjät näkevät sen, kun puhut |
 | Papukaija | Testipuheryhmän apuri, joka toistaa puheesi, jotta kuulet, miltä kuulostat |
 | Radiosolmu | Radion vieressä oleva pieni tietokone, joka yhdistää radion LFMconnectiin |
+| Ohjaussolmu | Palvelin, joka yhdistää kaikki. Klusterissa niitä voi olla useita |
 | Verkkotyyppi | Radioverkon laji, kuten RHA68, radioamatööri (HAM) tai testiverkot (TEST). Eri tyyppejä ei normaalikäytössä koskaan yhdistetä |
 
 ## Valmistele tietokoneesi
@@ -347,6 +348,21 @@ Päivityksen jälkeen avoimella sivulla lukee **Ohjaussolmu on päivitetty**. Va
 
 ![Ilmoitus päivityksen jälkeen](images/page-updated.png)
 
+### Jos ohjaussolmu ei vastaa
+
+Jos klusterissasi on useita ohjaussolmuja, verkkosivu ja Android-sovellus siirtyvät itse toiseen, yleensä muutamassa sekunnissa. Sinun ei tarvitse kirjautua uudelleen.
+
+- **Käynnissä oleva puheenvuoro päättyy.** Odota, kunnes yhteys palaa, ja paina uudelleen.
+- **Sivulla lukee ”Ohjaussolmu ei vastaa”**, kun se etsii toista. Sen jälkeen yläreunassa lukee **Yhdistetty** ja toisen ohjaussolmun nimi.
+- **Et ehkä kuule kaikkia radioita.** Jos ohjaussolmut ovat menettäneet yhteyden myös toisiinsa, tavoitat vain omalla puolellasi olevat käyttäjät ja radiot.
+- **Sivu pysyy toisessa ohjaussolmussa**, kunnes lataat sen uudelleen. Sillä ei ole kiire.
+
+Jos et ole kirjautunut sisään, sivu ei ehkä avaudu lainkaan tai siinä on linkit muihin ohjaussolmuihin. Avaa jokin niistä ja kirjaudu sisään tavalliseen tapaan. Kirjaudu Android-sovelluksessa sisään toisen ohjaussolmun osoitteella. **Pyydä nämä osoitteet klusterin pääkäyttäjältä etukäteen** ja säilytä ne paikassa, josta löydät ne ilman LFMconnectia.
+
+Jos sivulla lukee **Klusterissa on uusi ohjaussolmu**, valitse **Lataa uudelleen**, kun kukaan ei tarvitse sinua, ja sitten **Aloita kuuntelu**.
+
+Tätä on kokeiltu selaimessa yhdellä tietokoneella, mutta Android-sovellusta ei ole kokeiltu puhelimessa usean ohjaussolmun kanssa.
+
 ### Jos sivu varoittaa GitHub-avaimesta
 
 Joillakin palvelimilla on vielä avain (token), jota ne aiemmin tarvitsivat uusien versioiden hakemiseen. Jos se on siellä vielä 2 päivää ennen vanhenemistaan, verkkosivulla näkyy varoitus puheryhmien yläpuolella. **Kerro klusterin pääkäyttäjälle ja jatka normaalisti.** Kaikki toimii edelleen, myös avaimen vanhenemisen jälkeen. Android-sovellus ei näytä varoitusta.
@@ -371,6 +387,7 @@ Joillakin palvelimilla on vielä avain (token), jota ne aiemmin tarvitsivat uusi
 | Puheenvuorosi jatkuu, vaikka vapautit painikkeen | **Lukittuva puhepainike** on valittuna tai se on käytössä Android-sovelluksessa. Lopeta painamalla uudelleen |
 | Android-sovelluksesta ei kuulu äänimerkkejä | Lisää puhelimen median äänenvoimakkuutta. Tarkista **Äänimerkki, kun voin puhua** kohdasta **Asetukset** |
 | ”Ei yhteyttä, yhdistetään uudelleen…” | Tarkista verkkoyhteytesi. LFMconnect yrittää yhdistää itsestään |
+| ”Ohjaussolmu ei vastaa” | Odota hetki. Jos se ei auta, avaa jokin viestin linkeistä. Katso [Jos ohjaussolmu ei vastaa](#jos-ohjaussolmu-ei-vastaa) |
 | ”Liian moni kirjautuu sisään juuri nyt” | Odota hetki ja yritä uudelleen |
 | ”Liian monta yritystä” kirjautuessa | Odota. Odotusaika pitenee jokaisella väärällä yrityksellä, enintään 15 minuuttiin |
 | ”Tämä kutsulinkki on käytetty tai vanhentunut” | Pyydä klusterin pääkäyttäjältä uusi kutsulinkki |

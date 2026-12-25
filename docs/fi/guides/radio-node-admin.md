@@ -2,17 +2,17 @@
 
 # LFMconnect: radiosolmujen ylläpitäjän ohje
 
-Versio 0.17 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.19 · 25.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.17. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.19. Englanninkielinen asiakirja on ensisijainen.*
 
 Radiosolmu on pieni tietokone yhden tai useamman radion vieressä. Se yhdistää radiot LFMconnectiin internetin kautta. Radiosolmujen ylläpitäjänä lisäät radiosolmuja ja radioita, autat niiden asennuksessa ja vaihdat ne, kun ne hajoavat.
 
 **Tästä versiosta.** LFMconnect tukee nyt ensimmäistä oikeaa radion liitäntäkorttia, joka on **Repeater Builder RIM-Lite**. **Yhtään oikeaa korttia tai radiota ei ole vielä kokeiltu**, vain simuloitua korttia. Valmiita levykuvia on kokeiltu vain virtuaalikoneissa. Raspberry Pi:n ensimmäisiä hetkiä ennen Linuxin käynnistymistä ei ole kokeiltu niissäkään. Raspberry Pi Zero 2 W:tä ja Wi-Fiä on kokeiltu vain emulaattorissa, ei oikealla Zero 2 W:llä eikä oikeassa Wi-Fi-verkossa. Testiversiossa radiosolmujen ylläpitäjän oikeudet ovat vain klusterin ensimmäisellä pääkäyttäjällä.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.13.0. Julkaisuissa 0.11.0 ja 0.12.0 ei ole [kaikkien lähetysten yhteistä](#miten-radiosolmu-toimii) 20 minuutin rajaa. Julkaisuissa 0.8.0–0.10.0 ei ole myöskään Wi-Fiä eikä tukea Raspberry Pi Zero 2 W:lle. Muuten ne toimivat samalla tavalla. Julkaisut 0.5.1–0.7.2 lähettävät radioiden puheen vain TCP:llä eivätkä näytä tilaa [**Yhdistetty ilman UDP:tä**](#tarkista-yhteys). Julkaisussa 0.5.0 ja sitä vanhemmissa ei ole [radion tietoja](#kirjaa-radion-tiedot). Julkaisussa 0.3.0 ovat radioiden liitäntäkortit mutta ei valmiita levykuvia, itsestään tapahtuvia päivityksiä eikä puheaikarajaa. Asenna sen solmut [Debianiin](#debian-13-tai-64-bittinen-raspberry-pi-os-on-jo-asennettu). Julkaisussa 0.2.0 ja sitä vanhemmissa on vain simuloitu radio, ja jokaisessa solmussa on tasan yksi radio. Jos päivität niistä, lue ensin [Päivitä julkaisusta 0.2.0 tai vanhemmasta](#päivitä-julkaisusta-020-tai-vanhemmasta). Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
+**Mikä julkaisu.** Ohje kuvaa julkaisua 0.14.0. Julkaisujen 0.13.0 ja 0.13.1 radiosolmut eivät siirry [toiseen ohjaussolmuun](#useita-ohjaussolmuja). Julkaisuissa 0.11.0 ja 0.12.0 ei ole myöskään [kaikkien lähetysten yhteistä](#miten-radiosolmu-toimii) 20 minuutin rajaa. Julkaisuissa 0.8.0–0.10.0 ei ole myöskään Wi-Fiä eikä tukea Raspberry Pi Zero 2 W:lle. Muuten ne toimivat samalla tavalla. Julkaisut 0.5.1–0.7.2 lähettävät radioiden puheen vain TCP:llä eivätkä näytä tilaa [**Yhdistetty ilman UDP:tä**](#tarkista-yhteys). Julkaisussa 0.5.0 ja sitä vanhemmissa ei ole [radion tietoja](#kirjaa-radion-tiedot). Julkaisussa 0.3.0 ovat radioiden liitäntäkortit mutta ei valmiita levykuvia, itsestään tapahtuvia päivityksiä eikä puheaikarajaa. Asenna sen solmut [Debianiin](#debian-13-tai-64-bittinen-raspberry-pi-os-on-jo-asennettu). Julkaisussa 0.2.0 ja sitä vanhemmissa on vain simuloitu radio, ja jokaisessa solmussa on tasan yksi radio. Jos päivität niistä, lue ensin [Päivitä julkaisusta 0.2.0 tai vanhemmasta](#päivitä-julkaisusta-020-tai-vanhemmasta). Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
 
 ## Miten radiosolmu toimii
 
@@ -154,7 +154,7 @@ Radion rivi kohdassa **Hallinta** näyttää, miten sen puhe kulkee:
 | Yhdistetty ilman UDP:tä | Radio toimii, mutta sen puhe kulkee TCP:llä ja pätkii herkemmin huonolla yhteydellä |
 | Ei yhteyttä | Radiota ei voi nyt käyttää |
 
-Jos paikan verkko rajoittaa lähtevää liikennettä, pyydä verkon omistajaa sallimaan nämä ohjaussolmuun:
+Jos paikan verkko rajoittaa lähtevää liikennettä, pyydä verkon omistajaa sallimaan nämä klusterin jokaiseen ohjaussolmuun:
 
 | Lähtevä portti | Mihin tarvitaan |
 | --- | --- |
@@ -164,6 +164,17 @@ Jos paikan verkko rajoittaa lähtevää liikennettä, pyydä verkon omistajaa sa
 **Yhdistetty ilman UDP:tä** näkyy myös, jos solmun julkaisu on 0.7.2 tai vanhempi. Tarkista solmun versio, ennen kuin etsit vikaa verkosta.
 
 Tätä on testattu simuloidun reitittimen takana mutta ei vielä oikealla mobiili- tai satelliittiyhteydellä.
+
+### Useita ohjaussolmuja
+
+Jos klusterissa on useita ohjaussolmuja, radiosolmu saa luettelon niistä kaikista. Kun se menettää käyttämänsä ohjaussolmun, se siirtyy itse seuraavaan kaikkien radioidensa kanssa.
+
+- **Se lopettaa ensin lähetyksen.** Käynnissä oleva puheenvuoro päättyy.
+- **Se pysyy uudessa**, kunnes sekin vikaantuu.
+- **Sivulla Hallinta näkyy, missä se on,** esimerkiksi **Yhteydessä, ohjaussolmu cn2.lfmconnect.example.com**. Lukemat, testilähetys ja **Tallenna raportti** toimivat vain siinä ohjaussolmussa. Käytä niitä avaamalla sen verkko-osoite. Asetuksia muutetaan vain pääohjaussolmussa.
+- **Solmu tarvitsee julkaisun 0.14.0 tai uudemman.** Levykuvasta asennetut solmut päivittyvät itse. Päivitä muut käsin.
+
+Tätä on testattu yhdellä tietokoneella mutta ei vielä oikeilla radioilla tai palvelimilla.
 
 ## Säädä tasot
 
@@ -315,6 +326,7 @@ Hallintasivun **Tallenna raportti** tekee tekstitiedoston, joka kertoo solmusta,
 | Radio lähettää, vaikka sen ei pitäisi | Katkaise siitä virta heti ja kerro projektille, mitä tapahtui |
 | Radion vieressä lukee **Yhdistetty ilman UDP:tä** | Katso [Tarkista yhteys](#tarkista-yhteys). Jos kaikissa radioissa lukee niin, ota yhteyttä ohjaussolmun ylläpitäjään |
 | Mihinkään solmuun ei ole yhteyttä | Ota yhteyttä ohjaussolmun ylläpitäjään |
+| ”Radiosolmu on yhteydessä ohjaussolmuun …” | Avaa lukemia ja testejä varten sen hallintasivu. Katso [Useita ohjaussolmuja](#useita-ohjaussolmuja) |
 | Tietokone ei käynnisty tikulta | Tarkista, että se on asetettu käynnistymään UEFI-tilassa, ja valitse tikku sen käynnistysvalikosta. Jos se ei auta, kirjoita tikku uudelleen |
 | ”There was no enrolment code on the USB stick” | Tikulla ei ollut liittämiskoodia. Kopioi koodi USB-tikulle, laita se tietokoneeseen ja käynnistä tietokone |
 | Raspberry Pi 4 ei käynnisty | Katso [Käynnistä Raspberry Pi](#käynnistä-raspberry-pi) |
@@ -333,4 +345,3 @@ Solmun oma näyttö on englanninkielinen.
 
 - **Lisää kortteja.** Muita USB-kortteja ja Raspberry Pi:n lisäkortteja.
 - **Kanavan vaihto.** Ensimmäinen radio on Motorola CM360, jossa voi valita enintään 7 kanavaa. RIM-Litessä ei ole tähän tarvittavia linjoja, joten siihen tarvitaan toinen kortti. LFMconnect ei ohjelmoi itse radiota.
-- **Kaksi tai useampia ohjaussolmuja.** Radiosolmu siirtyy toiseen ohjaussolmuun, jos ensimmäinen vikaantuu.

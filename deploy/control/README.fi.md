@@ -2,11 +2,15 @@
 
 # Ohjaussolmun asennus pilvipalvelimelle
 
-*Suomennos englanninkielisestä sivusta, tilanne 24.12.2026. [Englanninkielinen sivu](README.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 25.12.2026. [Englanninkielinen sivu](README.md) on ensisijainen.*
 
 Tämä tekee uudesta Debian 13 -palvelimesta ohjaussolmun: käyttöjärjestelmän
 asetukset, palomuurin, automaattiset tietoturvapäivitykset, kontin ja palvelun. Se
 toimii kaikilla palveluntarjoajilla, jotka hyväksyvät cloud-init-käyttäjätiedot.
+
+Koko asennus alustan valinnasta alkaen, myös oma virtuaalipalvelin tai fyysinen
+tietokone, SSH ja valvonta, on asiakirjassa
+[LFMconnectin ohjaussolmun asentaminen](../../docs/fi/guides/installing-control-node.md).
 
 Pidä täytetty kopiosi tiedostosta tämän tietovaraston ulkopuolella. Oikeat nimet ja
 osoitteet eivät kuulu tänne.

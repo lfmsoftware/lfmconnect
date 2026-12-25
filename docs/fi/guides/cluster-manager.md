@@ -2,17 +2,17 @@
 
 # LFMconnect: klusterin pääkäyttäjän ohje
 
-Versio 0.18c · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.20 · 25.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.18. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.20. Englanninkielinen asiakirja on ensisijainen.*
 
 Klusterin pääkäyttäjällä on LFMconnectin ylin valta. Luot klusterin, vartioit sen palautusavainta ja päätät, kuka saa käyttöoikeudet.
 
-**Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Jos ratkaisu on vasta ehdotus, se kerrotaan tekstissä.
+**Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Jos ratkaisu on vasta ehdotus, se kerrotaan tekstissä. Useita ohjaussolmuja on kokeiltu yhdessä vain yhdellä tietokoneella, ei oikeilla palvelimilla.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.10.0. Julkaisussa 0.9.0 ja sitä vanhemmissa todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Muuten julkaisut 0.6.0–0.9.0 toimivat samalla tavalla. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
+**Mikä julkaisu.** Ohje kuvaa julkaisua 0.14.0. Julkaisuissa 0.10.0–0.13.1 ei ole [pääsyavaimia](#suojaa-hallinta-pääsyavaimilla) eikä [useita ohjaussolmuja](#käytä-useita-ohjaussolmuja), mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa myös todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
 
 ## Kuka tekee mitäkin
 
@@ -41,7 +41,7 @@ Tee kaikki vaiheet yhdellä kertaa. Mitään ei tallenneta, ennen kuin viimeinen
 
 ### 1. Klusteri ja ensimmäinen pääkäyttäjä
 
-1. Avaa käyttöönottolinkki.
+1. Avaa käyttöönottolinkki ja valitse **Uusi klusteri**.
 2. Kirjoita klusterille nimi, esimerkiksi organisaatiosi nimi.
 3. Täytä omat tietosi. Muut päivystäjät näkevät **käyttäjätunnuksesi**, kun puhut.
 4. Valitse verkkotyypit, joita itse käytät. Voit muuttaa tätä myöhemmin kohdassa **Muuta oikeuksia**.
@@ -49,7 +49,7 @@ Tee kaikki vaiheet yhdellä kertaa. Mitään ei tallenneta, ennen kuin viimeinen
 
 ### 2. Pääpalautusavain
 
-Palautusavaimen tarkoitus on pelastaa klusteri, jos kaikki pääkäyttäjät menettävät pääsynsä. Siinä on kolme osaa, joista mitkä tahansa kaksi muodostavat avaimen. Avain näytetään vain kerran.
+Palautusavain pelastaa klusterin, jos sen pääohjaussolmu menetetään lopullisesti. Katso [Jos pääohjaussolmu menetetään](#jos-pääohjaussolmu-menetetään). Siinä on kolme osaa, joista mitkä tahansa kaksi muodostavat avaimen. Avain näytetään vain kerran.
 
 ![Palautusavainsivu, jossa on kolme esimerkkiosaa](images/setup-recovery-key.png)
 
@@ -62,7 +62,7 @@ Palautusavaimen tarkoitus on pelastaa klusteri, jos kaikki pääkäyttäjät men
 
 1. Kirjoita tallentamastasi kopiosta mitkä tahansa kaksi osaa.
 2. Skannaa QR-koodi todennussovelluksellasi.
-3. Kirjoita myös QR-koodin alla oleva tekstiavain muistiin ja säilytä se yhtä turvallisesti kuin palautusavain. **Se on ainoa tiesi takaisin, jos kadotat puhelimen,** koska testiversiossa ei vielä voi käyttää palautusavainta.
+3. Kirjoita myös QR-koodin alla oleva tekstiavain muistiin ja säilytä se yhtä turvallisesti kuin palautusavain. **Se on ainoa tiesi takaisin, jos kadotat puhelimen,** kunnes olet lisännyt [pääsyavaimia](#suojaa-hallinta-pääsyavaimilla). Palautusavaimesta ei ole apua kirjautumisessa.
 4. Kirjoita sovelluksen antama kertakoodi ja valitse **Ota klusteri käyttöön**.
 
 Vie sitten palautusavaimen kolme osaa kolmeen eri paikkaan. Kerro jollekulle, johon luotat, missä ne ovat.
@@ -74,6 +74,26 @@ Vie sitten palautusavaimen kolme osaa kolmeen eri paikkaan. Kerro jollekulle, jo
 3. Valitse **Aloita kuuntelu** ja sitten **Hallinta**.
 
 Jokainen koodi toimii kerran. Jos käytit koodin juuri äsken, odota seuraavaa.
+
+Kun sinulla on pääsyavain, voit jättää kentät tyhjiksi ja valita **Kirjaudu pääsyavaimella**.
+
+## Suojaa hallinta pääsyavaimilla
+
+Pääsyavain on tallessa puhelimessasi, tietokoneessasi tai fyysisessä suojausavaimessasi ja avautuu sormenjäljellä, kasvoilla tai PIN-koodilla. Väärä verkkosivu ei voi kopioida sitä. Tarvitset pääsyavaimen, ennen kuin voit lisätä ohjaussolmun.
+
+**Ensimmäisen pääsyavaimen jälkeen Hallinta avautuu vain pääsyavaimella.** Salasanalla ja kertakoodilla voit edelleen kuunnella ja puhua.
+
+1. **Kysy ensin ohjaussolmun ylläpitäjältä.** Hänen on tarkistettava klusterin verkko-osoite ja tehtävä varmuuskopio, koska ohjaussolmussa ei voi ensimmäisen pääsyavaimen jälkeen palata julkaisuun 0.13.1 tai vanhempaan.
+2. Avaa klusterin pääosoite, esimerkiksi `https://lfmconnect.example.com`. Pääsyavaimet kuuluvat siihen nimeen ja sen alla oleviin nimiin.
+3. Etsi sivulta **Hallinta** kohta **Pääsyavaimesi**. Kirjoita laitteelle nimi ja uusi kertakoodi ja valitse **Lisää pääsyavain**.
+4. Noudata selaimen tai laitteen ohjeita. Avaa sivu sitten uudelleen painikkeella **Käytä pääsyavainta**.
+5. **Lisää toinen pääsyavain toiseen laitteeseen,** esimerkiksi suojausavaimeen, jota säilytät turvallisessa paikassa. Silloin pääset sisään, vaikka toinen katoaisi.
+
+![Pääsyavaimesi](images/passkeys.png)
+
+Jos kadotat laitteen, kirjaudu sisään toisella pääsyavaimella ja valitse kadonneen kohdalta **Poista**. Kun ohjaussolmuja on useita, et voi poistaa viimeistä pääsyavaintasi.
+
+**Jos kadotat kaikki pääsyavaimesi,** pyydä ohjaussolmun ylläpitäjää poistamaan ne palvelimella. Sen jälkeen pääset sivulle **Hallinta** salasanalla ja kertakoodilla ja voit lisätä uusia.
 
 ## Lisää puheryhmä
 
@@ -204,6 +224,8 @@ Selaimessa kirjautuminen päättyy itsestään 12 tunnin kuluttua. Android-sovel
 
 Henkilö kirjataan heti ulos. Tee tämä heti, kun joku lähtee. Painike **Ota käyttöön** palauttaa oikeudet, ja henkilön on kirjauduttava uudelleen sisään. Itseäsi et voi poistaa käytöstä.
 
+Jos ohjaussolmuja on useita, voit tehdä tämän missä tahansa niistä. Katso [Mitä voit tehdä missäkin ohjaussolmussa](#mitä-voit-tehdä-missäkin-ohjaussolmussa).
+
 ## Katso, mitä on tapahtunut
 
 Hallintasivun alaosan taulukossa **Viimeisimmät tapahtumat** ovat 100 uusinta tapahtumaa: kirjautumiset, epäonnistuneet kirjautumiset, puhujat, kanavanvaihdot ja hallinnan muutokset. Ajantasaista sivu painikkeella **Päivitä**. Katso tapahtumia säännöllisesti ja selvitä epäonnistuneet kirjautumiset, joita et tunnista.
@@ -211,6 +233,67 @@ Hallintasivun alaosan taulukossa **Viimeisimmät tapahtumat** ovat 100 uusinta t
 **”Oikea salasana, väärä kertakoodi”** voi tarkoittaa, että joku muu tietää salasanan. Kysy käyttäjältä. Jos yrittäjä ei ollut hän, [lähetä hänelle uusi kutsulinkki](#auta-käyttäjää-joka-ei-pääse-kirjautumaan), jotta hän valitsee uuden salasanan ja ottaa sovelluksen uudelleen käyttöön.
 
 ![Viimeisimpien tapahtumien taulukko](images/events.png)
+
+## Käytä useita ohjaussolmuja
+
+Kun ohjaussolmuja on useita, liikenne jatkuu, vaikka yksi vikaantuu. **Yksi on pääohjaussolmu, ja käyttäjiä, oikeuksia, puheryhmiä ja radioita muutetaan vain siinä.** Muut säilyttävät kopion ja välittävät liikennettä.
+
+Verkkosivu, Android-sovellus ja radiosolmut siirtyvät itse toiseen ohjaussolmuun muutamassa sekunnissa. Käynnissä oleva puheenvuoro päättyy, ja käyttäjän on painettava uudelleen. Jos ohjaussolmujen välinen verkko katkeaa, kumpikin puoli jatkaa niillä käyttäjillä ja radioilla, jotka se tavoittaa. Käyttäjä kuulee radion vain, jos molemmat ovat samalla puolella.
+
+### Lisää ohjaussolmu
+
+Tarvitset pääsyavaimen, ja ohjaussolmun ylläpitäjän on oltava asentanut uusi palvelin. Tehkää tämä yhdessä, esimerkiksi puhelimessa.
+
+1. Avaa pääohjaussolmussa **Hallinta** ja etsi kohta **Ohjaussolmut**.
+2. Valitse **Tee liittymiskoodi** ja lähetä koodi ohjaussolmun ylläpitäjälle niin, etteivät muut voi lukea sitä. Se toimii yhdelle ohjaussolmulle 1 tunnin ajan.
+3. Ylläpitäjä avaa uuden palvelimen käyttöönottosivun, valitsee **Klusterin uusi ohjaussolmu**, liittää koodin ja valitsee **Pyydä liittymistä**.
+4. Sivullasi lukee nyt, että uusi ohjaussolmu haluaa liittyä. **Vertaa sormenjälkeä** siihen, jonka ylläpitäjä näkee. Pyydä häntä lukemaan se ääneen.
+5. Tarkista myös nimi ja molemmat osoitteet. Niitä ei voi muuttaa myöhemmin.
+6. Jos kaikki täsmää, valitse **Hyväksy pääsyavaimella**. Jos jokin eroaa, valitse **Peruuta liittymiskoodi** ja selvitä syy.
+
+![Uuden ohjaussolmun käyttöönottosivu ja hallintasivu](images/control-node-approve.png)
+
+*Vasemmalla on se, minkä ylläpitäjä näkee uudella palvelimella, ja oikealla se, minkä sinä näet. Sormenjälki on vain esimerkki.*
+
+**Uusi ohjaussolmu saa kaiken,** myös suojatut salasanat ja todennussovellusten avaimet. Hyväksy vain palvelin, josta pidetään yhtä hyvää huolta kuin ensimmäisestä.
+
+Avoimet sivut pyytävät päivystäjiä lataamaan sivun uudelleen, jotta ne voivat käyttää myös uutta ohjaussolmua. Kerro päivystäjille myös sen verkko-osoite. He tarvitsevat sitä, jos he eivät ole kirjautuneina, kun ensimmäinen vikaantuu.
+
+![Ohjaussolmujen taulukko](images/control-nodes.png)
+
+### Mitä voit tehdä missäkin ohjaussolmussa
+
+| Tehtävä | Pääohjaussolmu | Muut |
+| --- | --- | --- |
+| Käyttäjien, oikeuksien, puheryhmien, radioiden ja pääsyavainten muuttaminen | Kyllä | Ei, voit vain katsoa niitä |
+| Käyttäjän poistaminen käytöstä | Kyllä | Kyllä. Se on siellä voimassa heti ja kaikkialla, kun pääohjaussolmu saa siitä tiedon |
+| Kirjautumisen lopettaminen | Kyllä | Kyllä |
+
+Muiden hallintasivulla on pääohjaussolmun nimi ja linkki siihen. Siellä käytöstä poistamasi käyttäjän kohdalla lukee **Estetty täällä**, kunnes pääohjaussolmu tietää asiasta. Klusterin pääkäyttäjää et voi poistaa käytöstä näin.
+
+Jos haluat käyttää toisen ohjaussolmun hallintaa, avaa sen oma verkko-osoite ja kirjaudu siellä pääsyavaimellasi. Jos sivusi on siirtynyt sinne itsestään, **Hallinta** on piilossa.
+
+### Jos pääohjaussolmu menetetään
+
+Liikenne jatkuu ilman sitä, mutta et voi muuttaa mitään. Jos se palaa pian, älä tee mitään. **Jatka vain, jos se on poissa lopullisesti tai pidempään kuin voit odottaa.** Muutokset, jotka eivät olleet ehtineet toiseen ohjaussolmuun, menetetään.
+
+1. Hae kaksi palautusavaimen kolmesta osasta.
+2. Avaa toisen ohjaussolmun verkko-osoite, esimerkiksi `https://cn2.lfmconnect.example.com`. Kirjaudu pääsyavaimellasi ja avaa **Hallinta**.
+3. Valitse kohdassa **Ohjaussolmut** painike **Tee tästä pääohjaussolmu**.
+4. Kirjoita osat ja valitse **Ota päärooli**. Osat pysyvät selaimessasi.
+
+![Toisesta ohjaussolmusta tehdään pääohjaussolmu](images/take-over.png)
+
+Jos vanha palaa, se seuraa itsestään uutta pääohjaussolmua. Vie avaimen osat takaisin paikoilleen.
+
+**Harjoittele tätä kerran, ennen kuin tarvitset sitä,** rauhallisena aikana ja yhdessä ohjaussolmun ylläpitäjän kanssa.
+
+### Poista ohjaussolmu
+
+1. Etsi se pääohjaussolmussa kohdasta **Ohjaussolmut** ja valitse **Poista**.
+2. Valitse painike uudelleen ja käytä pääsyavaintasi.
+
+Poisto on lopullinen. Pääohjaussolmua ei voi poistaa. Poistettu palvelin voi liittyä uudelleen vain uudella nimellä ja tyhjällä datakansiolla.
 
 ## Välitä varoitus GitHub-avaimesta
 
@@ -233,32 +316,17 @@ Nimet, sähköpostiosoitteet ja puhelinnumerot ovat henkilötietoja. Kerää vai
 | Käyttöönottolinkki ei kelpaa | Ohjaussolmu tekee uuden linkin aina, kun se käynnistyy. Pyydä ohjaussolmun ylläpitäjältä uusin |
 | ”Näistä osista ei synny palautusavainta” | Tarkista kopiosi kirjain kirjaimelta. Varmista, että kirjoitit kaksi eri osaa |
 | ”Kertakoodi on väärä” | Aseta puhelimen kello automaattiseen aikaan ja odota uutta koodia |
-| Kadotit sekä puhelimesi että muistiin kirjoitetun tekstiavaimen | Testiversiossa kukaan ei voi enää hallita klusteria. Se on luotava uudelleen |
-| Kadotit puhelimesi | Lisää muistiin kirjoitettu tekstiavain toisen puhelimen todennussovellukseen |
+| Kadotit puhelimesi | Lisää muistiin kirjoitettu tekstiavain toisen puhelimen todennussovellukseen. Jos puhelimessa oli myös pääsyavain, poista se kirjautumalla toisella pääsyavaimellasi |
+| Kadotit sekä puhelimesi että muistiin kirjoitetun tekstiavaimen | Kirjaudu pääsyavaimellasi. Jos sinulla ei ole pääsyavaintakaan, testiversiossa kukaan ei voi enää hallita klusteria, ja se on luotava uudelleen |
+| Kadotit kaikki pääsyavaimesi | Pyydä ohjaussolmun ylläpitäjää poistamaan ne palvelimella. Katso [Suojaa hallinta pääsyavaimilla](#suojaa-hallinta-pääsyavaimilla) |
+| ”Pääsyavaimet eivät toimi tässä osoitteessa” | Avaa klusterin pääosoite tai toisen ohjaussolmun osoite sen omalla nimellä |
+| ”Muutokset tehdään pääohjaussolmussa” | Avaa pääohjaussolmu viestin linkistä |
 | Tilisi voi olla jonkun muun hallussa | Pyydä ohjaussolmun ylläpitäjää pysäyttämään ohjaussolmu heti |
 
-## Suunnitteilla: lisää pääkäyttäjiä ja vahvempi kirjautuminen
+## Suunnitteilla: lisää pääkäyttäjiä
 
-- **Pääsyavaimet.** Klusterin pääkäyttäjät kirjautuvat ja hyväksyvät muutokset pääsyavaimella tai fyysisellä suojausavaimella. Tämän on oltava valmiina, ennen kuin toinen ohjaussolmu voi liittyä.
 - **Useita klusterin pääkäyttäjiä.** Suositus on vähintään kaksi. Nimität myös muut ylläpitäjät ja annat jokaisen oikeuden erikseen.
-- **Palautusavaimen käyttö.** Kahdella osalla voi palauttaa klusterin, joka on menettänyt pääkäyttäjänsä.
-
-## Suunnitteilla: hyväksy ohjaussolmu
-
-Ohjaussolmu voi liittyä vain, kun klusterin pääkäyttäjä hyväksyy sen. Ehdotetut vaiheet ovat:
-
-1. Ohjaussolmun ylläpitäjä asentaa uuden solmun ja lukee sen omalta näytöltä sormenjäljen eli lyhyen koodin, josta solmun tunnistaa.
-2. Teet LFMconnectissa liittymiskoodin. Se toimii kerran noin 15 minuutin ajan.
-3. Uusi solmu käyttää koodin. Vertaat näytölläsi olevaa sormenjälkeä siihen, jonka ylläpitäjä lukee sinulle.
-4. Jos ne ovat samat, hyväksyt solmun pääsyavaimellasi. Jos eivät, hylkää solmu ja selvitä syy.
-
-## Suunnitteilla: kun ohjaussolmut menettävät yhteyden toisiinsa
-
-Jos verkko katkeaa kahtia, molemmat puolet jatkavat niillä radioilla ja käyttäjillä, jotka ne tavoittavat. Pääkäyttäjille ehdotetut säännöt ovat:
-
-- Tavallisen käyttäjän voi aina sulkea heti ulos.
-- Pienemmällä puolella lisätyt käyttäjät ja annetut oikeudet ovat tilapäisiä, kunnes suuremman puolen klusterin pääkäyttäjä hyväksyy ne.
-- Klusterin pääkäyttäjiin ja ohjaussolmuihin tehtävät muutokset vaativat joko yli puolet ohjaussolmuista tai kaksi klusterin pääkäyttäjää yhdessä.
+- **Palautusavaimelle lisää käyttöä.** Kahdella osalla voi palauttaa klusterin, joka on menettänyt pääkäyttäjänsä.
 
 ## Suunnitteilla: pääsysopit ja hätätilanteet
 
