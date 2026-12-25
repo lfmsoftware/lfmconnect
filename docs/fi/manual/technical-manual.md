@@ -2,15 +2,15 @@
 
 # LFMconnect: tekninen käsikirja
 
-Versio 0.27 · 24.12.2026 · Kauto Huopio OH2LFM
+Versio 0.29 · 25.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.27. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.29. Englanninkielinen asiakirja on ensisijainen.*
 
 LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksesta. Ohjaussolmu (`lfm-control`) kirjaa ihmiset sisään, päättää, kuka saa puhua, ja lähettää äänen eteenpäin. Radiosolmu (`lfm-node`) on yhden tai useamman radion vieressä, ja vain se voi kytkeä niiden lähettimet päälle. Tämä käsikirja selittää, miten ne toimivat sisältä.
 
-**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.13.0. Se on ensimmäinen julkaisu, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
+**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.13.1. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
 
 **Kenelle se on.** Niille, jotka kehittävät tai asentavat LFMconnectia tai selvittävät sen vikoja. Arkikäyttöön lue oman roolisi ohje kansiosta `docs/fi/guides`. Suunnittelun perustelut ovat yleissuunnitelmassa kansiossa `docs/fi/design`.
 
@@ -679,6 +679,8 @@ Sovelluksessa on kaksi puoliskoa. Go-kielisessä ytimessä (`phone/`) ovat yhtey
 - **Aikaa jäljellä.** Puheenvuoron aikana puhepainike näyttää jäljellä olevan ajan. Kun raja päättää puheenvuoron, sovellus kertoo puheajan päättyneen.
 - **Kanavat.** Sovellus näyttää kunkin radion kanavan nimet ja taajuudet. Taktinen nimi on ensin, jos kanavalla on sellainen, ja virallinen nimi sen jälkeen. Jos kukaan ei ole kuvannut kanavaa, sovellus näyttää vain sen numeron, tai ei mitään, jos liitäntäkortti ei voi vaihtaa kanavaa.
 - **Kaiutin.** Ydin pitää kutakin puheryhmää varten odottamassa 3 pakettia (60 ms) verkon tasaamiseksi ja huonossa verkossa enintään 12 (240 ms). Se paikkaa enintään kaksi peräkkäistä puuttuvaa pakettia ja sekoittaa puheryhmät. Kaiutin on hiljaa käyttäjän puhuessa.
+- **Puhelimen kääntäminen.** Vaakasuorassa puhepainike on puheryhmien vieressä eikä niiden alla. Kääntäminen ei luo näyttöä uudelleen, joten lukittu puheenvuoro jatkuu, ja avoin valintaikkuna ja kirjoitettu teksti säilyvät. Kun sormi on puhepainikkeella, näyttö ei käänny, koska se päättäisi puheenvuoron.
+- **Äänenvoimakkuus ja mykistys.** Jokaisella puheryhmällä on äänenvoimakkuus ja painike **Mykistä**, ja puhelin muistaa ne. Ydin hylkää paketit puheryhmästä, joka on mykistetty tai jonka äänenvoimakkuus on 0, joten sen puheenvuorot eivät keskeytä muita sovelluksia. Ohjaussolmu lähettää paketit silti.
 - **Merkkiäänet.** Niillä on sama korkeus ja pituus kuin verkkosivulla: yksi 880 Hz:n ääni, kun puheenvuoro alkaa, kaksi 660 Hz:n ääntä, kun puheaika on loppumassa, ja kaksi 330 Hz:n ääntä, kun kukaan ei kuule käyttäjää. Puhelin voi niellä äänen alun, kun kaiutin on ollut lepotilassa, joten sovellus toistaa hiljaisuutta painalluksesta alkaen. Ensimmäisen äänen voi kytkeä pois kohdasta **Asetukset**, muita ei. Ne noudattavat puhelimen median äänenvoimakkuutta.
 - **Muut sovellukset.** Sovellus pyytää Androidilta äänen käyttöönsä, kun radioliikenne alkaa, joten musiikki keskeytyy. Puhelun aikana radioliikenteen ääni hylätään ja puhuminen estetään.
 - **Kirjautuminen.** Salaisuus tallennetaan salattuna (AES-GCM) Androidin avainsäilössä olevalla avaimella, eikä sitä oteta varmuuskopioihin. Sovellus varoittaa 1 päivä ennen 30 päivän kirjautumisen päättymistä tai 1 tunti ennen 12 tunnin kirjautumisen päättymistä.
@@ -818,7 +820,7 @@ Jokainen asetus toimii ympäristömuuttujana tai valitsimena. Valitsin menee muu
 | Ei ole | `-debug` | Pois | Kirjoittaa lokiin enemmän |
 | Ei ole | `-version` | | Tulostaa version, tekijänoikeuden ja lisenssin ja pysähtyy |
 
-Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.13.0`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
+Ohjelma ei lue asetusta `LFM_IMAGE` tiedostosta `control.env`. Docker Compose valitsee sillä version, esimerkiksi `ghcr.io/lfmsoftware/lfm-control:v0.13.1`. Arvo `latest` tarkoittaa uusinta julkaisua sillä hetkellä, kun ajat komennon `lfm-update`.
 
 ### Radiosolmun asetukset
 
