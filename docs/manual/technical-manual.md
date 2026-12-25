@@ -2,13 +2,13 @@
 
 # LFMconnect: technical manual
 
-Version 0.28 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.29 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.13.0. That release is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). The mute buttons and the sideways screen of [the Android app](#the-android-app) are newer than that release. There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.13.1. Release 0.13.0 is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). Release 0.13.1 adds the mute buttons and the sideways screen of [the Android app](#the-android-app). There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -818,7 +818,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-debug` | Off | Logs more |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.13.0`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.13.1`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
