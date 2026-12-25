@@ -2,11 +2,11 @@
 
 # LFMconnect: yleissuunnitelma (luonnos)
 
-Versio 0.32 · 22.12.2026 · Kauto Huopio OH2LFM
+Versio 0.33 · 22.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai uudempi (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.32. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.33. Englanninkielinen asiakirja on ensisijainen.*
 
 ## Visio ja tavoitteet
 
@@ -32,7 +32,7 @@ LFMconnect on turvallinen ja vikasietoinen radio over IP -verkko, joka välittä
 
 - Olla riittävän yksinkertainen muillekin kuin tekniikan ammattilaisille: yksi suuri puhepainike puheryhmää kohti, selkeä tila, ei radioalan erikoissanoja päänäytöllä.
 
-**Versiosta 1 jää pois:** radioiden ohjelmointi (codeplugin luku ja kirjoitus), SIP- ja puhelinyhteydet, tallennus ja arkistointi sekä salatut digitaaliset puhemuodot. Kaikki muut paitsi radioiden ohjelmointi ovat suunniteltuja laajennuksia. GPS- ja sijaintiseuranta jätetään tässä vaiheessa pois (päätetty).
+**Versiosta 1 jää pois:** radioiden ohjelmointi (codeplugin luku ja kirjoitus), tallennus, toisto ja julkinen kuuntelu, hätäristikytkentä, yhteenkytkentä DTMF:llä, usean ihmisen puhuminen yhtä aikaa, CTCSS:n tulkinta vastaanotossa, dupleksitoistimet, DMR, SIP- ja puhelinyhteydet, iPhone-sovellus, osa Androidin ominaisuuksista, ESP32-S3-solmu sekä salatut digitaaliset puhemuodot. Sovitut version 1.0.0 vaatimukset ovat luvussa Vaiheittainen etenemissuunnitelma. Kaikki muut paitsi radioiden ohjelmointi ja salattu puhe on suunniteltu version 1.0.0 jälkeen. GPS- ja sijaintiseuranta jätetään tässä vaiheessa pois (päätetty).
 
 **Johtavat periaatteet**
 
@@ -88,6 +88,9 @@ LFMconnect on turvallinen ja vikasietoinen radio over IP -verkko, joka välittä
 | 22.12.2026 | Päivystäjä saa puhua useaan puheryhmään yhdellä painalluksella, myös eri verkkotyyppeihin, kun hänellä on puheoikeus jokaiseen. Varatut puheryhmät ohitetaan ja näytetään; vastaanotettu ääni vaimennetaan, kun puhutaan useampaan kuin yhteen |
 | 22.12.2026 | Lisenssi GPL-2.0-or-later ja tekijänoikeus Kauto Huopio OH2LFM kaikelle tietovarastossa olevalle, myös asiakirjoille |
 | 24.12.2026 | ESP32-S3-radiosolmu: koepöytäprototyyppi aloitettu (kirjattiin ensin myöhemmäksi ajatukseksi). GPLv3 sallitaan vain valmiille ESP32-laiteohjelmistolle; LFMconnectin oma lähdekoodi pysyy lisenssillä GPL-2.0-or-later |
+| 25.12.2026 | Yksi pääohjaussolmu: käyttäjiä ja oikeuksia muutetaan vain siinä, mikä tahansa ohjaussolmu voi estää käyttäjän, ja palautusavain siirtää pääsolmun tehtävän toiselle, jos pääsolmu menetetään lopullisesti. Korvaa ehdotuksen kvoorumista ja kahdesta pääkäyttäjästä |
+| 25.12.2026 | Selain- ja Android-päätteet tuntevat kaikki ohjaussolmut ja siirtyvät itse toiseen |
+| 25.12.2026 | Version 1.0.0 vaatimukset ja luettelo sen jälkeisistä töistä sovittu (katso Vaiheittainen etenemissuunnitelma) |
 
 ## Järjestelmän rakenne
 
@@ -253,6 +256,8 @@ Pääsysop pysyy erillisenä oikeutena, jonka vain klusterin pääkäyttäjä an
 
 ## Verkon jakautuminen ja yhdistyminen (ehdotus)
 
+**Päätetty (25.12.2026): yksi pääohjaussolmu.** Kauto valitsi yksinkertaisemman mallin kuin alla olevat kvoorumisäännöt. Yksi ohjaussolmu on pääsolmu. Radioliikenne jatkuu katkon molemmilla puolilla. Käyttäjiä ja oikeuksia muutetaan vain pääsolmussa, mutta mikä tahansa ohjaussolmu voi silti estää käyttäjän heti. Jos pääsolmu menetetään lopullisesti, klusterin palautusavain siirtää pääsolmun tehtävän toiselle ohjaussolmulle. Tämä korvaa tämän luvun ehdotukset enemmistöstä, todistajasolmusta ja kahdesta klusterin pääkäyttäjästä. Ne on säilytetty alla vain taustaksi myöhempiä, suurempia klustereita varten. Yksityiskohdat ovat toteutuksessa ja teknisessä käsikirjassa.
+
 Nyrkkisääntö: **radioliikenne toimii aina, tavallisen käyttäjän voi aina sulkea nopeasti ulos, ja mikään klusterin määräysvaltaa muuttava ei ole lopullista ilman joko ohjaussolmujen enemmistöä tai kahta klusterin pääkäyttäjää.** Verkon jokainen osa on käyttökelpoinen yksinkin, mutta erilleen jäänyt tai varastettu ohjaussolmu tai yksi varastettu klusterin pääkäyttäjän tili ei voi ottaa muuta verkkoa haltuunsa. Tämä koskee myös oikeuksien poistamista: oikeiden pääkäyttäjien oikeuksien poistaminen on yksi tapa vallata klusteri, joten se on suojattu samalla tavalla kuin vallan antaminen.
 
 **Miten muutokset kirjataan ja allekirjoitetaan**
@@ -326,7 +331,7 @@ Radiosolmu on tavallisesti yhteydessä vähintään kahteen ohjaussolmuun. Vaike
 
 - **Lähetintä suojataan paikallisesti.** Radiosolmu noudattaa kuolleen miehen sääntöä: se lähettää numeroidun merkin, omistaja palauttaa sen, ja radio lähettää vain niin kauan kuin viimeksi palautettu merkki on alle 0,8 sekuntia vanha. Tämä kattaa myös yksisuuntaiset ja viivästyneet yhteydet. Lisäksi lähetysaika on rajattu (esimerkiksi kolme minuuttia, säädettävissä), sanoipa mikä tahansa ohjaussolmu mitä tahansa. Yhteyden katkeaminen ei voi koskaan jättää lähetintä päälle.
 
-- **Myös käyttäjien sovelluksilla on kaksi yhteyttä.** Päivystys- ja puhelinsovellukset pitävät yhteyden vähintään kahteen ohjaussolmuun, ja kirjautuminen on voimassa niissä kaikissa. Kun sovellus tavoittaa radion omistavan ohjaussolmun, se lähettää PTT:n suoraan sinne.
+- **Myös käyttäjien sovelluksilla on kaksi yhteyttä.** Päivystys- ja puhelinsovellukset pitävät yhteyden vähintään kahteen ohjaussolmuun, ja kirjautuminen on voimassa niissä kaikissa. Kun sovellus tavoittaa radion omistavan ohjaussolmun, se lähettää PTT:n suoraan sinne. Päätetty (25.12.2026): selain- ja Android-päätteet tuntevat kaikki klusterin ohjaussolmut ja siirtyvät itse toiseen, kun yhteys omaan katkeaa.
 
 **Vikatilanteet**
 
@@ -405,7 +410,7 @@ Ehdotus: aloitetaan testit ilman välityspalvelua ja lisätään sellainen myöh
 
 2.  Klusterin pääkäyttäjä luo käyttöliittymässä kertakäyttöisen liittymistunnisteen (voimassa noin 15 minuuttia) ja antaa sen uudelle solmulle liittämällä sen solmun käyttöönottosivulle tai asetuksena sen Compose-tiedostossa.
 
-3.  Klusterin pääkäyttäjä vertaa sormenjälkeä ja hyväksyy pääsyavaimellaan. Tämä on määräysvallan muutos, joten se vaatii kvoorumin tai kaksi klusterin pääkäyttäjää.
+3.  Klusterin pääkäyttäjä vertaa sormenjälkeä ja hyväksyy pääsyavaimellaan. Kun pääohjaussolmuja on yksi (päätetty 25.12.2026), hyväksyntä tehdään pääsolmussa.
 
 4.  Klusteri antaa solmulle varmenteen ja allekirjoitetun jäsenyystiedon. Uusi solmu kopioi ensin koko tapahtumalokin ja näkyy tilassa ”synkronoidaan”. Se ottaa vastaan käyttäjiä ja radiosolmuja vasta, kun se on ajan tasalla.
 
@@ -643,6 +648,36 @@ Aloitetaan sovitulla testikokoonpanolla: yksi ohjaussolmu ja kaksi päivystyspä
 Etenemissuunnitelma · 4 vaihetta, 3 porttia
 
 Puheryhmien mikseri ja verkkotyyppien erottelu tulevat pilottivaiheessa, koska kaikki myöhempi rakentuu niiden varaan. Toistimet odottavat laajennusvaiheeseen, ja dupleksiin valmiin ytimen ansiosta ne eivät silloin vaadi uudelleensuunnittelua.
+
+### Version 1.0.0 vaatimukset (sovittu 25.12.2026)
+
+LFMconnectista tulee versio 1.0.0 vasta, kun kaikki nämä toteutuvat:
+
+1. **Klusterissa on useampi kuin yksi toimiva radiosolmu.**
+2. **Aito usean ohjaussolmun klusteri,** jota on testattu erilaisissa vikatilanteissa.
+3. **Kokeet oikeilla radioilla:** vähintään kaksi radiosolmua, joissa on oikeat radiot, on ollut käytössä muutaman viikon. Tähän asti liitäntäkortteja ja solmujen levykuvia on kokeiltu enimmäkseen simuloimalla.
+4. **Turvallinen lähetin:** jos sähkö, verkko tai ohjaussolmu katkeaa kesken puheenvuoron, radio lopettaa lähettämisen joka kerta.
+5. **Mikään ei ole yhden ihmisen varassa:** klusterilla on toinen pääkäyttäjä, ja palautusavain on osoitettu toimivaksi.
+6. **Varmuuskopiot muualla kuin palvelimella.** Ne tehdään automaattisesti, ja täyttä palautusta uudelle palvelimelle on harjoiteltu.
+7. **Hälytykset,** kun ohjaussolmu tai radiosolmu hiljenee.
+8. **Varmenteet, jotka uusiutuvat itse,** joten radiosolmuja ei enää tarvitse liittää uudelleen kahden vuoden kuluttua.
+
+**Toivotaan versioon 1.0.0, mutta ei vaadita** (ei vielä aloitettu):
+
+- Käyttäjien ja puheryhmien uudelleennimeäminen ja poistaminen.
+- Hallintaoikeuksien muuttaminen sekä puheryhmän ylläpitäjän ja ohjaussolmun ylläpitäjän roolit.
+- Kanavan vaihto oikeassa radiossa. Se vaatii kortin, jossa on kanavalinjat, koska RIM-Litessä niitä ei ole.
+- Komento, joka tarkistaa palvelimen koventamisen vaatimuksia vasten, ja ohjaussolmun allekirjoitetut kontit.
+
+**Version 1.0.0 jälkeen** (sovittu):
+
+- Tallennus ja julkinen kuuntelu yhdessä GDPR-selvityksen kanssa.
+- Hätäristikytkentä, yhteenkytkentä DTMF:llä ja usean ihmisen puhuminen yhtä aikaa.
+- CTCSS-äänet vastaanotossa.
+- Toistimet ja dupleksi, DMR ja SIP.
+- iPhone-sovellus.
+- Androidissa kuulokemikrofonin puhepainike, puhuminen näyttö pois päältä ja puhuminen useaan puheryhmään yhdellä painalluksella.
+- ESP32-S3-solmu, jota on tähän asti ajettu vain emulaattorissa.
 
 ### ESP32-S3-radiosolmu: koepöytäprototyyppi (aloitettu 24.12.2026)
 
