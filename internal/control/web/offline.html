@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: © 2026 Kauto Huopio OH2LFM
+     SPDX-License-Identifier: GPL-2.0-or-later -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LFMconnect</title>
+  <link rel="icon" href="/icon.png" type="image/png">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/offline.js"></script>
+</head>
+<body>
+  <header>
+    <h1><img src="/logo.svg" alt="LFMconnect"></h1>
+    <span class="space"></span>
+    <button id="language" type="button"></button>
+  </header>
+  <main>
+    <section class="card narrow">
+      <h2>No connection to the control node</h2>
+      <p>This control node does not answer. Check your network connection first.</p>
+      <div id="others" hidden>
+        <p>The cluster also has these control nodes. You can sign in on any of them:</p>
+        <ul id="nodes"></ul>
+      </div>
+      <button id="again" type="button" class="primary">Try again</button>
+    </section>
+  </main>
+</body>
+</html>

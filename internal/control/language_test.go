@@ -96,7 +96,7 @@ func TestWebTextsHaveFinnish(t *testing.T) {
 		// Set in makeTile, and translated by translate.
 		"Volume", "Radios", "No radios", "Dispatcher terminals", "Ctrl+click on the panel does the same",
 	}
-	for _, page := range []string{"index.html", "setup.html"} {
+	for _, page := range []string{"index.html", "setup.html", "offline.html"} {
 		used = append(used, fixedTexts(webFile(t, page))...)
 	}
 	files, err := webFiles.ReadDir("web")

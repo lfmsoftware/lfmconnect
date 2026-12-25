@@ -81,3 +81,4 @@ code { word-break: break-all; }
 }
 .node + .node { margin-top: .75rem; } .node:first-of-type { margin-top: .75rem; }
 #result input[type=range], #result meter { display: block; width: 100%; max-width: 30rem; padding: 0; } #result meter { height: 1.4rem; }
+.fingerprint { font-size: 1.15rem; font-weight: 600; letter-spacing: .05em; word-break: normal; }

@@ -274,6 +274,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 	slices.SortFunc(out.Talkgroups, func(a, b store.Talkgroup) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
 	if out.ClusterManager {
 		control := s.viewCluster(st)
+		control.Problem = language.Text(control.Problem)
 		out.Control = &control
 		out.Sessions = s.signIns(r)
 		for i, x := range out.Sessions {
@@ -303,6 +304,8 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 				entries[i].Actor = st.Radios[id].Name
 			} else if id, ok := strings.CutPrefix(e.Actor, "node:"); ok {
 				entries[i].Actor = st.Nodes[id].Name
+			} else if name, ok := strings.CutPrefix(e.Actor, link.ControlNamePrefix); ok {
+				entries[i].Actor = name
 			} else if e.Actor == nobody {
 				entries[i].Actor = language.Text(nobody)
 			}

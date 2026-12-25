@@ -19,7 +19,28 @@
   <main>
     <p id="message" class="message noprint" role="alert" hidden></p>
 
-    <form id="manager" class="card narrow">
+    <section id="choose" class="card narrow">
+      <h2>What do you want to set up?</h2>
+      <div class="buttons"><button id="choose-new" type="button" class="primary">A new cluster</button>
+        <button id="choose-join" type="button">Another control node for a cluster</button></div>
+    </section>
+
+    <form id="join" class="card narrow" hidden>
+      <h2>Join a cluster</h2>
+      <p>On the management page of the main control node, a cluster manager chooses “Add a control node” and gets a join code.</p>
+      <label>Join code <textarea name="code" autocomplete="off" spellcheck="false" required></textarea></label>
+      <div class="buttons"><button class="primary">Ask to join</button> <button id="join-back" type="button">Back</button></div>
+    </form>
+
+    <section id="waiting" class="card narrow" hidden>
+      <h2>Waiting for approval</h2>
+      <p id="waiting-text" role="status"></p>
+      <p>The cluster manager sees this fingerprint on the management page. It must be exactly the same:</p>
+      <p><code id="fingerprint" class="fingerprint"></code></p>
+      <p class="dim">Keep this page open. It goes on by itself.</p>
+    </section>
+
+    <form id="manager" class="card narrow" hidden>
       <h2>1. Cluster and first cluster manager</h2>
       <label>Cluster name <input name="cluster" required></label>
       <label>Your name <input name="name" autocomplete="name" required></label>
@@ -58,6 +79,11 @@
       <label>One-time code from the app <input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
       <button class="primary">Activate the cluster</button>
     </form>
+
+    <section id="joined" class="card narrow" hidden>
+      <h2>This control node is now in the cluster</h2>
+      <p>It has copied the users, talkgroups and radios. This setup page is now closed. <span id="joined-next"></span></p>
+    </section>
 
     <section id="done" class="card narrow" hidden>
       <h2>The cluster is active</h2>

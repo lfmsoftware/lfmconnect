@@ -52,6 +52,7 @@ func run() error {
 		tlsKey    = setting("tls-key", "LFM_TLS_KEY", "", "key file for -tls-cert")
 		proxies   = setting("trusted-proxies", "LFM_TRUSTED_PROXIES", "", "networks of reverse proxies in front of the web address, separated by commas")
 		updates   = setting("node-updates", "LFM_NODE_UPDATES", "", "folder with updates for radio nodes; without it, they are not updated")
+		reset     = flag.String("reset-passkeys", "", "remove all passkeys of the user with this cluster handle, and exit; only on the main control node, while it is stopped")
 		showDebug = flag.Bool("debug", false, "log more")
 	)
 	flag.Parse()
@@ -104,6 +105,14 @@ func run() error {
 	srv, err := control.New(cfg, log)
 	if err != nil {
 		return err
+	}
+	if *reset != "" {
+		n, err := srv.ResetPasskeys(*reset)
+		if err != nil {
+			return fmt.Errorf("removing passkeys: %w", err)
+		}
+		fmt.Printf("%d passkeys of %s removed\n", n, *reset)
+		return nil
 	}
 	return srv.Run(ctx)
 }

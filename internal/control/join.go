@@ -214,6 +214,11 @@ type viewCluster struct {
 	TakenOver bool `json:"takenOver,omitempty"`
 }
 
+func approved(st *store.State, n store.ControlNode) bool {
+	m, ok := st.ControlNodes[n.Name]
+	return ok && bytes.Equal(m.CA, n.CA)
+}
+
 type viewJoin struct {
 	Name        string    `json:"name,omitempty"`
 	Web         string    `json:"web,omitempty"`
@@ -255,7 +260,7 @@ func (s *Server) viewCluster(st *store.State) viewCluster {
 	v.TakenOver = s.cluster.newMain != nil
 	if !s.store.IsMain() {
 		v.Problem = s.cluster.problem
-	} else if j := s.cluster.join; j != nil && time.Now().Before(j.expires) {
+	} else if j := s.cluster.join; j != nil && time.Now().Before(j.expires) && !approved(st, j.node) {
 		v.Join = &viewJoin{Expires: j.expires}
 		if len(j.node.CA) > 0 && time.Since(j.seen) < time.Minute {
 			v.Join = &viewJoin{j.node.Name, j.node.Web, j.node.Address, j.version, store.Fingerprint(j.node.CA), j.expires}

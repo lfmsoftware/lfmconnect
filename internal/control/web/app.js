@@ -4,12 +4,14 @@
 import { $, el, api, say, onSubmit, mhz, channelName } from './lib.js';
 import { dateTime, language, onLanguage, T, translate } from './lang.js';
 import { showAdmin } from './admin.js';
+import { canPasskey, passkeyLogin } from './keys.js';
+import * as nodes from './nodes.js';
 import { addPlayer, micReady, micTrack, removePlayer, setQuiet, setTalking, setVolume, startSound, stopSound, tone } from './sound.js';
 
 const views = ['login', 'invite', 'authenticator', 'start', 'talk', 'admin'];
 function show(view) {
   for (const v of views) $(v).hidden = v !== view;
-  $('to-admin').hidden = !(view === 'talk' && state?.manager);
+  $('to-admin').hidden = !(view === 'talk' && state?.manager) || nodes.away();
   $('to-talk').hidden = view !== 'admin';
   $('logout').hidden = ['login', 'invite', 'authenticator'].includes(view);
 }
@@ -21,6 +23,7 @@ let running = false;
 let pageVersion = null; // the control node's version when the page connected first
 let lastTick = 0;
 let tickAt = 0;
+let silentAt = 0; // when the control node last said anything on this connection
 // The connected talkgroups, which get the user's voice. After a reload it is
 // never more than one, so that nobody talks to several without choosing them.
 const selected = new Set([localStorage.getItem('selected')].filter(Boolean));
@@ -40,29 +43,65 @@ async function start() {
   connect();
 }
 
-function connect() {
+// connect keeps trying. attempt tells whether this try is still the latest one.
+let attempt = 0;
+async function connect() {
+  const mine = ++attempt;
+  const current = () => running && attempt === mine;
   setLink(() => T('Connecting…'));
-  const socket = new WebSocket(`wss://${location.host}/ws`);
+  let url;
+  try {
+    url = await nodes.address();
+  } catch (e) {
+    if (!current()) return;
+    if (e.signedOut) signedOut();
+    else retry();
+    return;
+  }
+  if (!current()) return;
+  const socket = new WebSocket(url);
   ws = socket;
   socket.onmessage = (ev) => {
     if (ws === socket) receive(JSON.parse(ev.data));
   };
-  socket.onclose = async () => {
-    if (ws !== socket) return;
-    dropped();
-    if (!running) return;
-    await new Promise((r) => setTimeout(r, 1000 + Math.random() * 1000));
-    if (!running || ws !== socket) return;
+  socket.onopen = () => { silentAt = performance.now(); };
+  socket.onclose = () => lost(socket);
+  setTimeout(() => socket.readyState === WebSocket.CONNECTING && lost(socket), 6000);
+}
+
+// lost ends a connection. The browser may take long to notice that the control
+// node is gone, so the page does not wait for it.
+function lost(socket) {
+  if (ws !== socket) return;
+  ws = null;
+  socket.close();
+  dropped();
+  if (running) retry();
+}
+
+async function retry() {
+  nodes.notReached();
+  const mine = ++attempt;
+  setLink(nodes.lostText);
+  await new Promise((r) => { setTimeout(r, 1000 + Math.random() * 1000); });
+  if (!running || attempt !== mine) return;
+  if (!nodes.away()) {
     try {
-      if (!(await api('GET', '/api/session')).signedIn) {
-        stop();
-        show('login');
-        say(T('You have been signed out.'));
-        return;
-      }
-    } catch { /* still offline, so try again */ }
-    connect();
-  };
+      const s = await api('GET', '/api/session', undefined, {}, 6000);
+      if (!running || attempt !== mine) return;
+      if (!s.signedIn) { signedOut(); return; }
+    } catch {
+      if (running && attempt === mine) retry(); // still offline
+      return;
+    }
+  }
+  connect();
+}
+
+function signedOut() {
+  stop();
+  show('login');
+  say(T('You have been signed out.'));
 }
 
 function dropped() {
@@ -70,16 +109,20 @@ function dropped() {
   pc?.close();
   pc = null;
   tickAt = 0;
+  silentAt = 0;
   if (state) for (const tg of state.talkgroups) { tg.talker = ''; tg.mine = false; }
-  setLink(() => (running ? T('Offline, reconnecting…') : ''));
   render();
 }
 
 function stop() {
   running = false;
+  attempt += 1;
   release();
-  ws?.close();
+  const socket = ws;
   ws = null;
+  socket?.close();
+  nodes.forget();
+  nodes.showLost(false);
   pc?.close();
   pc = null;
   finishRelease();
@@ -94,21 +137,32 @@ function stop() {
 const send = (m) => { if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m)); };
 
 async function receive(m) {
+  silentAt = performance.now();
   if (m.tick) {
     lastTick = m.tick;
     const first = !tickAt;
     tickAt = performance.now();
-    if (first) { setLink(() => T('Connected')); render(); }
+    if (first) {
+      nodes.reached();
+      setLink(() => (nodes.away() ? T`Connected to ${nodes.here()}` : T('Connected')));
+      render();
+    }
     send({ beat: m.tick });
+  } else if (m.pass) {
+    nodes.setPass(m.pass);
   } else if (m.state) {
     const before = new Map((state?.talkgroups || []).map((t) => [t.id, t]));
     state = m.state;
     // A page from before an update may not fit the new software. The user
     // chooses when to reload, because the sound stops until they start again.
-    pageVersion ??= state.version;
-    $('updated').hidden = state.version === pageVersion;
+    nodes.setNodes(state.controlNodes);
+    if (!nodes.away()) {
+      pageVersion ??= state.version;
+      $('updated').hidden = state.version === pageVersion;
+    }
+    $('added').hidden = !nodes.added();
     showToken(state.downloadToken);
-    $('recommend').hidden = !state.noAuthenticator || later;
+    $('recommend').hidden = !state.noAuthenticator || later || nodes.away();
     if (pressed) {
       if (!pressed.granted && state.talkgroups.some((t) => t.mine)) {
         const mine = state.talkgroups.filter((t) => t.mine);
@@ -169,12 +223,17 @@ async function answer(sdp) {
   if (pc !== conn) return;
   send({ answer: conn.localDescription.sdp });
   conn.onconnectionstatechange = () => {
-    if (pc === conn && conn.connectionState === 'failed') ws?.close();
+    if (pc === conn && conn.connectionState === 'failed' && ws) lost(ws);
   };
 }
 
 function sendPlace() { send({ place: $('place').value }); }
 function sendLanguage() { send({ language }); }
+
+// Five seconds without a word is the end of a connection.
+setInterval(() => {
+  if (ws && silentAt && performance.now() - silentAt > 5000) lost(ws);
+}, 1000);
 
 let linkText = () => '';
 function setLink(text) {
@@ -188,6 +247,7 @@ setInterval(() => {
     release();
     setLink(() => T('Connection problem…'));
     tickAt = 0;
+    render();
   }
   showTimeLeft();
 }, 250);
@@ -440,7 +500,7 @@ function render() {
   $('cluster').textContent = state.cluster;
   $('node').textContent = `${state.node} ${state.version}`;
   $('me').textContent = state.handle;
-  $('to-admin').hidden = $('talk').hidden || !state.manager;
+  $('to-admin').hidden = $('talk').hidden || !state.manager || nodes.away();
   $('empty').hidden = state.talkgroups.length > 0;
   $('hint').textContent = `${$('sticky').checked ? T('Press a talk button to talk, and again to stop.') : T('Hold a talk button to talk.')} ${T('The space bar talks to every talkgroup marked CONNECTED. Ctrl+click on a panel, or its Connect button, connects more than one.')}`;
   $('hint').hidden = !state.talkgroups.some((t) => t.canTalk);
@@ -627,7 +687,16 @@ $('place').addEventListener('change', () => {
 $('place').addEventListener('keydown', (ev) => ev.key === 'Enter' && ev.target.blur());
 $('start-button').addEventListener('click', start);
 $('to-admin').addEventListener('click', () => { release(); show('admin'); showAdmin(); });
-$('reload').addEventListener('click', () => location.reload());
+for (const id of ['reload', 'reload-added']) $(id).addEventListener('click', () => location.reload());
+$('passkey').hidden = !canPasskey();
+$('passkey').addEventListener('click', async () => {
+  say('');
+  try {
+    await passkeyLogin();
+    later = false;
+    show('start');
+  } catch (e) { say(e.message); }
+});
 // Chrome and Edge report when the page can be installed. Other browsers have
 // their own menu for it, if any.
 let installer = null;
@@ -644,8 +713,11 @@ $('install').addEventListener('click', () => {
 addEventListener('appinstalled', () => { $('install').hidden = true; });
 $('to-talk').addEventListener('click', () => { say(''); show('talk'); render(); });
 $('logout').addEventListener('click', async () => {
+  const away = nodes.away();
+  if (away) send({ signOut: true }); // the page's own control node does not answer
   stop();
   show('login');
+  if (away) return;
   try { await api('POST', '/api/logout', {}); } catch (e) { say(e.message); }
 });
 
@@ -666,5 +738,7 @@ if (inviteToken) {
   } catch (e) {
     show('login');
     say(e.message);
+    await nodes.recall();
+    nodes.showLost(true);
   }
 }

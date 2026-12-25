@@ -215,6 +215,9 @@ func (s *Server) ResetPasskeys(handle string) (int, error) {
 	if !ok {
 		return 0, errors.New("no such user")
 	}
+	if !s.store.IsMain() {
+		return 0, errors.New("this is only possible on the main control node")
+	}
 	for _, p := range u.Passkeys {
 		if err := s.store.Commit("server", store.Change{RemovePasskey: &store.OldPasskey{User: u.ID, ID: p.ID}}, nil); err != nil {
 			return 0, err

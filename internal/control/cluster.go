@@ -167,7 +167,8 @@ func (s *Server) followMain(ctx context.Context) error {
 				return errors.New(strings.TrimSpace(string(b)))
 			}
 		}
-		return err
+		s.log.Debug("could not reach the main control node", "address", n.Address, "error", err)
+		return errors.New("it does not answer")
 	}
 	return s.runLink(ctx, conn, n.Name, true)
 }

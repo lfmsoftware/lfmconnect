@@ -16,7 +16,7 @@ export function el(tag, props = {}, ...children) {
   return e;
 }
 
-export async function api(method, path, body, headers = {}) {
+export async function api(method, path, body, headers = {}, patience = 60000) {
   let res;
   try {
     res = await fetch(path, {
@@ -24,6 +24,7 @@ export async function api(method, path, body, headers = {}) {
       // The control node writes its messages in this language.
       headers: { 'Accept-Language': language, ...(body ? { 'Content-Type': 'application/json' } : {}), ...headers },
       body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(patience),
     });
   } catch {
     throw new Error(T('The control node cannot be reached. Check your connection.'));

@@ -119,6 +119,9 @@ type fromBrowser struct {
 	Place   *string         `json:"place"`
 	// Language replaces the one from the connection's Accept-Language header.
 	Language string `json:"language"`
+	// SignOut ends the sign-in. It is for a page that came from another control
+	// node, which cannot use the cookie here.
+	SignOut bool `json:"signOut"`
 }
 
 // pttRequest names one talkgroup or several.
@@ -628,6 +631,10 @@ func (b *browser) read(ctx context.Context) error {
 			b.place = cleanText(*m.Place)
 			b.mu.Unlock()
 			b.s.nudgeBrowsers()
+		case m.SignOut:
+			if _, err := b.s.endSession(b.session); err != nil {
+				b.s.log.Error("could not delete a sign-in", "error", err)
+			}
 		case m.Language != "":
 			b.mu.Lock()
 			b.lang = lang.Choose(m.Language)
