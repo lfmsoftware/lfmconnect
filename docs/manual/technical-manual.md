@@ -2,13 +2,13 @@
 
 # LFMconnect: technical manual
 
-Version 0.29 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.30 · 25 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.13.1. Release 0.13.0 is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). Release 0.13.1 adds the mute buttons and the sideways screen of [the Android app](#the-android-app). There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.13.1. Release 0.13.0 is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). Release 0.13.1 adds the mute buttons and the sideways screen of [the Android app](#the-android-app). [Several control nodes](#several-control-nodes) and [passkeys](#passkeys) are newer than that release. There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -80,13 +80,13 @@ Because of step 5, restart the control node if the computer gets a new IP addres
 
 | Survives | Is lost |
 | --- | --- |
-| Configuration, audit log, sign-ins, keys, web certificates | Who is talking, each terminal's location or role (clients send it again), counters of failed sign-ins, the list of one-time codes already used, authenticator secrets not yet confirmed |
+| Configuration, audit log, sign-ins, keys, web certificates | Who is talking, each terminal's location or role (clients send it again), counters of failed sign-ins, the list of one-time codes already used, authenticator secrets not yet confirmed, a join code for a control node |
 
 ## Keys and certificates
 
 | Key or certificate | Kept in | Lasts | Used for |
 | --- | --- | --- | --- |
-| Control node key (Ed25519) | `control.key` | No end | Signs the change log, and is the key of the certificate authority |
+| Control node key (Ed25519) | `control.key` | No end | Signs the change log and the [passes](#how-pages-and-phones-move), and is the key of the certificate authority |
 | Cluster certificate authority (CA) | `ca.pem` | 20 years | Signs radio node certificates and the radio node port's certificate |
 | Radio node port certificate (Ed25519) | Memory only | 90 days. Replaced after 45 days and at each start | Shows radio nodes that this is their cluster |
 | Radio node key and certificate (Ed25519) | `node.json` on the node | 2 years, no renewal yet | Shows the control node which radio this is |
@@ -126,7 +126,7 @@ Nothing is saved before step 3 has succeeded. Then the cluster and its manager a
 
 The folder has mode 0700 and the files 0600. On a server installed with cloud-init it is `/var/lib/lfmconnect`, which the container sees as `/data`. Only one process can have the database open.
 
-The database has three parts, called buckets: `events` (the change log), `audit` (the audit log) and `sessions` (sign-ins).
+The database has six parts, called buckets: `events` (the change log), `audit` (the audit log), `sessions` (sign-ins), `cluster` (the key that signed the first change), `blocked` (users disabled only on this control node) and `ended` (sign-ins that have ended, which the other control nodes must also end).
 
 ### The change log
 
@@ -166,7 +166,7 @@ Users and talkgroups cannot be removed, and nothing can be renamed or moved to a
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, releases up to 0.9.0 do not know `setAuthenticator`, and releases up to 0.13.1 do not know passkeys and control nodes. Those also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, releases up to 0.9.0 do not know `setAuthenticator`, and releases up to 0.13.1 do not know passkeys and control nodes. Releases up to 0.9.0 also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -207,7 +207,7 @@ A passkey is a key pair in a phone, computer or security key (WebAuthn). The bro
 
 - **Who can have one.** Users with management rights add passkeys under **Management**, **Your passkeys**. The first one needs a one-time code too, and later ones a sign-in with a passkey.
 - **What it changes.** `POST /api/passkey/login` signs in with the passkey alone, because it asks for a PIN, a fingerprint or the like. After a user has a passkey, their management requests are accepted only from a sign-in that used one. The password and a one-time code still sign them in as a dispatcher.
-- **When it is required.** A cluster manager needs a passkey to add or remove control nodes. While there are several control nodes, managers cannot remove their last one.
+- **When it is required.** A cluster manager needs a passkey to add or remove control nodes. While there are several control nodes, cluster managers cannot remove their last one.
 - **The domain.** The passkeys belong to the first name in `LFM_DOMAINS` of the control node where the first one was made. They work on that name and on names below it. If the first control node is `lfmconnect.example.com`, call the second one `cn2.lfmconnect.example.com`. On a control node with an unrelated name, passkeys do not work.
 - **Checks.** The control node checks the challenge, the address of the page, that the user was verified, and the signature. A challenge works for 5 minutes. No attestation is asked for, so the make of the device is not known.
 - **All passkeys lost.** Stop the main control node, and run `lfm-control -reset-passkeys HANDLE` once with the same data folder and name. The user can then sign in to management with the password and a one-time code, and add new ones.
@@ -358,7 +358,7 @@ The control node sends the list to every radio node, which saves it in `node.jso
 
 ### Updating a cluster
 
-Update the other control nodes first and the main one last. A control node that does not know a new kind of change stops copying, says so on its management page, and keeps carrying traffic.
+Update the other control nodes first and the main one last. A control node that does not know a new kind of change stops copying and says so on its management page. Until it is updated, it has no connection to the others, and works as [in a break](#the-link-between-control-nodes).
 
 ## The live connection
 
