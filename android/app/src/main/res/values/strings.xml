@@ -84,6 +84,8 @@
     <string name="ptt_talk">Talk now</string>
     <string name="ptt_release">Release the button</string>
     <string name="ptt_listen_only">Listening only</string>
+    <string name="ptt_choose">Choose a talkgroup</string>
+    <string name="choose_help">Tap a talkgroup to talk in it.</string>
     <string name="ptt_no_link">Not connected</string>
 
     <string name="cut">Your transmission was cut off.</string>

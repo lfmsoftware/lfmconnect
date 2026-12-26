@@ -144,6 +144,9 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `setAuthenticator` | Saves the secret of the user's authenticator app. Refused if there is one already |
 | `reinvite` | Removes the password and the authenticator app's secret, and makes a new invitation |
 | `addTalkgroup` | Adds a talkgroup |
+| `renameTalkgroup` | Gives a talkgroup a new name. Its ID, users, radios and settings stay |
+| `removeTalkgroup` | Deletes a talkgroup for good, and every right that was given for it alone. Refused while a radio belongs to it |
+| `setMembership` | Removes a user from one talkgroup, or lets a removed user back, see [Rights](#rights) |
 | `setParrot` | Adds a parrot to a talkgroup or removes it. Refused outside the network type TEST |
 | `setTalkgroupLimit` | Sets a talkgroup's talk time limit, 10 to 180 seconds |
 | `setRadioLimit` | Sets a radio's own talk time limit, or removes it |
@@ -162,11 +165,11 @@ At each start the program checks every signature, number and hash. Changing, rem
 | `takeOver` | Makes another control node the main one. It holds the recovery key's signature |
 | `enrolRadio` | Ties a node to the key of its computer. The name dates from when each node had one radio |
 
-Users and talkgroups cannot be removed, and nothing can be renamed or moved to another talkgroup. The number (ID) of a removed node or radio is never used again.
+Users cannot be removed, only disabled. Only talkgroups can be renamed, and a radio cannot be moved to another talkgroup. The number (ID) of a removed talkgroup, node or radio is never used again.
 
 **Radios from older releases.** Up to release 0.2.0, a node had exactly one radio. When the program replays such an `addRadio`, it makes a node with the same ID and name for the radio. The radio has no interface card yet, so it cannot transmit until a manager chooses one.
 
-Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, releases up to 0.9.0 do not know `setAuthenticator`, and releases up to 0.13.1 do not know passkeys and control nodes. Releases up to 0.9.0 also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
+Releases 0.1.0 and 0.1.1 do not know `setAccess`, `setParrot` or the network type TEST. Once one of them is in the log, those releases cannot start with the database, so going back to them is not possible. In the same way, releases up to 0.2.0 do not know `addNode`, `removeNode`, `setInterface` and `removeRadio`, releases up to 0.3.0 do not know `setTalkgroupLimit` and `setRadioLimit`, releases up to 0.5.0 do not know `setDetails`, releases up to 0.9.0 do not know `setAuthenticator`, releases up to 0.13.1 do not know passkeys and control nodes, and releases up to 0.14.0 do not know `renameTalkgroup`, `removeTalkgroup` and `setMembership`. Releases up to 0.9.0 also ignore the rule that a user must use an authenticator app. **Back up the data folder before the update that brings them.**
 
 Each change is checked again at the moment it is saved, under a lock. A manager who has just lost the right cannot slip a change through.
 
@@ -261,6 +264,8 @@ The network types are RHA68, HAM and TEST. TEST is for testing nets, and is kept
 
 Every check for listening, talking and changing channel also needs the talkgroup's or radio's network type to be ticked for the user. A user without HAM cannot hear a HAM talkgroup, even with a right on the whole cluster.
 
+**Removed from one talkgroup.** A cluster manager can remove a user from a single talkgroup. Rights that were given for that talkgroup alone, or for a radio in it, are taken away. If the user still has a right there through the whole cluster or the network type, the talkgroup also goes on the user's list `notIn`. That list wins over every right, so the user keeps all the other talkgroups and gets new ones as before. **Change access** does not clear the list: the user gets back in when a manager chooses **Let back in**, or gives a right for that very talkgroup.
+
 The management page offers three ready-made sets, for the whole cluster or for one talkgroup:
 
 | Role | Rights |
@@ -270,6 +275,8 @@ The management page offers three ready-made sets, for the whole cluster or for o
 | Dispatcher | `listen`, `talk`, `channel` |
 
 A dispatcher who is limited to one talkgroup can change the channels of the radios in it. In release 0.1.0 this did not work: such a dispatcher could not change any channel.
+
+**Change access** can also leave an existing user with no talkgroups.
 
 A cluster manager can change these rights later, their own included. Management rights cannot be changed, only given to the founder.
 
@@ -372,6 +379,10 @@ A browser or phone opens a WebSocket at `/ws` after signing in. It carries JSON 
 Either side gives up after 5 seconds without a message. The client then connects again by itself.
 
 **Changed access means a new connection.** The audio sections are fixed when the connection starts. If the talkgroups that a user may hear or talk in change, or the user's RHA68 handle or callsign, the control node closes the connection and the client comes back a second or two later. If the user has lost a talkgroup or the right to talk in one, this happens at once. Otherwise the control node waits until nobody is talking in any of the user's talkgroups. In release 0.1.0 it did not wait, so adding a talkgroup could cut a turn.
+
+**A deleted talkgroup** ends its turn first, so that nobody goes on talking into it. Then its users connect again without it. A new name shows at once and does not cut a turn.
+
+**No talking until the user chooses again.** A user who loses the talkgroup they were connected to goes on hearing the others, but the page and the app switch the talk button off until the user chooses a talkgroup. Otherwise the next press would go to people the user did not choose. The page does this also when the user loses only the right to talk there, or one of several connected talkgroups. It is remembered over a reload or a restart of the app. The control node cannot check this, so every client must do it. Up to release 0.14.0, both connected the first remaining talkgroup by themselves.
 
 **Terminals.** Each connection is one dispatcher terminal in the talkgroup panels. The location or role is text that the user types. It is cut to 40 characters, kept only in memory and never written to the logs. LFMconnect does not read a device's position.
 
@@ -767,7 +778,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **The sticky talk button** is a choice kept in each browser, off at first. One press starts to talk and the next one stops. Every safety rule stays the same: the page still answers the ticks, and the talk time limit still ends the turn. A sticky call goes on while the user works in another window, but ends when the page is hidden. For 1 second after a cut the page ignores presses, so that somebody who meant to stop does not start again.
 - **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. The page always comes from the control node, so an installed app cannot keep an old copy. The service worker keeps only the page that is shown when the control node does not answer.
 - **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
-- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself, the location or role, and the language if the user has chosen one. Not the password.
+- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself or that the user must choose one, the location or role, and the language if the user has chosen one. Not the password.
 
 ## The Android app
 
@@ -961,6 +972,9 @@ Clients use the first group. The management page uses the second. Bodies are JSO
 | `GET /ws` | Signed in, or with a ticket | The live connection |
 | `GET /api/admin` | Either manager | Everything that the management page shows. Users, sign-ins and the audit log only for a cluster manager |
 | `POST /api/admin/talkgroups` | Cluster manager | Adds a talkgroup |
+| `POST /api/admin/talkgroups/rename` | Cluster manager | Renames a talkgroup |
+| `POST /api/admin/talkgroups/remove` | Cluster manager | Deletes a talkgroup without radios |
+| `POST /api/admin/talkgroups/member` | Cluster manager | Removes a user from one talkgroup, or lets them back |
 | `POST /api/admin/talkgroups/parrot` | Cluster manager | Adds or removes a talkgroup's parrot |
 | `POST /api/admin/talkgroups/limit` | Cluster manager | Sets a talkgroup's talk time limit |
 | `POST /api/admin/radios/limit` | Radio node manager | Sets a radio's own talk time limit |
@@ -1158,7 +1172,8 @@ These things do not exist in this version. The concept plan describes the intend
 | Passkeys in the Android app, and for users without management rights | They sign in with a password, and a one-time code if they use one |
 | A passkey's signature on every change | It is needed for control nodes only. The main control node signs the other changes, so it must be trusted |
 | More than one manager | If the only manager loses all passkeys, the phone and the saved authenticator key, nobody can manage the cluster |
-| Changing management rights, renaming, and removing users or talkgroups | A user can be disabled, and their other rights changed. Radio nodes and radios can be removed |
+| Changing management rights, removing users, and renaming users, radios or radio nodes | A user can be disabled, and their other rights changed. Talkgroups can be renamed and deleted, and radio nodes and radios can be removed |
+| Moving a radio to another talkgroup | Remove the radio and add it again |
 | Renewing a radio node's certificate | After 2 years the node must be enrolled again |
 | Updating radio nodes that were not installed from an image | Install the new package by hand |
 | A test of the ESP32-S3 radio node on a real board | It has run only in an emulator, with a simulated radio. Use it on the workbench only, with a dummy load |

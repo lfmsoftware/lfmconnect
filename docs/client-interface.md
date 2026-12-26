@@ -248,3 +248,6 @@ Rules that every client must follow:
 - If no tick has arrived for 1.5 seconds, stop talking and show that the
   connection has a problem.
 - Never show the user as talking without `mine: true`.
+- When the user loses the talkgroup they talk in, because it was deleted or their
+  access changed, never choose another one for them. Keep playing the others, and
+  do not talk until the user has chosen a talkgroup.

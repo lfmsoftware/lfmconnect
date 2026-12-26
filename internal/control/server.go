@@ -270,6 +270,14 @@ func (s *Server) syncHub() {
 	// A talkgroup has one parrot in the whole cluster: the main control node's.
 	// The others have one of their own while they are alone.
 	parrotHere := s.store.IsMain() || !s.linked()
+	exists := func(id string) bool { _, ok := st.Talkgroups[id]; return ok }
+	for id, p := range s.parrots {
+		if !exists(id) {
+			p.leave()
+			delete(s.parrots, id)
+		}
+	}
+	s.hub.KeepTalkgroups(exists)
 	for _, tg := range st.Talkgroups {
 		if err := s.hub.SetTalkgroup(tg.ID, tg.Network, time.Duration(st.TalkLimit(tg.ID))*time.Second); err != nil {
 			s.log.Error("could not set up a talkgroup", "talkgroup", tg.Name, "error", err)

@@ -81,7 +81,10 @@ type User struct {
 	Passkeys []Passkey `json:"passkeys,omitempty"`
 	Networks []string  `json:"networks"`
 	Grants   []Grant   `json:"grants"`
-	Disabled bool      `json:"disabled,omitempty"`
+	// NotIn lists talkgroups that the user has been removed from. It wins over
+	// every grant, so a right on all talkgroups does not bring the user back.
+	NotIn    []string `json:"notIn,omitempty"`
+	Disabled bool     `json:"disabled,omitempty"`
 	// RequireAuthenticator is set when a manager has decided that the user must
 	// use an authenticator app. Users with management rights always must.
 	RequireAuthenticator bool `json:"requireAuthenticator,omitempty"`
@@ -177,16 +180,44 @@ func NewState() *State {
 }
 
 // Can reports whether the user holds the right on a talkgroup. It covers
-// grants on the talkgroup, its network type and the cluster.
+// grants on the talkgroup, its network type and the cluster, but never a
+// talkgroup that the user has been removed from.
 func (s *State) Can(userID string, r Right, talkgroup string) bool {
 	tg, ok := s.Talkgroups[talkgroup]
-	return ok && s.holds(userID, r, tg.Network, scopeTalkgroup+tg.ID)
+	return ok && s.holds(userID, r, tg.Network, tg.ID, scopeTalkgroup+tg.ID)
 }
 
 // CanRadio is like Can, for a radio. Grants on the radio's talkgroup count too.
 func (s *State) CanRadio(userID string, r Right, radio string) bool {
 	rd, ok := s.Radios[radio]
-	return ok && (s.holds(userID, r, rd.Network, scopeRadio+rd.ID) || s.Can(userID, r, rd.Talkgroup))
+	return ok && (s.holds(userID, r, rd.Network, rd.Talkgroup, scopeRadio+rd.ID) || s.Can(userID, r, rd.Talkgroup))
+}
+
+// Member tells what a user may do in a talkgroup. A user who has been removed
+// from it, or is disabled, has these rights again when that ends.
+type Member struct {
+	User    string  `json:"user"`
+	Rights  []Right `json:"rights"`
+	Removed bool    `json:"removed,omitempty"`
+}
+
+// TalkgroupUsers lists the users of a talkgroup by their handles, and those who have
+// been removed from it but would otherwise have a right there.
+func (s *State) TalkgroupUsers(talkgroup string) []Member {
+	tg, list := s.Talkgroups[talkgroup], []Member{}
+	for _, u := range s.Users {
+		m := Member{User: u.ID, Removed: slices.Contains(u.NotIn, tg.ID)}
+		for _, r := range []Right{RightListen, RightTalk, RightChannel} {
+			if u.granted(r, tg.Network, scopeTalkgroup+tg.ID) {
+				m.Rights = append(m.Rights, r)
+			}
+		}
+		if len(m.Rights) > 0 {
+			list = append(list, m)
+		}
+	}
+	slices.SortFunc(list, func(a, b Member) int { return strings.Compare(s.Users[a.User].Handle, s.Users[b.User].Handle) })
+	return list
 }
 
 // TalkLimit returns the longest turn of a user in a talkgroup, in seconds. The
@@ -201,12 +232,14 @@ func (s *State) TalkLimit(talkgroup string) int {
 	return limit
 }
 
-func (s *State) holds(userID string, r Right, network, scope string) bool {
+func (s *State) holds(userID string, r Right, network, talkgroup, scope string) bool {
 	u, ok := s.Users[userID]
-	if !ok || u.Disabled || !slices.Contains(u.Networks, network) {
-		return false
-	}
-	return slices.ContainsFunc(u.Grants, func(g Grant) bool {
+	return ok && !u.Disabled && !slices.Contains(u.NotIn, talkgroup) && u.granted(r, network, scope)
+}
+
+// granted looks only at the user's network types and grants.
+func (u User) granted(r Right, network, scope string) bool {
+	return slices.Contains(u.Networks, network) && slices.ContainsFunc(u.Grants, func(g Grant) bool {
 		return g.Right == r && (g.Scope == ScopeCluster || g.Scope == scopeNetwork+network || g.Scope == scope)
 	})
 }
@@ -270,6 +303,10 @@ type Change struct {
 	SetTalkgroupLimit *TalkLimit `json:"setTalkgroupLimit,omitempty"`
 	SetRadioLimit     *TalkLimit `json:"setRadioLimit,omitempty"`
 	SetDetails        *Details   `json:"setDetails,omitempty"`
+
+	RenameTalkgroup *Rename     `json:"renameTalkgroup,omitempty"`
+	RemoveTalkgroup *Remove     `json:"removeTalkgroup,omitempty"`
+	SetMembership   *Membership `json:"setMembership,omitempty"`
 
 	SetAuthenticator *Authenticator `json:"setAuthenticator,omitempty"`
 	AddPasskey       *NewPasskey    `json:"addPasskey,omitempty"`
@@ -372,7 +409,20 @@ type Details struct {
 	Details radio.Details `json:"details"`
 }
 
-// Remove names the node or radio to remove. IDs are never used again.
+// Rename gives a talkgroup a new name.
+type Rename struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Membership removes a user from one talkgroup, or lets a removed user back.
+type Membership struct {
+	User      string `json:"user"`
+	Talkgroup string `json:"talkgroup"`
+	Member    bool   `json:"member"`
+}
+
+// Remove names the talkgroup, node or radio to remove. IDs are never used again.
 type Remove struct {
 	ID string `json:"id"`
 }
@@ -454,6 +504,20 @@ func (s *State) apply(c Change) (*State, error) {
 			return nil, err
 		}
 		n.Talkgroups[t.ID] = t
+	case c.RenameTalkgroup != nil:
+		t, ok := n.Talkgroups[c.RenameTalkgroup.ID]
+		if !ok {
+			return nil, errors.New("no such talkgroup")
+		}
+		if strings.TrimSpace(c.RenameTalkgroup.Name) == "" {
+			return nil, errors.New("the talkgroup needs a name")
+		}
+		t.Name = c.RenameTalkgroup.Name
+		n.Talkgroups[t.ID] = t
+	case c.RemoveTalkgroup != nil:
+		return n, n.removeTalkgroup(c.RemoveTalkgroup.ID)
+	case c.SetMembership != nil:
+		return n, n.setMembership(*c.SetMembership)
 	case c.SetTalkgroupLimit != nil:
 		t, ok := n.Talkgroups[c.SetTalkgroupLimit.ID]
 		if !ok {
@@ -600,6 +664,8 @@ func (s *State) setAccess(a Access) error {
 			return err
 		}
 		grants = append(grants, g)
+		// Choosing this very talkgroup lets the user back into it.
+		u.NotIn = slices.DeleteFunc(slices.Clone(u.NotIn), func(id string) bool { return g.Scope == scopeTalkgroup+id })
 	}
 	u.Grants = grants
 	if err := u.Validate(); err != nil {
@@ -656,6 +722,71 @@ func (s *State) addTalkgroup(t Talkgroup) error {
 		return err
 	}
 	s.Talkgroups[t.ID] = t
+	return nil
+}
+
+// removeTalkgroup also takes away every right that was given for it alone.
+func (s *State) removeTalkgroup(id string) error {
+	if _, ok := s.Talkgroups[id]; !ok {
+		return errors.New("no such talkgroup")
+	}
+	for _, r := range s.Radios {
+		if r.Talkgroup == id {
+			return errors.New("remove the radios of this talkgroup first")
+		}
+	}
+	delete(s.Talkgroups, id)
+	s.removeGrants(scopeTalkgroup + id)
+	for _, u := range s.Users {
+		if slices.Contains(u.NotIn, id) {
+			u.NotIn = slices.DeleteFunc(slices.Clone(u.NotIn), func(x string) bool { return x == id })
+			s.Users[u.ID] = u
+		}
+	}
+	return nil
+}
+
+func (s *State) setMembership(m Membership) error {
+	u, ok := s.Users[m.User]
+	if !ok {
+		return errors.New("no such user")
+	}
+	tg, ok := s.Talkgroups[m.Talkgroup]
+	if !ok {
+		return errors.New("no such talkgroup")
+	}
+	removed := slices.Contains(u.NotIn, tg.ID)
+	if m.Member {
+		if !removed {
+			return errors.New("the user has not been removed from this talkgroup")
+		}
+		u.NotIn = slices.DeleteFunc(slices.Clone(u.NotIn), func(id string) bool { return id == tg.ID })
+		s.Users[u.ID] = u
+		return nil
+	}
+	if removed {
+		return errors.New("the user has already been removed from this talkgroup")
+	}
+	// Rights for this talkgroup alone go away. Wider ones stay, and NotIn makes
+	// an exception to them.
+	own := func(g Grant) bool {
+		if id, ok := strings.CutPrefix(g.Scope, scopeRadio); ok {
+			return s.Radios[id].Talkgroup == tg.ID
+		}
+		return g.Scope == scopeTalkgroup+tg.ID
+	}
+	had := slices.ContainsFunc(u.Grants, own)
+	u.Grants = slices.DeleteFunc(slices.Clone(u.Grants), own)
+	wider := slices.ContainsFunc([]Right{RightListen, RightTalk, RightChannel}, func(r Right) bool {
+		return u.granted(r, tg.Network, scopeTalkgroup+tg.ID)
+	})
+	if !had && !wider {
+		return errors.New("the user has no access to this talkgroup")
+	}
+	if wider {
+		u.NotIn = append(slices.Clone(u.NotIn), tg.ID)
+	}
+	s.Users[u.ID] = u
 	return nil
 }
 
@@ -722,7 +853,12 @@ func (s *State) checkInterface(r Radio) error {
 
 func (s *State) removeRadio(id string) {
 	delete(s.Radios, id)
-	gone := func(g Grant) bool { return g.Scope == scopeRadio+id }
+	s.removeGrants(scopeRadio + id)
+}
+
+// removeGrants takes away every right that was given at one place.
+func (s *State) removeGrants(scope string) {
+	gone := func(g Grant) bool { return g.Scope == scope }
 	for _, u := range s.Users {
 		if slices.ContainsFunc(u.Grants, gone) {
 			u.Grants = slices.DeleteFunc(slices.Clone(u.Grants), gone)

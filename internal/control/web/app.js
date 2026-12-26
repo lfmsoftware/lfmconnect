@@ -27,6 +27,10 @@ let silentAt = 0; // when the control node last said anything on this connection
 // The connected talkgroups, which get the user's voice. After a reload it is
 // never more than one, so that nobody talks to several without choosing them.
 const selected = new Set([localStorage.getItem('selected')].filter(Boolean));
+// Someone who loses a connected talkgroup cannot talk until they choose one
+// again. Otherwise the next press would go to people they did not choose. An
+// empty text is kept for this, so that a reload does not end it.
+let mustChoose = localStorage.getItem('selected') === '';
 const tiles = new Map();
 
 // ---- Connection ----
@@ -276,7 +280,7 @@ function press(id) {
   if (pressed?.sticky) { release(); return; }
   // Somebody who meant to stop just as the time ran out must not start again.
   if ($('sticky').checked && performance.now() - endedAt < 1000) return;
-  if (pressed || !state || !micReady() || !tickAt) return;
+  if (pressed || !state || !micReady() || !tickAt || mustChoose) return;
   if (id && !selected.has(id)) selectOnly(id);
   const ids = state.talkgroups.filter((t) => t.canTalk && selected.has(t.id)).map((t) => t.id);
   if (!ids.length) return;
@@ -350,6 +354,7 @@ function selectOnly(id) {
   if (pressed || !state?.talkgroups.find((t) => t.id === id)?.canTalk) return;
   selected.clear();
   selected.add(id);
+  mustChoose = false;
   localStorage.setItem('selected', id);
   render();
 }
@@ -357,6 +362,7 @@ function selectOnly(id) {
 // toggle connects one more talkgroup or takes it away. One always stays.
 function toggle(id) {
   if (pressed || !state?.talkgroups.find((t) => t.id === id)?.canTalk) return;
+  if (mustChoose) { selectOnly(id); return; }
   if (!selected.has(id)) selected.add(id);
   else if (selected.size > 1) selected.delete(id);
   render();
@@ -507,11 +513,18 @@ function render() {
   const ids = new Set(state.talkgroups.map((t) => t.id));
   for (const [id, t] of tiles) if (!ids.has(id)) { t.root.remove(); tiles.delete(id); removePlayer(id); }
   const open = state.talkgroups.filter((t) => t.canTalk);
-  for (const id of selected) if (!open.some((t) => t.id === id)) selected.delete(id);
-  if (!selected.size && open.length) selected.add(open[0].id);
+  if ([...selected].some((id) => !open.some((t) => t.id === id))) {
+    selected.clear();
+    mustChoose = true;
+    localStorage.setItem('selected', '');
+  }
+  if (!selected.size && !mustChoose && open.length) {
+    selected.add(open[0].id);
+    localStorage.setItem('selected', open[0].id);
+  }
   const connected = open.filter((t) => selected.has(t.id));
-  $('connected').hidden = connected.length < 2;
-  $('connected').textContent = T`Connected to ${connected.length} talkgroups: ${connected.map((t) => `${t.name} (${t.network})`).join(', ')}. All of them hear you, but they do not hear each other. You hear nothing while you talk.`;
+  $('connected').hidden = mustChoose ? !open.length : connected.length < 2;
+  $('connected').textContent = mustChoose ? T('You can no longer talk in the talkgroup that you were connected to. You still hear the talkgroups below. To talk again, choose Connect on one of them.') : T`Connected to ${connected.length} talkgroups: ${connected.map((t) => `${t.name} (${t.network})`).join(', ')}. All of them hear you, but they do not hear each other. You hear nothing while you talk.`;
 
   for (const tg of state.talkgroups) {
     let t = tiles.get(tg.id);
@@ -537,7 +550,7 @@ function render() {
     t.root.className = `tile ${kind}${selected.has(tg.id) ? ' selected' : ''}`;
     t.status.textContent = text;
     t.ptt.hidden = !tg.canTalk;
-    t.ptt.disabled = !micReady();
+    t.ptt.disabled = !micReady() || mustChoose;
     const several = connected.length > 1 && selected.has(tg.id);
     const sticky = $('sticky').checked;
     t.ptt.textContent = pressed?.sticky ? T('Press to stop talking') : tg.mine ? T('Release to listen')

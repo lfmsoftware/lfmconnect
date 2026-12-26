@@ -105,16 +105,26 @@ function draw(d) {
   }
 
   if (d.clusterManager) {
-    parts.push(el('h3', {}, T('Talkgroups')), table([T('Name'), T('Network'), T('Talk time limit'), T('Parrot')], d.talkgroups.map((t) => {
+    parts.push(el('h3', {}, T('Talkgroups')), table([T('Name'), T('Network'), T('Talk time limit'), T('Parrot'), ''], d.talkgroups.map((t) => {
       const limit = limitSelect(T`Talk time limit of ${t.name}`, t.talkLimit || 60, '',
         (seconds) => api('POST', '/api/admin/talkgroups/limit', { talkgroup: t.id, seconds }));
-      if (t.network !== 'TEST') return [t.name, t.network, limit, ''];
+      const rename = el('button', { type: 'button', ariaLabel: T`Rename ${t.name}` }, T('Rename'));
+      rename.addEventListener('click', () => { say(''); result(renameForm(t)); });
+      const members = el('button', { type: 'button', ariaLabel: T`Users of ${t.name}` }, T('Users'));
+      members.dataset.anywhere = '1';
+      members.addEventListener('click', () => { say(''); showMembers(d, t.id); });
+      const actions = el('div', { className: 'buttons' }, members, rename, sure(T('Delete'), T`Delete ${t.name} for good?`, async () => {
+        await api('POST', '/api/admin/talkgroups/remove', { talkgroup: t.id });
+        $('result').hidden = true;
+        await showAdmin();
+      }));
+      if (t.network !== 'TEST') return [t.name, t.network, limit, '', actions];
       const button = el('button', { type: 'button', ariaLabel: t.parrot ? T`Remove the parrot of ${t.name}` : T`Add a parrot to ${t.name}` }, t.parrot ? T('Remove') : T('Add'));
       button.addEventListener('click', () => run(async () => {
         await api('POST', '/api/admin/talkgroups/parrot', { talkgroup: t.id, on: !t.parrot });
         await showAdmin();
       }));
-      return [t.name, t.network, limit, button];
+      return [t.name, t.network, limit, button, actions];
     })), el('p', { className: 'dim' }, T('The talk time limit ends a dispatcher’s call, and mutes a radio that receives for longer until its channel clears. A radio in the talkgroup can have a shorter limit of its own; the smallest one counts.')),
     el('p', { className: 'dim' }, T('A parrot repeats what was said, up to 30 seconds, for testing sound. Only TEST talkgroups can have one.')));
     const tgForm = el('form', { className: 'card' }, el('h2', {}, T('Add a talkgroup')),
@@ -172,6 +182,44 @@ function draw(d) {
     for (const f of body.querySelectorAll('form')) f.remove();
     for (const e of body.querySelectorAll('button, select, input')) if (!e.dataset.anywhere) e.disabled = true;
   }
+}
+
+function renameForm(t) {
+  const cancel = el('button', { type: 'button', onclick: () => { $('result').hidden = true; } }, T('Cancel'));
+  const form = el('form', {}, el('h2', {}, T`Rename ${t.name}`),
+    field(T('New name'), { name: 'name', required: true, value: t.name }),
+    el('p', { className: 'dim' }, T('Users, radios and settings stay as they are.')),
+    el('div', { className: 'buttons' }, el('button', { className: 'primary' }, T('Save')), cancel));
+  onSubmit(form, async (v) => {
+    await api('POST', '/api/admin/talkgroups/rename', { talkgroup: t.id, name: v.name });
+    $('result').hidden = true;
+    await showAdmin();
+  });
+  return form;
+}
+
+// showMembers lists the users of a talkgroup, to remove them one by one.
+function showMembers(d, id) {
+  const t = d.talkgroups.find((x) => x.id === id);
+  const change = (m, member) => async () => {
+    await api('POST', '/api/admin/talkgroups/member', { user: m.user, talkgroup: id, member });
+    const fresh = await api('GET', '/api/admin');
+    draw(fresh);
+    showMembers(fresh, id);
+  };
+  const rows = (t.members ?? []).map((m) => {
+    const u = d.users.find((x) => x.id === m.user);
+    const button = m.removed ? sure(T('Let back in'), '', change(m, true)) : sure(T('Remove'), T`Remove ${u.handle} from ${t.name}?`, change(m, false));
+    button.ariaLabel = m.removed ? T`Let ${u.handle} back into ${t.name}` : T`Remove ${u.handle} from ${t.name}?`;
+    button.disabled = !d.canChange;
+    const may = m.removed ? T('Removed') : m.rights.includes('channel') ? T('Listens, talks and changes channels')
+      : m.rights.includes('talk') ? T('Listens and talks') : T('Listens only');
+    return [u.handle, u.name, u.disabled ? `${may} · ${T('Disabled')}` : may, button];
+  });
+  result(el('h2', {}, T`Users of ${t.name}`),
+    rows.length ? table([T('Handle'), T('Name'), T('Access'), ''], rows) : el('p', {}, T('No user has access to this talkgroup.')),
+    el('p', { className: 'dim' }, T('Removing works at once, even during a call, and concerns only this talkgroup. To give access, choose Change access in the Users table.')),
+    el('button', { type: 'button', onclick: () => { $('result').hidden = true; } }, T('Close')));
 }
 
 // notMain explains what can be done on a control node that is not the main one.
@@ -495,6 +543,7 @@ function accessFields(d, u = { networks: [], grants: [] }) {
   const grants = u.grants.filter((g) => ['listen', 'talk', 'channel'].includes(g.right));
   const can = (right) => grants.some((g) => g.right === right);
   const role = can('channel') ? 'dispatcher' : can('listen') && !can('talk') ? 'listener' : 'operator';
+  const notIn = d.talkgroups.filter((t) => u.notIn?.includes(t.id)).map((t) => t.name);
   const select = (name, value, options) => {
     const s = el('select', { name }, ...options);
     if (options.some((o) => o.value === value)) s.value = value;
@@ -510,9 +559,11 @@ function accessFields(d, u = { networks: [], grants: [] }) {
       option(T('Operator: listen and talk'), 'operator'),
       option(T('Dispatcher: also change channels'), 'dispatcher'),
       option(T('Listener: listen only'), 'listener')])),
-    el('label', {}, T('Where'), ' ', select('scope', grants[0]?.scope, [
+    el('label', {}, T('Where'), ' ', select('scope', u.id && !grants.length ? 'none' : grants[0]?.scope, [
       option(T('All talkgroups of the chosen network types'), 'cluster'),
-      ...d.talkgroups.map((t) => option(T`Only ${t.name} (${t.network})`, `talkgroup:${t.id}`))])),
+      ...d.talkgroups.map((t) => option(T`Only ${t.name} (${t.network})`, `talkgroup:${t.id}`)),
+      ...(u.id ? [option(T('No talkgroups'), 'none')] : [])])),
+    notIn.length ? el('p', { className: 'dim' }, T`Removed from ${notIn.join(', ')}. This stays so with all talkgroups. To let the user back in, choose Users in the Talkgroups table.`) : null,
     ...authenticatorField(u),
   ];
 }
