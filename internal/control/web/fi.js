@@ -144,6 +144,7 @@ export const fi = {
   "Hold to talk to {1} talkgroups": "Pidä pohjassa ja puhu, puheryhmiä {1}",
   "Press to talk": "Paina ja puhu",
   "Hold to talk": "Pidä pohjassa ja puhu",
+  "You can no longer talk in the talkgroup that you were connected to. You still hear the talkgroups below. To talk again, choose Connect on one of them.": "Et voi enää puhua puheryhmässä, johon olit yhdistettynä. Kuulet yhä alla olevat puheryhmät. Kun haluat taas puhua, valitse jossakin niistä Yhdistä.",
   "CONNECTED": "YHDISTETTY",
   "Connect": "Yhdistä",
   "Channel of {1}": "Kanava: {1}",

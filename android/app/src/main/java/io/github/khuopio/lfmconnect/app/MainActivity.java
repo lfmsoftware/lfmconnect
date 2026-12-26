@@ -371,9 +371,13 @@ public final class MainActivity extends Activity implements ServiceConnection {
     private void select(String id) {
         // Choosing another talkgroup must not move a turn that is under way.
         if (service == null || service.talk != Talk.IDLE) return;
+        keepSelected(id);
+        render();
+    }
+
+    private void keepSelected(String id) {
         selected = id;
         service.settings().edit().putString("selected", id).apply();
-        render();
     }
 
     // ---- Showing ----
@@ -407,10 +411,16 @@ public final class MainActivity extends Activity implements ServiceConnection {
                 place.isEmpty() ? getString(R.string.place_unset) : getString(R.string.place_set, place));
 
         JSONArray groups = service.state.optJSONArray("talkgroups");
+        boolean arrived = groups != null;
         if (groups == null) groups = new JSONArray(); // nothing has arrived yet
         else if (groups.length() == 0) setMessage(findViewById(R.id.message), getString(R.string.empty));
-        if (groups.length() > 0 && talkgroup(selected) == null) {
-            selected = groups.optJSONObject(0).optString("id");
+        if (!service.settings().contains("selected")) {
+            // The first time, one talkgroup is ready for talking.
+            if (groups.length() > 0) keepSelected(groups.optJSONObject(0).optString("id"));
+        } else if (arrived && !selected.isEmpty() && talkgroup(selected) == null) {
+            // It was deleted, or the user was removed from it. The next press must
+            // not go to people the user did not choose, so the user chooses again.
+            keepSelected("");
         }
         renderCards(groups);
         renderButton();
@@ -438,7 +448,8 @@ public final class MainActivity extends Activity implements ServiceConnection {
 
     private void renderButton() {
         JSONObject tg = talkgroup(selected);
-        setText(findViewById(R.id.target), tg == null ? "" : tg.optString("name"));
+        boolean choose = selected.isEmpty() && !cards.isEmpty();
+        setText(findViewById(R.id.target), choose ? getString(R.string.choose_help) : tg == null ? "" : tg.optString("name"));
         boolean usable = service.link == Phone.LinkConnected && canTalk(selected);
         int text = service.sticky() ? R.string.ptt_press : R.string.ptt_hold;
         String more = "";
@@ -461,7 +472,8 @@ public final class MainActivity extends Activity implements ServiceConnection {
                 break;
             default:
                 if (usable) break;
-                text = service.link == Phone.LinkConnected ? R.string.ptt_listen_only : R.string.ptt_no_link;
+                text = service.link != Phone.LinkConnected ? R.string.ptt_no_link
+                        : choose ? R.string.ptt_choose : R.string.ptt_listen_only;
                 color = R.color.disabled;
         }
         SpannableString label = new SpannableString(getString(text) + more);

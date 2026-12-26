@@ -382,6 +382,8 @@ Either side gives up after 5 seconds without a message. The client then connects
 
 **A deleted talkgroup** ends its turn first, so that nobody goes on talking into it. Then its users connect again without it. A new name shows at once and does not cut a turn.
 
+**No talking until the user chooses again.** A user who loses the talkgroup they were connected to goes on hearing the others, but the page and the app switch the talk button off until the user chooses a talkgroup. Otherwise the next press would go to people the user did not choose. The page does this also when the user loses only the right to talk there, or one of several connected talkgroups. It is remembered over a reload or a restart of the app. The control node cannot check this, so every client must do it. Up to release 0.14.0, both connected the first remaining talkgroup by themselves.
+
 **Terminals.** Each connection is one dispatcher terminal in the talkgroup panels. The location or role is text that the user types. It is cut to 40 characters, kept only in memory and never written to the logs. LFMconnect does not read a device's position.
 
 ## Talking
@@ -776,7 +778,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 - **The sticky talk button** is a choice kept in each browser, off at first. One press starts to talk and the next one stops. Every safety rule stays the same: the page still answers the ticks, and the talk time limit still ends the turn. A sticky call goes on while the user works in another window, but ends when the page is hidden. For 1 second after a cut the page ignores presses, so that somebody who meant to stop does not start again.
 - **It can be installed as an app.** `app.webmanifest` gives the name, the icons and a window of its own. The page always comes from the control node, so an installed app cannot keep an old copy. The service worker keeps only the page that is shown when the control node does not answer.
 - **After an update of the control node**, an open page sees another version in the state than when it first connected. It then offers to reload. It does not reload by itself, because the sound stops until the user starts it again.
-- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself, the location or role, and the language if the user has chosen one. Not the password.
+- **Kept in the browser:** chosen microphone and speaker, levels, volumes, the sticky talk button, the talkgroup connected last by itself or that the user must choose one, the location or role, and the language if the user has chosen one. Not the password.
 
 ## The Android app
 

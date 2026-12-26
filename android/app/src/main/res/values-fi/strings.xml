@@ -78,6 +78,8 @@
     <string name="ptt_talk">Puhu nyt</string>
     <string name="ptt_release">Vapauta painike</string>
     <string name="ptt_listen_only">Vain kuuntelu</string>
+    <string name="ptt_choose">Valitse puheryhmä</string>
+    <string name="choose_help">Napauta puheryhmää, jossa haluat puhua.</string>
     <string name="ptt_no_link">Ei yhteyttä</string>
 
     <string name="cut">Lähetyksesi katkaistiin.</string>
