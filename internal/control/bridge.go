@@ -111,12 +111,23 @@ func origin(member string) (node, local string) {
 	return "", member
 }
 
-// joinTalkgroups makes the link a member of every talkgroup.
+// joinTalkgroups makes the link a member of every talkgroup, and forgets those
+// that have been deleted.
 func (l *controlLink) joinTalkgroups(st *store.State) {
 	l.joinMu.Lock()
 	defer l.joinMu.Unlock()
 	if l.gone {
 		return
+	}
+	for id := range l.joined {
+		if _, ok := st.Talkgroups[id]; !ok {
+			delete(l.joined, id)
+			l.mu.Lock()
+			delete(l.floors, id)
+			delete(l.claims, id)
+			delete(l.remote, id)
+			l.mu.Unlock()
+		}
 	}
 	for _, tg := range st.Talkgroups {
 		if l.joined[tg.ID] {

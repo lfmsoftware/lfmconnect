@@ -363,7 +363,7 @@ func (b *browser) startMedia(ctx context.Context) (offer string, err error) {
 			return "", err
 		}
 		go discardRTCP(tr.Sender())
-		b.tracks[tg] = &outTrack{track: t, start: time.Now()}
+		b.tracks[tg] = &outTrack{name: b.s.talkgroupName(tg), track: t, start: time.Now()}
 	}
 	b.pc.OnTrack(func(t *webrtc.TrackRemote, _ *webrtc.RTPReceiver) { b.readMic(t) })
 	desc, err := b.pc.CreateOffer(nil)
@@ -417,6 +417,7 @@ func (b *browser) turns() map[string]uint64 {
 
 // outTrack sends one talkgroup's audio to a browser.
 type outTrack struct {
+	name  string // the talkgroup's, for the log if it is deleted during a turn
 	track *webrtc.TrackLocalStaticRTP
 	start time.Time
 	spurt uint64
@@ -460,7 +461,7 @@ func (b *browser) FloorChanged(talkgroup string, f core.Floor) {
 		// Someone with priority took over, or the time ran out. The user must
 		// press again to talk.
 		b.ranOut[talkgroup] = before.Spurt == spurt && time.Since(before.Since) >= before.Limit
-		b.s.audit(b.user.ID, "stopped talking", b.s.talkgroupName(talkgroup))
+		b.s.audit(b.user.ID, "stopped talking", b.talkgroupName(talkgroup))
 		delete(b.talking, talkgroup)
 	}
 	b.renewIfQuiet()
@@ -747,7 +748,7 @@ func (b *browser) stopTalking(why string) {
 	b.mu.Unlock()
 	for tg := range turns {
 		b.s.hub.Release(tg, b.id)
-		detail := b.s.talkgroupName(tg)
+		detail := b.talkgroupName(tg)
 		if why != "" {
 			detail += ": " + why
 		}
@@ -765,6 +766,15 @@ func (b *browser) changeChannel(ctx context.Context, c channelRequest) error {
 	}
 	b.s.audit(b.user.ID, "changed channel", fmt.Sprintf("%s to %d", st.Radios[c.Radio].Name, c.Channel))
 	return nil
+}
+
+// talkgroupName also knows a talkgroup that was deleted after b connected.
+func (b *browser) talkgroupName(id string) string {
+	name := b.s.talkgroupName(id)
+	if o := b.tracks[id]; name == "" && o != nil {
+		name = o.name
+	}
+	return name
 }
 
 func (s *Server) talkgroupName(id string) string { return s.store.State().Talkgroups[id].Name }

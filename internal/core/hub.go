@@ -146,6 +146,22 @@ func (h *Hub) SetTalkgroup(id, network string, limit time.Duration) error {
 	return nil
 }
 
+// KeepTalkgroups removes every talkgroup for which keep is false, and ends the
+// turn in it.
+func (h *Hub) KeepTalkgroups(keep func(id string) bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for id, g := range h.groups {
+		if keep(id) {
+			continue
+		}
+		if g.floor.Spurt != 0 {
+			h.setFloor(id, g, Floor{})
+		}
+		delete(h.groups, id)
+	}
+}
+
 // Join adds a member, or replaces the member with the same ID.
 func (h *Hub) Join(talkgroup string, m Member) error {
 	h.mu.Lock()

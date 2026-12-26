@@ -41,6 +41,9 @@ func (s *Server) adminRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/admin/talkgroups", s.needs(cluster, s.addTalkgroup))
 	mux.HandleFunc("POST /api/admin/talkgroups/parrot", s.needs(cluster, s.setParrot))
 	mux.HandleFunc("POST /api/admin/talkgroups/limit", s.needs(cluster, s.setTalkgroupLimit))
+	mux.HandleFunc("POST /api/admin/talkgroups/rename", s.needs(cluster, s.renameTalkgroup))
+	mux.HandleFunc("POST /api/admin/talkgroups/remove", s.needs(cluster, s.removeTalkgroup))
+	mux.HandleFunc("POST /api/admin/talkgroups/member", s.needs(cluster, s.setMembership))
 	mux.HandleFunc("POST /api/admin/users/access", s.needs(cluster, s.setAccess))
 	mux.HandleFunc("POST /api/admin/users", s.needs(cluster, s.addUser))
 	mux.HandleFunc("POST /api/admin/users/disable", s.needs(cluster, s.disableUser))
@@ -107,6 +110,12 @@ func (s *Server) newUserID() string {
 	return strings.Join([]string{h[:8], h[8:12], h[12:16], h[16:20], h[20:]}, "-") + "@" + s.cfg.Name
 }
 
+type adminTalkgroup struct {
+	store.Talkgroup
+	// Members is only for cluster managers.
+	Members []store.Member `json:"members,omitempty"`
+}
+
 type adminUser struct {
 	ID       string        `json:"id"`
 	Name     string        `json:"name"`
@@ -117,6 +126,7 @@ type adminUser struct {
 	RHA68    string        `json:"rha68Handle"`
 	Networks []string      `json:"networks"`
 	Grants   []store.Grant `json:"grants"`
+	NotIn    []string      `json:"notIn"`
 	Disabled bool          `json:"disabled"`
 	Invited  bool          `json:"invited"`
 	Self     bool          `json:"self"`
@@ -232,7 +242,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		ClusterManager bool               `json:"clusterManager"`
 		RadioManager   bool               `json:"radioManager"`
 		Networks       []string           `json:"networks"`
-		Talkgroups     []store.Talkgroup  `json:"talkgroups"`
+		Talkgroups     []adminTalkgroup   `json:"talkgroups"`
 		Nodes          []adminNode        `json:"nodes"`
 		Profiles       []radio.Profile    `json:"profiles"`
 		Choices        radioChoices       `json:"choices"`
@@ -254,7 +264,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 			ChannelChanges: radio.ChannelChanges, Modulations: radio.Modulations, Tones: radio.Tones,
 			Plans: map[string][]radio.PlanChannel{store.NetworkRHA68: radio.RHA68Plan},
 		}.translated(language),
-		Talkgroups: []store.Talkgroup{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
+		Talkgroups: []adminTalkgroup{}, Users: []adminUser{}, Audit: []store.AuditEntry{},
 	}
 	out.CanChange = s.store.IsMain()
 	out.Passkeys = []viewPasskey{}
@@ -269,9 +279,13 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 		translateCards(n.Cards, language)
 	}
 	for _, t := range st.Talkgroups {
-		out.Talkgroups = append(out.Talkgroups, t)
+		x := adminTalkgroup{Talkgroup: t}
+		if out.ClusterManager {
+			x.Members = st.TalkgroupUsers(t.ID)
+		}
+		out.Talkgroups = append(out.Talkgroups, x)
 	}
-	slices.SortFunc(out.Talkgroups, func(a, b store.Talkgroup) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
+	slices.SortFunc(out.Talkgroups, func(a, b adminTalkgroup) int { return strings.Compare(a.Name+a.ID, b.Name+b.ID) })
 	if out.ClusterManager {
 		control := s.viewCluster(st)
 		control.Problem = language.Text(control.Problem)
@@ -286,7 +300,7 @@ func (s *Server) adminOverview(w http.ResponseWriter, r *http.Request, u store.U
 			out.Users = append(out.Users, adminUser{
 				ID: x.ID, Name: x.Name, Email: x.Email, Phone: x.Phone, Handle: x.Handle,
 				Callsign: x.Callsign, RHA68: x.RHA68Handle,
-				Networks: x.Networks, Grants: x.Grants, Disabled: x.Disabled, Invited: len(x.InviteHash) > 0, Self: x.ID == u.ID,
+				Networks: x.Networks, Grants: x.Grants, NotIn: x.NotIn, Disabled: x.Disabled, Invited: len(x.InviteHash) > 0, Self: x.ID == u.ID,
 				Authenticator: len(x.TOTPSecret) > 0, RequireAuthenticator: x.MustUseAuthenticator(),
 			})
 		}
@@ -378,8 +392,59 @@ func (s *Server) setTalkgroupLimit(w http.ResponseWriter, r *http.Request, u sto
 	}
 }
 
+func (s *Server) renameTalkgroup(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req struct {
+		Talkgroup string `json:"talkgroup"`
+		Name      string `json:"name"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	change := store.Change{RenameTalkgroup: &store.Rename{ID: req.Talkgroup, Name: strings.TrimSpace(req.Name)}}
+	detail := s.talkgroupName(req.Talkgroup) + " → " + change.RenameTalkgroup.Name
+	if s.commit(w, u, store.RightClusterManager, change, "renamed talkgroup", detail) {
+		writeJSON(w, struct{}{})
+	}
+}
+
+func (s *Server) removeTalkgroup(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req struct {
+		Talkgroup string `json:"talkgroup"`
+	}
+	if !readJSON(w, r, &req) {
+		return
+	}
+	name := s.talkgroupName(req.Talkgroup)
+	change := store.Change{RemoveTalkgroup: &store.Remove{ID: req.Talkgroup}}
+	if s.commit(w, u, store.RightClusterManager, change, "deleted talkgroup", name) {
+		writeJSON(w, struct{}{})
+	}
+}
+
+// setMembership removes a user from one talkgroup, or lets them back.
+func (s *Server) setMembership(w http.ResponseWriter, r *http.Request, u store.User) {
+	var req store.Membership
+	if !readJSON(w, r, &req) {
+		return
+	}
+	action := "removed user from talkgroup"
+	if req.Member {
+		action = "let user back into talkgroup"
+	}
+	detail := s.store.State().Users[req.User].Handle + ": " + s.talkgroupName(req.Talkgroup)
+	if s.commit(w, u, store.RightClusterManager, store.Change{SetMembership: &req}, action, detail) {
+		writeJSON(w, struct{}{})
+	}
+}
+
+// noScope gives a user no talkgroups.
+const noScope = "none"
+
 // grants gives every right of a role at one place.
 func grants(role, scope string) ([]store.Grant, error) {
+	if scope == noScope {
+		return nil, nil
+	}
 	rights, ok := roles[role]
 	if !ok {
 		return nil, errors.New("choose a role")
@@ -416,7 +481,11 @@ func (s *Server) setAccess(w http.ResponseWriter, r *http.Request, u store.User)
 		Networks: req.Networks, Grants: g, RequireAuthenticator: req.RequireAuthenticator,
 	}
 	before := s.store.State().Users[req.User]
-	detail := before.Handle + ": " + req.Role + ", " + strings.Join(req.Networks, ", ")
+	role := req.Role
+	if req.Scope == noScope {
+		role = "no talkgroups"
+	}
+	detail := before.Handle + ": " + role + ", " + strings.Join(req.Networks, ", ")
 	if now := req.RequireAuthenticator; now != nil && *now != before.RequireAuthenticator {
 		detail += map[bool]string{true: ", authenticator app required", false: ", authenticator app no longer required"}[*now]
 	}

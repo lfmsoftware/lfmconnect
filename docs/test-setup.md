@@ -83,7 +83,7 @@ before that and accept its test certificate, or the browser refuses to connect.
   hardware. See [First test with a real radio](first-radio-test.md).
 - Recording, patches, emergency cross-connect and
   audio mixing. Each talkgroup has a single talker at a time.
-- Changing management rights, renaming anything, and deleting users or talkgroups.
+- Changing management rights, deleting users, and renaming users, radios or radio nodes.
 - More than one cluster manager. If the only manager loses both the phone and
   the saved authenticator key, nobody can manage the cluster.
 - Renewing a radio node's certificate, which lasts two years.
