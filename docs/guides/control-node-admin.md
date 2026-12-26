@@ -2,7 +2,7 @@
 
 # LFMconnect: control node admin guide
 
-Version 0.25 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.26 · 26 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -374,6 +374,7 @@ An update cuts all audio for a moment, like a restart. People stay signed in. Op
 
 **You cannot always go back to an older release.** The way back is then the backup from before the update.
 
+- **The first release after 0.14.0** lets a cluster manager rename and delete talkgroups, and remove a user from one of them. After the first such change, the control node cannot go back to 0.14.0 or older.
 - **Release 0.14.0** brings passkeys and several control nodes. After the first passkey or join code, the control node cannot go back to 0.13.1 or older.
 - **Release 0.10.0** lets every user have an authenticator app. Once somebody other than the first cluster manager has set one up, the control node cannot go back to 0.9.0 or older. Those releases also do not know the rule that a user must have one.
 - **Release 0.5.1** brings the details of each radio and its channels. Once somebody has saved them, the control node cannot go back to 0.5.0 or older.
