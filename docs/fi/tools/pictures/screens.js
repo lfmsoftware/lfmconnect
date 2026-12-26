@@ -4,7 +4,7 @@
 // Takes the Finnish pictures of the web page from a real control node with
 // simulated radios and example names. Nothing in it can reach a radio.
 //
-//   make build VERSION=v0.13.0
+//   make build VERSION=v0.14.0
 //   NODE_PATH=$(npm root -g) node docs/fi/tools/pictures/screens.js [bin]
 //
 // It needs Playwright with Chromium, and the ports 8443 to 8445 free.
@@ -86,6 +86,7 @@ async function main() {
 
   const maija = await open(1100, 900);
   await maija.goto(link);
+  await maija.click('#choose-new');
   const manager = maija.locator('#manager');
   await fill(manager, {
     cluster: 'Esimerkin pelastus', name: 'Maija Esimerkki', email: 'maija@example.com', phone: '+358 40 000 0001',
@@ -108,7 +109,7 @@ async function main() {
     try { await maija.goto(address); return true; } catch { return false; }
   });
   await fill(maija.locator('#login'), { name: 'maija', password, code: oneTimeCode(secret) });
-  await maija.click('#login button');
+  await maija.click('#login button.primary');
   await maija.click('#start-button');
   await maija.waitForSelector('#to-admin:not([hidden])');
   const api = (method, url, body) => maija.evaluate(async (a) => (await import('/lib.js')).api(...a), [method, url, body]);
@@ -128,7 +129,7 @@ async function main() {
   await maija.click('#to-admin');
   await admin.locator('h3').first().waitFor();
 
-  save('parrot-setting', await table('Puheryhmät').screenshot(), 340);
+  save('parrot-setting', await table('Puheryhmät').screenshot(), 384);
   const newTalkgroup = maija.locator('form.card', { hasText: 'Lisää puheryhmä' });
   await fill(newTalkgroup, { name: 'Pelastus 1' });
   save('add-talkgroup', await newTalkgroup.screenshot(), 340);
@@ -215,7 +216,7 @@ async function main() {
     } else {
       await page.click('#authenticator-later');
       await fill(page.locator('#login'), { name: handle, password });
-      await page.click('#login button');
+      await page.click('#login button.primary');
     }
     await page.click('#start-button');
     await page.waitForSelector('#tiles > *');
@@ -234,6 +235,17 @@ async function main() {
   save('change-access', await result.screenshot(), 380);
   await result.getByRole('button', { name: 'Peruuta' }).click();
   save('active-sign-ins', await table('Voimassa olevat kirjautumiset').screenshot(), 340);
+
+  await row('Puheryhmät', 'Pelastus 1').getByRole('button', { name: 'Käyttäjät' }).click();
+  const member = result.locator('tr', { hasText: 'pekka' });
+  await member.locator('button').click();
+  await member.locator('button').click();
+  await member.getByRole('button', { name: 'Palauta' }).waitFor();
+  save('talkgroup-users', await result.screenshot(), 384);
+  await member.locator('button').click();
+  await member.getByRole('button', { name: 'Palauta' }).waitFor({ state: 'hidden' });
+  await sleep(3000); // the page of pekka connects again
+  await pages.pekka.locator('#tiles > *', { hasText: 'Pelastus 1' }).waitFor();
 
   // ---- The dispatcher's page ----
 

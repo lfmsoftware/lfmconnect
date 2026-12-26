@@ -2,7 +2,7 @@
 
 # Asiakasrajapinta
 
-*Suomennos englanninkielisestä sivusta, tilanne 25.12.2026. [Englanninkielinen sivu](../client-interface.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 26.12.2026. [Englanninkielinen sivu](../client-interface.md) on ensisijainen.*
 
 Miten asiakasohjelma, kuten päivystäjän verkkosivu tai puhelinsovellus, kirjautuu
 sisään, kuuntelee ja puhuu. Tämä on versio 1. Version sisällä voidaan lisätä uusia
@@ -245,3 +245,6 @@ Säännöt, joita jokaisen asiakasohjelman on noudatettava:
   irtoaa tai näkymä vaihtuu.
 - Jos merkkiä ei ole tullut 1,5 sekuntiin, lopeta puhe ja näytä, että yhteydessä on ongelma.
 - Älä koskaan näytä käyttäjää puhuvana ilman arvoa `mine: true`.
+- Kun käyttäjä menettää puheryhmän, jossa hän puhuu, koska se poistettiin tai hänen
+  oikeutensa muuttuivat, älä koskaan valitse hänelle toista. Toista muita edelleen, äläkä
+  anna puhua, ennen kuin käyttäjä on valinnut puheryhmän.
