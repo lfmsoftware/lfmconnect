@@ -2,17 +2,17 @@
 
 # LFMconnect: klusterin pääkäyttäjän ohje
 
-Versio 0.21 · 26.12.2026 · Kauto Huopio OH2LFM
+Versio 0.22 · 27.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.21. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.22. Englanninkielinen asiakirja on ensisijainen.*
 
 Klusterin pääkäyttäjällä on LFMconnectin ylin valta. Luot klusterin, vartioit sen palautusavainta ja päätät, kuka saa käyttöoikeudet.
 
 **Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Jos ratkaisu on vasta ehdotus, se kerrotaan tekstissä. Useita ohjaussolmuja on kokeiltu yhdessä vain yhdellä tietokoneella, ei oikeilla palvelimilla.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisun 0.14.0 jälkeistä ensimmäistä julkaisua. Julkaisussa 0.14.0 ja sitä vanhemmissa ei voi [nimetä puheryhmää uudelleen eikä poistaa sitä](#nimeä-puheryhmä-uudelleen-tai-poista-se) eikä [poistaa käyttäjää vain yhdestä puheryhmästä](#poista-käyttäjä-puheryhmästä). Julkaisuissa 0.10.0–0.13.1 ei ole myöskään [pääsyavaimia](#suojaa-hallinta-pääsyavaimilla) eikä [useita ohjaussolmuja](#käytä-useita-ohjaussolmuja), mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa myös todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
+**Mikä julkaisu.** Ohje kuvaa julkaisua 0.15.0. Julkaisussa 0.14.0 ja sitä vanhemmissa ei voi [nimetä puheryhmää uudelleen eikä poistaa sitä](#nimeä-puheryhmä-uudelleen-tai-poista-se) eikä [poistaa käyttäjää vain yhdestä puheryhmästä](#poista-käyttäjä-puheryhmästä). Julkaisuissa 0.10.0–0.13.1 ei ole myöskään [pääsyavaimia](#suojaa-hallinta-pääsyavaimilla) eikä [useita ohjaussolmuja](#käytä-useita-ohjaussolmuja), mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa myös todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
 
 ## Kuka tekee mitäkin
 
