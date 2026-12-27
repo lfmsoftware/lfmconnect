@@ -2,24 +2,24 @@
 
 # LFMconnect: puheryhmän ylläpitäjän ohje
 
-Versio 0.7 · 22.12.2026 · Kauto Huopio OH2LFM
+Versio 0.8 · 26.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.7. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.8. Englanninkielinen asiakirja on ensisijainen.*
 
 Puheryhmän ylläpitäjä huolehtii yhdestä tai useammasta puheryhmästä: niiden nimistä, niihin kuuluvista radioista ja siitä, kuka saa kuunnella ja puhua.
 
 **Tästä versiosta.** Puheryhmän ylläpitäjän roolia on ehdotettu suunnitelmassa, mutta testiversiossa sitä ei ole. Siihen asti klusterin pääkäyttäjä tekee nämä muutokset. Käytä ohjetta nyt puheryhmiesi suunnitteluun ja oikeiden muutosten pyytämiseen.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.4.0. Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei voi muuttaa olemassa olevan käyttäjän oikeuksia, eikä niissä ole verkkotyyppiä TEST eikä papukaijaa.
+**Mikä julkaisu.** Ohje kuvaa julkaisun 0.14.0 jälkeistä ensimmäistä julkaisua. Julkaisussa 0.14.0 ja sitä vanhemmissa ei voi nimetä puheryhmää uudelleen, poistaa sitä eikä poistaa käyttäjää vain yhdestä puheryhmästä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole myöskään puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei voi muuttaa olemassa olevan käyttäjän oikeuksia, eikä niissä ole verkkotyyppiä TEST eikä papukaijaa.
 
 ## Mitä rooliin kuuluu
 
 | Tehtävä | Testiversio | Suunnitteilla |
 | --- | --- | --- |
 | Puheryhmän luominen | Klusterin pääkäyttäjä | Puheryhmän ylläpitäjä |
-| Puheryhmän nimen muuttaminen tai ryhmän poistaminen | Ei mahdollista | Puheryhmän ylläpitäjä |
+| Puheryhmän nimeäminen uudelleen tai poistaminen | Klusterin pääkäyttäjä | Puheryhmän ylläpitäjä |
 | Käyttöoikeuksien antaminen uudelle käyttäjälle | Klusterin pääkäyttäjä | Puheryhmän ylläpitäjä |
 | Käyttäjän oikeuksien muuttaminen tai poistaminen | Klusterin pääkäyttäjä | Puheryhmän ylläpitäjä |
 | Puheaikarajan asettaminen | Klusterin pääkäyttäjä | Ei päätetty |
@@ -78,7 +78,7 @@ Klusterin pääkäyttäjä tekee tämän kohdassa **Hallinta**. Jos sinulla on m
 
 ![Puheryhmän lisäämislomake](images/add-talkgroup.png)
 
-Jos käyttäjä on jo olemassa, valitse sen sijaan taulukosta **Käyttäjät** kohta **Muuta oikeuksia**. Testiversiossa käyttäjällä on yksi rooli, joka on voimassa joko kaikissa hänen verkkotyyppiensä puheryhmissä tai yhdessä puheryhmässä. Käyttäjä, jolla on oikeudet verkkotyypin *kaikkiin* puheryhmiin, saa uuden puheryhmän automaattisesti.
+Jos käyttäjä on jo olemassa, valitse sen sijaan taulukosta **Käyttäjät** kohta **Muuta oikeuksia**. Testiversiossa käyttäjällä on yksi rooli, joka on voimassa joko kaikissa hänen verkkotyyppiensä puheryhmissä tai yhdessä puheryhmässä. Käyttäjä, jolla on oikeudet verkkotyypin *kaikkiin* puheryhmiin, saa uuden puheryhmän automaattisesti. Klusterin pääkäyttäjä voi poistaa tällaisen käyttäjän yksittäisistä puheryhmistä.
 
 ## Tarkista, että kaikki toimii
 
@@ -95,16 +95,28 @@ Jokainen puheenvuoro päättyy puheryhmän puheaikarajaan, jotta jumiin jäänyt
 
 TEST-tyyppinen puheryhmä on turvallinen paikka harjoitella. Siinä voi olla papukaija, joka toistaa jokaisen puheenvuoron, jotta ihmiset kuulevat, miltä he kuulostavat. Kaikki puheryhmässä kuulevat papukaijan, ja jokainen ryhmän radio lähettää sen puheen. Jäsenet tarvitsevat verkkotyypin TEST mutta eivät RHA68-tunnusta.
 
+## Muuta puheryhmää tai poista se
+
+Klusterin pääkäyttäjä tekee tämän sivun **Hallinta** taulukossa **Puheryhmät**.
+
+| Mitä haluat | Mitä pyydät | Mitä tapahtuu |
+| --- | --- | --- |
+| Antaa puheryhmälle uuden nimen | **Nimeä uudelleen** | Käyttäjät, radiot ja asetukset säilyvät |
+| Nähdä, kenellä on oikeudet | **Käyttäjät** | Luettelo näyttää, mitä kukin saa tehdä |
+| Poistaa yhden henkilön | **Käyttäjät** ja sitten **Poista** | Se vaikuttaa heti, jopa kesken puheenvuoron. Henkilö säilyttää muut puheryhmänsä |
+| Ottaa saman henkilön takaisin | **Käyttäjät** ja sitten **Palauta** | Henkilöllä on samat oikeudet kuin ennen |
+| Lopettaa puheryhmän | **Poista** | Sen radiot on poistettava ensin. Poistoa ei voi perua |
+
 ## Pidä huolta puheryhmistäsi
 
-- Käy jäsenluettelo läpi muutaman kerran vuodessa. Pyydä poistamaan oikeudet, kun joku lähtee.
+- Käy jäsenluettelo läpi muutaman kerran vuodessa. Klusterin pääkäyttäjä näkee sen taulukon **Puheryhmät** painikkeella **Käyttäjät**. Pyydä poistamaan oikeudet, kun joku lähtee.
 - Sopikaa varajärjestelystä siltä varalta, että LFMconnect ei toimi, esimerkiksi radiokanavasta tai puhelinnumerosta.
 - Kerro jäsenille, ennen kuin muutat mitään.
 
 ## Suunnitteilla: puheryhmäkohtaiset asetukset
 
 - **Yksi tai monta puhujaa.** Voit valita, puhuuko yksi kerrallaan, kuten nyt, vai sekoitetaanko äänet niin, että monta ihmistä kuuluu yhtä aikaa. Sekoitus sopii linkitetyille toistimille.
-- **Jäsenet.** Voit lisätä ja poistaa jäseniä ja antaa oikeuksia kuunnella ja puhua.
+- **Jäsenet.** Voit itse lisätä ja poistaa jäseniä ja antaa oikeuksia kuunnella ja puhua.
 - **Julkinen kuuntelu.** Joidenkin puheryhmien kuuntelun voi avata kaikille verkkosivulla ilman viivettä. Ei ole päätetty, kuka sen hyväksyy.
 
 ## Suunnitteilla: tallennus

@@ -2,17 +2,17 @@
 
 # LFMconnect: klusterin pääkäyttäjän ohje
 
-Versio 0.20 · 25.12.2026 · Kauto Huopio OH2LFM
+Versio 0.21 · 26.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.20. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.21. Englanninkielinen asiakirja on ensisijainen.*
 
 Klusterin pääkäyttäjällä on LFMconnectin ylin valta. Luot klusterin, vartioit sen palautusavainta ja päätät, kuka saa käyttöoikeudet.
 
 **Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Jos ratkaisu on vasta ehdotus, se kerrotaan tekstissä. Useita ohjaussolmuja on kokeiltu yhdessä vain yhdellä tietokoneella, ei oikeilla palvelimilla.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.14.0. Julkaisuissa 0.10.0–0.13.1 ei ole [pääsyavaimia](#suojaa-hallinta-pääsyavaimilla) eikä [useita ohjaussolmuja](#käytä-useita-ohjaussolmuja), mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa myös todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
+**Mikä julkaisu.** Ohje kuvaa julkaisun 0.14.0 jälkeistä ensimmäistä julkaisua. Julkaisussa 0.14.0 ja sitä vanhemmissa ei voi [nimetä puheryhmää uudelleen eikä poistaa sitä](#nimeä-puheryhmä-uudelleen-tai-poista-se) eikä [poistaa käyttäjää vain yhdestä puheryhmästä](#poista-käyttäjä-puheryhmästä). Julkaisuissa 0.10.0–0.13.1 ei ole myöskään [pääsyavaimia](#suojaa-hallinta-pääsyavaimilla) eikä [useita ohjaussolmuja](#käytä-useita-ohjaussolmuja), mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa myös todennussovellus voi olla vain sinulla, ensimmäisellä pääkäyttäjällä. Julkaisu 0.5.1 ja sitä vanhemmat eivät kerro tapahtumissa, että salasana oli oikea mutta koodi väärä. Julkaisu 0.5.0 ja sitä vanhemmat eivät varoita [GitHub-avaimesta](#välitä-varoitus-github-avaimesta). Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei ole verkkotyyppiä TEST, papukaijaa eikä toimintoa **Muuta oikeuksia**. Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
 
 ## Kuka tekee mitäkin
 
@@ -111,7 +111,31 @@ Lisää ensin puheryhmät, koska käyttäjät ja radiosolmut liitetään niihin.
 
 Tyyppejä ei koskaan sekoiteta. Käyttäjä kuulee puheryhmän vain, jos hänellä on sen verkkotyyppi.
 
-Testiversiossa puheryhmän nimeä ei voi muuttaa eikä ryhmää poistaa, joten tarkista nimi ennen lisäämistä.
+Verkkotyyppiä ei voi koskaan muuttaa myöhemmin. Nimeä voi.
+
+### Nimeä puheryhmä uudelleen tai poista se
+
+![Puheryhmien taulukko](images/parrot-setting.png)
+
+- **Nimeä uudelleen** valitsemalla taulukosta **Puheryhmät** painike **Nimeä uudelleen**, kirjoittamalla uusi nimi ja valitsemalla **Tallenna**. Käyttäjät, radiot ja asetukset säilyvät, ja puheryhmässä käynnissä oleva puheenvuoro jatkuu.
+- **Poista** puheryhmä poistamalla ensin sen radiot. Valitse sitten **Poista** ja valitse painike uudelleen, kun se kysyy **Poistetaanko … pysyvästi?** Puheryhmässä käynnissä oleva puheenvuoro päättyy heti. Käyttäjillä, joilla oli oikeus vain tähän puheryhmään, ei ole mitään puheryhmää, ennen kuin annat heille uudet oikeudet.
+
+Poistoa ei voi perua. Kerro päivystäjille, ennen kuin nimeät puheryhmän uudelleen tai poistat sen.
+
+### Poista käyttäjä puheryhmästä
+
+1. Valitse taulukosta **Puheryhmät** painike **Käyttäjät**. Näet, kenellä on oikeudet puheryhmään ja mitä kukin saa tehdä.
+2. Valitse henkilön vierestä **Poista** ja vahvista valitsemalla painike uudelleen. Se vaikuttaa heti, jopa kesken puheenvuoron.
+
+![Puheryhmän käyttäjät](images/talkgroup-users.png)
+
+*Pekka on poistettu puheryhmästä Pelastus 1.*
+
+- **Käyttäjä säilyttää muut puheryhmänsä.** Jos hän oli yhdistettynä tähän, hän ei voi puhua, ennen kuin valitsee toisen.
+- **Anna oikeus takaisin** painikkeella **Palauta**. Jos käyttäjällä oli oikeus vain tähän puheryhmään, häntä ei enää ole luettelossa. Käytä silloin toimintoa [Muuta oikeuksia](#muuta-käyttäjän-oikeuksia).
+- **Poistettu käyttäjä pysyy poissa,** vaikka muuttaisit hänen rooliaan tai antaisit hänelle kaikki puheryhmät. Hän pääsee takaisin vain painikkeella **Palauta** tai kun valitset juuri tämän puheryhmän kohdassa **Muuta oikeuksia**.
+
+Kun joku on nimennyt puheryhmän uudelleen, poistanut sellaisen tai poistanut käyttäjän puheryhmästä, ohjaussolmussa ei voi palata julkaisuun 0.14.0 tai vanhempaan.
 
 ### Aseta puheaikaraja
 
@@ -119,8 +143,6 @@ Jokaisella puheryhmällä on puheaikaraja, jotta jumiin jäänyt painike ei voi 
 
 1. Etsi kohdasta **Hallinta** taulukko **Puheryhmät**.
 2. Valitse sarakkeesta **Puheaikaraja** 15 sekunnista 3 minuuttiin. Valinta tallentuu heti ja on voimassa seuraavasta puheenvuorosta alkaen.
-
-![Puheryhmien taulukko](images/parrot-setting.png)
 
 - **Päivystäjän puheenvuoro päättyy** rajaan. Sivu varoittaa häntä 10 sekuntia aiemmin.
 - **Rajaa pidempään vastaanottava radio mykistetään** päivystäjiltä ja muilta radioilta, kunnes sen kanava hiljenee. Näin yhden radion jumiin jäänyt painike ei tuki puheryhmää.
@@ -169,6 +191,8 @@ Puoli sekuntia puheenvuoron päättymisen jälkeen papukaija toistaa siitä enin
 3. Valitse **Tallenna oikeudet**.
 
 ![Lomake, jolla käyttäjän oikeuksia muutetaan](images/change-access.png)
+
+Kohdassa **Missä** voit valita myös **Ei puheryhmiä**. Silloin käyttäjä voi kirjautua sisään mutta ei kuule mitään. Jos käyttäjä on [poistettu puheryhmästä](#poista-käyttäjä-puheryhmästä), lomake kertoo sen.
 
 Jos poistat jotakin, muutos on voimassa heti, jopa kesken puheenvuoron. Jos vain lisäät jotakin, käyttäjä saa sen, kun hänen puheryhmissään ei puhu kukaan. Hänen sivunsa yhdistää itsestään uudelleen.
 
@@ -320,6 +344,7 @@ Nimet, sähköpostiosoitteet ja puhelinnumerot ovat henkilötietoja. Kerää vai
 | Kadotit sekä puhelimesi että muistiin kirjoitetun tekstiavaimen | Kirjaudu pääsyavaimellasi. Jos sinulla ei ole pääsyavaintakaan, testiversiossa kukaan ei voi enää hallita klusteria, ja se on luotava uudelleen |
 | Kadotit kaikki pääsyavaimesi | Pyydä ohjaussolmun ylläpitäjää poistamaan ne palvelimella. Katso [Suojaa hallinta pääsyavaimilla](#suojaa-hallinta-pääsyavaimilla) |
 | ”Pääsyavaimet eivät toimi tässä osoitteessa” | Avaa klusterin pääosoite tai toisen ohjaussolmun osoite sen omalla nimellä |
+| ”Poista ensin tämän puheryhmän radiot” | Puheryhmää, jossa on radioita, ei voi poistaa. Pyydä radiosolmujen ylläpitäjää poistamaan radiot tai siirtämään ne lisäämällä ne uudelleen toiseen puheryhmään |
 | ”Muutokset tehdään pääohjaussolmussa” | Avaa pääohjaussolmu viestin linkistä |
 | Tilisi voi olla jonkun muun hallussa | Pyydä ohjaussolmun ylläpitäjää pysäyttämään ohjaussolmu heti |
 

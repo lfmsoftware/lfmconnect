@@ -2,7 +2,7 @@
 
 # Testiympäristö yhdellä tietokoneella
 
-*Suomennos englanninkielisestä sivusta, tilanne 25.12.2026. [Englanninkielinen sivu](../test-setup.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 26.12.2026. [Englanninkielinen sivu](../test-setup.md) on ensisijainen.*
 
 Tässä ovat käynnissä yksi ohjaussolmu, yksi radiosolmu, jossa on simuloitu radio, ja
 päivystäjän verkkosivu. Radiota tai palvelinta ei tarvita.
@@ -85,8 +85,8 @@ Sivu siirtyy toiseen muutamassa sekunnissa. Avaa sitä ennen kerran
 - Oikeille radion liitäntäkorteille on ajuri, mutta sitä ei ole kokeiltu oikealla
   laitteistolla. Katso [Ensimmäinen koe oikealla radiolla](first-radio-test.md).
 - Tallennus, yhteenkytkennät, hätäristikytkentä ja äänten sekoitus. Jokaisessa puheryhmässä puhuu yksi kerrallaan.
-- Hallintaoikeuksien muuttaminen, minkään nimen muuttaminen sekä käyttäjien ja
-  puheryhmien poistaminen.
+- Hallintaoikeuksien muuttaminen, käyttäjien poistaminen sekä käyttäjien, radioiden ja
+  radiosolmujen nimeäminen uudelleen.
 - Useampi kuin yksi klusterin pääkäyttäjä. Jos ainoa pääkäyttäjä menettää sekä puhelimen
   että tallentamansa todennussovelluksen avaimen, kukaan ei voi hallita klusteria.
 - Radiosolmun varmenteen uusiminen. Varmenne on voimassa kaksi vuotta.

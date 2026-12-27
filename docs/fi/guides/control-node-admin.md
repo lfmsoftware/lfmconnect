@@ -2,11 +2,11 @@
 
 # LFMconnect: ohjaussolmun ylläpitäjän ohje
 
-Versio 0.25 · 25.12.2026 · Kauto Huopio OH2LFM
+Versio 0.26 · 26.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.25. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.26. Englanninkielinen asiakirja on ensisijainen.*
 
 Ohjaussolmun ylläpitäjä asentaa tietokoneet, joissa LFMconnectin ohjaussolmut toimivat, ja pitää niistä huolta. Linuxin komentorivin käytön pitäisi olla sinulle tuttua.
 
@@ -376,6 +376,7 @@ Päivitys katkaisee kaiken äänen hetkeksi samalla tavalla kuin uudelleenkäynn
 
 **Vanhempaan julkaisuun ei aina voi palata.** Silloin paluutie on ennen päivitystä tehty varmuuskopio.
 
+- **Ensimmäinen julkaisu julkaisun 0.14.0 jälkeen** antaa klusterin pääkäyttäjän nimetä puheryhmiä uudelleen, poistaa niitä ja poistaa käyttäjän yhdestä niistä. Ensimmäisen tällaisen muutoksen jälkeen ohjaussolmussa ei voi palata julkaisuun 0.14.0 tai vanhempaan.
 - **Julkaisu 0.14.0** tuo pääsyavaimet ja useat ohjaussolmut. Ensimmäisen pääsyavaimen tai liittymiskoodin jälkeen ohjaussolmussa ei voi palata julkaisuun 0.13.1 tai vanhempaan.
 - **Julkaisussa 0.10.0** jokaisella käyttäjällä voi olla todennussovellus. Kun joku muu kuin ensimmäinen klusterin pääkäyttäjä on ottanut sen käyttöön, ohjaussolmussa ei voi palata julkaisuun 0.9.0 tai vanhempaan. Ne eivät myöskään tunne sääntöä, että käyttäjältä vaaditaan sovellus.
 - **Julkaisu 0.5.1** tuo radioiden ja niiden kanavien tiedot. Kun joku on tallentanut niitä, ohjaussolmussa ei voi palata julkaisuun 0.5.0 tai vanhempaan.

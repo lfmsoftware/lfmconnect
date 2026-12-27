@@ -2,15 +2,15 @@
 
 # LFMconnect: tekninen käsikirja
 
-Versio 0.31 · 25.12.2026 · Kauto Huopio OH2LFM
+Versio 0.32 · 26.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.31. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.32. Englanninkielinen asiakirja on ensisijainen.*
 
 LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksesta. Ohjaussolmu (`lfm-control`) kirjaa ihmiset sisään, päättää, kuka saa puhua, ja lähettää äänen eteenpäin. Radiosolmu (`lfm-node`) on yhden tai useamman radion vieressä, ja vain se voi kytkeä niiden lähettimet päälle. Tämä käsikirja selittää, miten ne toimivat sisältä.
 
-**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.14.0. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Julkaisu 0.14.0 tuo [useat ohjaussolmut](#useita-ohjaussolmuja) ja [pääsyavaimet](#pääsyavaimet). Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
+**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.14.0. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Julkaisu 0.14.0 tuo [useat ohjaussolmut](#useita-ohjaussolmuja) ja [pääsyavaimet](#pääsyavaimet). Kolme asiaa on sitä uudempia: puheryhmien nimeäminen uudelleen, niiden poistaminen ja [käyttäjän poistaminen yhdestä niistä](#oikeudet). Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
 
 **Kenelle se on.** Niille, jotka kehittävät tai asentavat LFMconnectia tai selvittävät sen vikoja. Arkikäyttöön lue oman roolisi ohje kansiosta `docs/fi/guides`. Suunnittelun perustelut ovat yleissuunnitelmassa kansiossa `docs/fi/design`.
 
@@ -146,6 +146,9 @@ Jokaisella käynnistyksellä ohjelma tarkistaa kaikki allekirjoitukset, numerot 
 | `setAuthenticator` | Tallentaa käyttäjän todennussovelluksen salaisuuden. Hylätään, jos sellainen on jo |
 | `reinvite` | Poistaa salasanan ja todennussovelluksen salaisuuden ja tekee uuden kutsulinkin |
 | `addTalkgroup` | Lisää puheryhmän |
+| `renameTalkgroup` | Antaa puheryhmälle uuden nimen. Sen ID, käyttäjät, radiot ja asetukset säilyvät |
+| `removeTalkgroup` | Poistaa puheryhmän lopullisesti, samoin kaikki vain siihen annetut oikeudet. Hylätään, kun ryhmässä on radio |
+| `setMembership` | Poistaa käyttäjän yhdestä puheryhmästä tai palauttaa poistetun käyttäjän, katso [Oikeudet](#oikeudet) |
 | `setParrot` | Lisää puheryhmään papukaijan tai poistaa sen. Hylätään muissa verkkotyypeissä kuin TEST |
 | `setTalkgroupLimit` | Asettaa puheryhmän puheaikarajan, 10–180 sekuntia |
 | `setRadioLimit` | Asettaa radion oman puheaikarajan tai poistaa sen |
@@ -164,11 +167,11 @@ Jokaisella käynnistyksellä ohjelma tarkistaa kaikki allekirjoitukset, numerot 
 | `removeControlNode` | Poistaa ohjaussolmun lopullisesti. Se vaatii samanlaisen allekirjoituksen |
 | `takeOver` | Tekee toisesta ohjaussolmusta pääohjaussolmun. Siinä on palautusavaimen allekirjoitus |
 
-Käyttäjiä ja puheryhmiä ei voi poistaa, eikä mitään voi nimetä uudelleen tai siirtää toiseen puheryhmään. Poistetun solmun tai radion numeroa (ID) ei koskaan käytetä uudelleen.
+Käyttäjiä ei voi poistaa, vain poistaa käytöstä. Vain puheryhmän voi nimetä uudelleen, eikä radiota voi siirtää toiseen puheryhmään. Poistetun puheryhmän, solmun tai radion numeroa (ID) ei koskaan käytetä uudelleen.
 
 **Vanhempien julkaisujen radiot.** Julkaisuun 0.2.0 asti solmulla oli täsmälleen yksi radio. Kun ohjelma toistaa tällaisen `addRadio`-muutoksen, se tekee radiolle solmun, jolla on sama ID ja nimi. Radiolla ei ole vielä liitäntäkorttia, joten se ei voi lähettää, ennen kuin ylläpitäjä valitsee kortin.
 
-Julkaisut 0.1.0 ja 0.1.1 eivät tunne muutoksia `setAccess` ja `setParrot` eivätkä verkkotyyppiä TEST. Kun jokin niistä on lokissa, nämä julkaisut eivät voi käynnistyä tietokannalla, joten niihin ei voi palata. Samoin julkaisut versioon 0.2.0 asti eivät tunne muutoksia `addNode`, `removeNode`, `setInterface` ja `removeRadio`, julkaisut versioon 0.3.0 asti muutoksia `setTalkgroupLimit` ja `setRadioLimit`, julkaisut versioon 0.5.0 asti muutosta `setDetails`, julkaisut versioon 0.9.0 asti muutosta `setAuthenticator` eivätkä julkaisut versioon 0.13.1 asti pääsyavaimia ja ohjaussolmuja. Julkaisut versioon 0.9.0 asti myös ohittavat säännön, että käyttäjän on käytettävä todennussovellusta. **Varmuuskopioi datakansio ennen päivitystä, joka tuo ne.**
+Julkaisut 0.1.0 ja 0.1.1 eivät tunne muutoksia `setAccess` ja `setParrot` eivätkä verkkotyyppiä TEST. Kun jokin niistä on lokissa, nämä julkaisut eivät voi käynnistyä tietokannalla, joten niihin ei voi palata. Samoin julkaisut versioon 0.2.0 asti eivät tunne muutoksia `addNode`, `removeNode`, `setInterface` ja `removeRadio`, julkaisut versioon 0.3.0 asti muutoksia `setTalkgroupLimit` ja `setRadioLimit`, julkaisut versioon 0.5.0 asti muutosta `setDetails`, julkaisut versioon 0.9.0 asti muutosta `setAuthenticator`, julkaisut versioon 0.13.1 asti pääsyavaimia ja ohjaussolmuja eivätkä julkaisut versioon 0.14.0 asti muutoksia `renameTalkgroup`, `removeTalkgroup` ja `setMembership`. Julkaisut versioon 0.9.0 asti myös ohittavat säännön, että käyttäjän on käytettävä todennussovellusta. **Varmuuskopioi datakansio ennen päivitystä, joka tuo ne.**
 
 Jokainen muutos tarkistetaan uudelleen tallennushetkellä lukon sisällä. Pääkäyttäjä, joka on juuri menettänyt oikeutensa, ei voi saada muutosta livahtamaan läpi.
 
@@ -263,6 +266,8 @@ Verkkotyypit ovat RHA68, HAM ja TEST. TEST on testiverkkoja varten, ja se pidet�
 
 Jokainen kuuntelun, puheen ja kanavan vaihdon tarkistus vaatii lisäksi, että puheryhmän tai radion verkkotyyppi on valittu käyttäjälle. Käyttäjä, jolla ei ole HAM-tyyppiä, ei kuule HAM-puheryhmää, vaikka hänellä olisi oikeus koko klusteriin.
 
+**Poistettu yhdestä puheryhmästä.** Klusterin pääkäyttäjä voi poistaa käyttäjän yksittäisestä puheryhmästä. Vain siihen puheryhmään tai siinä olevaan radioon annetut oikeudet poistuvat. Jos käyttäjällä on siihen vielä oikeus koko klusterin tai verkkotyypin kautta, puheryhmä lisätään myös käyttäjän luetteloon `notIn`. Luettelo ohittaa kaikki oikeudet, joten käyttäjä säilyttää kaikki muut puheryhmät ja saa uudet kuten ennenkin. **Muuta oikeuksia** ei tyhjennä luetteloa: käyttäjä pääsee takaisin, kun pääkäyttäjä valitsee **Palauta** tai antaa oikeuden juuri siihen puheryhmään.
+
 Hallintasivu tarjoaa kolme valmista yhdistelmää koko klusteriin tai yhteen puheryhmään:
 
 | Rooli | Oikeudet |
@@ -272,6 +277,8 @@ Hallintasivu tarjoaa kolme valmista yhdistelmää koko klusteriin tai yhteen puh
 | Päivystäjä | `listen`, `talk`, `channel` |
 
 Yhteen puheryhmään rajattu päivystäjä voi vaihtaa siinä olevien radioiden kanavia. Julkaisussa 0.1.0 tämä ei toiminut: tällainen päivystäjä ei voinut vaihtaa mitään kanavaa.
+
+**Muuta oikeuksia** voi myös jättää olemassa olevan käyttäjän ilman puheryhmiä.
 
 Klusterin pääkäyttäjä voi muuttaa näitä oikeuksia myöhemmin, myös omiaan. Hallintaoikeuksia ei voi muuttaa; ne on vain annettu perustajalle.
 
@@ -374,6 +381,10 @@ Selain tai puhelin avaa kirjautumisen jälkeen WebSocketin osoitteeseen `/ws`. S
 Kumpikin pää luovuttaa, jos viestiä ei tule 5 sekuntiin. Pääte yhdistää sitten itse uudelleen.
 
 **Muuttuneet käyttöoikeudet tarkoittavat uutta yhteyttä.** Äänen osat on kiinnitetty yhteyden alkaessa. Jos muuttuvat puheryhmät, joita käyttäjä saa kuunnella tai joissa hän saa puhua, tai hänen RHA68-tunnuksensa tai radioamatöörikutsunsa, ohjaussolmu sulkee yhteyden ja pääte palaa sekunnin tai parin kuluttua. Jos käyttäjä on menettänyt puheryhmän tai oikeuden puhua jossakin, tämä tapahtuu heti. Muuten ohjaussolmu odottaa, kunnes kukaan ei puhu missään käyttäjän puheryhmässä. Julkaisussa 0.1.0 se ei odottanut, joten puheryhmän lisääminen saattoi katkaista puheenvuoron.
+
+**Poistettu puheryhmä** päättää ensin puheenvuoronsa, jottei kukaan jatka puhumista siihen. Sitten sen käyttäjät yhdistävät uudelleen ilman sitä. Uusi nimi näkyy heti eikä katkaise puheenvuoroa.
+
+**Ei puhetta, ennen kuin käyttäjä valitsee uudelleen.** Käyttäjä, joka menettää yhdistettynä olleen puheryhmän, kuulee edelleen muut, mutta sivu ja sovellus poistavat puhepainikkeen käytöstä, kunnes käyttäjä valitsee puheryhmän. Muuten seuraava painallus menisi ihmisille, joita käyttäjä ei valinnut. Sivu tekee näin myös silloin, kun käyttäjä menettää vain oikeuden puhua siellä tai yhden monesta yhdistetystä puheryhmästä. Tieto säilyy, vaikka sivu ladataan tai sovellus käynnistetään uudelleen. Ohjaussolmu ei voi tarkistaa tätä, joten jokaisen asiakasohjelman on tehtävä se itse. Julkaisuun 0.14.0 asti molemmat yhdistivät itse ensimmäisen jäljellä olevan puheryhmän.
 
 **Päätteet.** Jokainen yhteys on puheryhmäpaneeleissa yksi päivystyspääte. Sijainti tai tehtävä on käyttäjän kirjoittamaa tekstiä. Se lyhennetään 40 merkkiin, pidetään vain muistissa eikä kirjoiteta koskaan lokeihin. LFMconnect ei lue laitteen sijaintia.
 
@@ -769,7 +780,7 @@ Sivu on tavallista HTML:ää, CSS:ää ja JavaScriptiä ilman kehystä tai ulkop
 - **Lukittuva puhepainike** on selainkohtainen valinta, joka on aluksi pois. Yksi painallus aloittaa puheen ja seuraava lopettaa. Kaikki turvasäännöt pysyvät ennallaan: sivu vastaa edelleen merkkeihin, ja puheaikaraja päättää puheenvuoron. Lukittu puheenvuoro jatkuu, kun käyttäjä työskentelee toisessa ikkunassa, mutta päättyy, kun sivu piilotetaan. Katkaisun jälkeen sivu ohittaa painallukset 1 sekunnin ajan, jottei lopettaa aikonut aloita uudelleen.
 - **Sen voi asentaa sovellukseksi.** Tiedosto `app.webmanifest` antaa nimen, kuvakkeet ja oman ikkunan. Sivu tulee aina ohjaussolmusta, joten asennettu sovellus ei voi pitää vanhaa kopiota. Service worker säilyttää vain sivun, joka näkyy, kun ohjaussolmu ei vastaa.
 - **Ohjaussolmun päivityksen jälkeen** avoin sivu näkee tilassa eri version kuin yhdistäessään ensimmäisen kerran. Silloin se tarjoutuu lataamaan itsensä uudelleen. Se ei tee sitä itsestään, koska ääni pysähtyy, kunnes käyttäjä käynnistää sen uudelleen.
-- **Selaimessa säilyvät:** valittu mikrofoni ja kaiutin, tasot, äänenvoimakkuudet, lukittuva puhepainike, viimeksi yksin yhdistetty puheryhmä, sijainti tai tehtävä ja kieli, jos käyttäjä on valinnut sen. Salasana ei säily.
+- **Selaimessa säilyvät:** valittu mikrofoni ja kaiutin, tasot, äänenvoimakkuudet, lukittuva puhepainike, viimeksi yksin yhdistetty puheryhmä tai tieto siitä, että käyttäjän on valittava sellainen, sijainti tai tehtävä ja kieli, jos käyttäjä on valinnut sen. Salasana ei säily.
 
 ## Android-sovellus
 
@@ -963,6 +974,9 @@ Asiakasohjelmat käyttävät ensimmäistä ryhmää. Hallintasivu käyttää toi
 | `GET /ws` | Kirjautunut tai lipun haltija | Jatkuva yhteys |
 | `GET /api/admin` | Kumpi tahansa hallintaoikeus | Kaikki, minkä hallintasivu näyttää. Käyttäjät, kirjautumiset ja tapahtumaloki vain klusterin pääkäyttäjälle |
 | `POST /api/admin/talkgroups` | Klusterin pääkäyttäjä | Lisää puheryhmän |
+| `POST /api/admin/talkgroups/rename` | Klusterin pääkäyttäjä | Nimeää puheryhmän uudelleen |
+| `POST /api/admin/talkgroups/remove` | Klusterin pääkäyttäjä | Poistaa puheryhmän, jossa ei ole radioita |
+| `POST /api/admin/talkgroups/member` | Klusterin pääkäyttäjä | Poistaa käyttäjän yhdestä puheryhmästä tai palauttaa hänet |
 | `POST /api/admin/talkgroups/parrot` | Klusterin pääkäyttäjä | Lisää tai poistaa puheryhmän papukaijan |
 | `POST /api/admin/talkgroups/limit` | Klusterin pääkäyttäjä | Asettaa puheryhmän puheaikarajan |
 | `POST /api/admin/radios/limit` | Radiosolmujen ylläpitäjä | Asettaa radion oman puheaikarajan |
@@ -1160,7 +1174,8 @@ Näitä asioita ei ole tässä versiossa. Yleissuunnitelma kuvaa tavoitellun rak
 | Pääsyavaimet Android-sovelluksessa ja käyttäjille, joilla ei ole hallintaoikeuksia | He kirjautuvat salasanalla ja kertakoodilla, jos käyttävät sellaista |
 | Pääsyavaimen allekirjoitus jokaisessa muutoksessa | Se vaaditaan vain ohjaussolmuja koskeviin muutoksiin. Pääohjaussolmu allekirjoittaa muut muutokset, joten siihen on luotettava |
 | Useampi kuin yksi pääkäyttäjä | Jos ainoa pääkäyttäjä menettää kaikki pääsyavaimet, puhelimen ja tallennetun todennussovelluksen avaimen, kukaan ei voi hallita klusteria |
-| Hallintaoikeuksien muuttaminen, uudelleennimeäminen sekä käyttäjien ja puheryhmien poisto | Käyttäjän voi poistaa käytöstä ja hänen muita oikeuksiaan voi muuttaa. Radiosolmut ja radiot voi poistaa |
+| Hallintaoikeuksien muuttaminen, käyttäjien poistaminen sekä käyttäjien, radioiden ja radiosolmujen nimeäminen uudelleen | Käyttäjän voi poistaa käytöstä ja hänen muita oikeuksiaan voi muuttaa. Puheryhmät voi nimetä uudelleen ja poistaa, ja radiosolmut ja radiot voi poistaa |
+| Radion siirtäminen toiseen puheryhmään | Poista radio ja lisää se uudelleen |
 | Radiosolmun varmenteen uusiminen | Solmu on liitettävä uudelleen 2 vuoden kuluttua |
 | Muiden kuin levykuvasta asennettujen radiosolmujen päivitys | Asenna uusi paketti käsin |
 | ESP32-S3-radiosolmun koe oikealla piirilevyllä | Sitä on ajettu vain emulaattorissa simuloidulla radiolla. Käytä sitä vain työpöydällä ja keinokuormaan |
