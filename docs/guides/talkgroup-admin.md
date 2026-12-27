@@ -2,7 +2,7 @@
 
 # LFMconnect: talkgroup admin guide
 
-Version 0.7 · 22 December 2026 · Kauto Huopio OH2LFM
+Version 0.8 · 26 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -10,14 +10,14 @@ A talkgroup admin looks after one or more talkgroups: what they are called, whic
 
 **About this version.** The talkgroup admin role is proposed in the design but does not exist in the test version. Until it does, a cluster manager makes these changes. Use this guide today to plan your talkgroups and to ask for the right changes.
 
-**Which release.** The guide describes release 0.4.0. Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 cannot change the access of an existing user, and do not have the network type TEST or the parrot.
+**Which release.** The guide describes the first release after 0.14.0. Release 0.14.0 and older ones cannot rename or delete a talkgroup, or remove a user from only one. Release 0.3.0 and older ones also do not have the talk time limit. Releases 0.1.0 and 0.1.1 cannot change the access of an existing user, and do not have the network type TEST or the parrot.
 
 ## What the role covers
 
 | Task | Test version | Planned |
 | --- | --- | --- |
 | Create a talkgroup | Cluster manager | Talkgroup admin |
-| Rename or remove a talkgroup | Not possible | Talkgroup admin |
+| Rename or delete a talkgroup | Cluster manager | Talkgroup admin |
 | Give a new user access | Cluster manager | Talkgroup admin |
 | Change or remove a user's access | Cluster manager | Talkgroup admin |
 | Set the talk time limit | Cluster manager | Not decided |
@@ -76,7 +76,7 @@ A cluster manager does this under **Management**. If you have that role too:
 
 ![The form for adding a talkgroup](images/add-talkgroup.png)
 
-For an existing user, choose **Change access** in the **Users** table instead. In the test version a user has one role, either in all talkgroups of their network types or in one talkgroup. A user with access to *all* talkgroups of a network type gets a new talkgroup automatically.
+For an existing user, choose **Change access** in the **Users** table instead. In the test version a user has one role, either in all talkgroups of their network types or in one talkgroup. A user with access to *all* talkgroups of a network type gets a new talkgroup automatically. A cluster manager can remove such a user from single talkgroups.
 
 ## Check that it works
 
@@ -93,16 +93,28 @@ Each call ends at the talkgroup's talk time limit, so that a stuck button cannot
 
 A talkgroup of the type TEST is a safe place to practise. It can have a parrot, which repeats each call so that people hear how they sound. Everyone in the talkgroup hears the parrot, and every radio in it transmits what the parrot says. Members need the network type TEST, but no RHA68 handle.
 
+## Change or delete a talkgroup
+
+A cluster manager does this in the **Talkgroups** table under **Management**.
+
+| To | Ask for | What happens |
+| --- | --- | --- |
+| Give the talkgroup a new name | **Rename** | Users, radios and settings stay |
+| See who has access | **Users** | The list shows what each person may do |
+| Take one person out | **Users**, then **Remove** | It works at once, even in the middle of a call. The person keeps their other talkgroups |
+| Take that person back | **Users**, then **Let back in** | The person has the same rights as before |
+| End the talkgroup | **Delete** | Its radios must be removed first. It cannot be undone |
+
 ## Look after your talkgroups
 
-- Go through the list of people a few times a year. Ask for access to be removed when someone leaves.
+- Go through the list of people a few times a year. A cluster manager sees it under **Users** in the **Talkgroups** table. Ask for access to be removed when someone leaves.
 - Agree on a backup for when LFMconnect does not work, such as a radio channel or phone number.
 - Tell the members before you change anything.
 
 ## Planned: settings for each talkgroup
 
 - **One or many talkers.** You will choose between one talker at a time, as today, and mixed sound, where several people are heard together. Mixed suits linked repeaters.
-- **Members.** You will add and remove members, and give rights to listen and talk.
+- **Members.** You will add and remove members yourself, and give rights to listen and talk.
 - **Public listening.** Some talkgroups can be opened for anyone to listen to on a web page, without delay. Who approves this is not decided.
 
 ## Planned: recording

@@ -2,7 +2,7 @@
 
 # LFMconnect: cluster manager guide
 
-Version 0.20 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.21 · 26 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -10,7 +10,7 @@ A cluster manager, also called the cluster master, has the highest authority in 
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. Where the design is still a proposal, the text says so. Several control nodes have been tried together only on one computer, not on real servers.
 
-**Which release.** The guide describes release 0.14.0. Releases 0.10.0 to 0.13.1 do not have [passkeys](#protect-management-with-passkeys) or [several control nodes](#use-several-control-nodes), but otherwise they work in the same way. In release 0.9.0 and older ones, only you, the first cluster manager, can also have an authenticator app. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
+**Which release.** The guide describes the first release after 0.14.0. Release 0.14.0 and older ones cannot [rename or delete a talkgroup](#rename-or-delete-a-talkgroup), or [remove a user from only one](#remove-a-user-from-a-talkgroup). Releases 0.10.0 to 0.13.1 also do not have [passkeys](#protect-management-with-passkeys) or [several control nodes](#use-several-control-nodes), but otherwise they work in the same way. In release 0.9.0 and older ones, only you, the first cluster manager, can also have an authenticator app. Release 0.5.1 and older ones do not say in the events that the password was right but the code wrong. Release 0.5.0 and older ones do not warn about [the GitHub token](#pass-on-the-warning-about-the-github-token). Release 0.3.0 and older ones do not have the talk time limit. Releases 0.1.0 and 0.1.1 do not have the network type TEST, the parrot or **Change access**.
 
 ## Who does what
 
@@ -109,7 +109,31 @@ Add talkgroups first, because users and radio nodes are connected to them.
 
 The types are never mixed. A user hears a talkgroup only if they have its network type.
 
-The test version cannot rename or remove a talkgroup, so check the name before you add it.
+The network type can never be changed later. The name can.
+
+### Rename or delete a talkgroup
+
+![The Talkgroups table](images/parrot-setting.png)
+
+- **To rename,** choose **Rename** in the **Talkgroups** table, type the new name and choose **Save**. The users, radios and settings stay, and a call in the talkgroup goes on.
+- **To delete,** remove the talkgroup's radios first. Then choose **Delete**, and choose it again when it asks **Delete … for good?** A call in the talkgroup ends at once. Users who had access only to this talkgroup have none until you give them new access.
+
+You cannot undo a deletion. Tell the dispatchers before you rename or delete.
+
+### Remove a user from a talkgroup
+
+1. In the **Talkgroups** table, choose **Users**. You see who has access to the talkgroup, and what each may do.
+2. Choose **Remove** beside the person, and choose it again to confirm. It takes effect at once, even in the middle of a call.
+
+![The users of a talkgroup](images/talkgroup-users.png)
+
+*Pekka has been removed from Rescue 1.*
+
+- **The user keeps their other talkgroups.** If they were connected to this one, they cannot talk until they choose another.
+- **To give the access back,** choose **Let back in**. If the user had access only to this talkgroup, they are no longer in the list. Use [Change access](#change-a-users-access) instead.
+- **A removed user stays out,** even if you change their role or give them all talkgroups. They get back in only with **Let back in**, or when you choose this very talkgroup in **Change access**.
+
+After somebody has renamed or deleted a talkgroup, or removed a user from one, the control node cannot go back to release 0.14.0 or older.
 
 ### Set the talk time limit
 
@@ -117,8 +141,6 @@ Each talkgroup has a talk time limit, so that a stuck button cannot block it. It
 
 1. Under **Management**, find the **Talkgroups** table.
 2. Choose 15 seconds to 3 minutes under **Talk time limit**. It is saved at once and counts from the next call.
-
-![The Talkgroups table](images/parrot-setting.png)
 
 - **A dispatcher's call ends** at the limit. The page warns them 10 seconds before.
 - **A radio that receives for longer is muted,** for dispatchers and for the other radios, until its channel is quiet. A stuck button on one radio then does not block the talkgroup.
@@ -167,6 +189,8 @@ Half a second after a call ends, the parrot repeats up to 30 seconds of it to ev
 3. Choose **Save access**.
 
 ![The form for changing a user's access](images/change-access.png)
+
+Under **Where**, you can also choose **No talkgroups**. The user can then sign in but hears nothing. If the user has been [removed from a talkgroup](#remove-a-user-from-a-talkgroup), the form says so.
 
 If you take something away, it takes effect at once, even in the middle of a call. If you only add something, the user gets it when nobody is talking in their talkgroups. Their page connects again by itself.
 
@@ -318,6 +342,7 @@ Names, email addresses and phone numbers are personal data. Collect only what LF
 | You lost both your phone and the saved text key | Sign in with your passkey. If you have no passkey either, nobody can manage the cluster in the test version, and it has to be created again |
 | You lost all your passkeys | Ask the control node admin to remove them on the server. See [Protect management with passkeys](#protect-management-with-passkeys) |
 | "Passkeys do not work at this address" | Open the cluster's main web address, or that of another control node, by its own name |
+| "Remove the radios of this talkgroup first" | A talkgroup with radios cannot be deleted. Ask a radio node admin to remove its radios, or to move them by adding them again in another talkgroup |
 | "Changes are made on the main control node" | Open the main one with the link in the message |
 | Your account may be in someone else's hands | Ask the control node admin to stop the control node at once |
 
