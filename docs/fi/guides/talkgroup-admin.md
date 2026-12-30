@@ -2,17 +2,17 @@
 
 # LFMconnect: puheryhmän ylläpitäjän ohje
 
-Versio 0.8 · 26.12.2026 · Kauto Huopio OH2LFM
+Versio 0.9 · 27.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.8. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.9. Englanninkielinen asiakirja on ensisijainen.*
 
 Puheryhmän ylläpitäjä huolehtii yhdestä tai useammasta puheryhmästä: niiden nimistä, niihin kuuluvista radioista ja siitä, kuka saa kuunnella ja puhua.
 
 **Tästä versiosta.** Puheryhmän ylläpitäjän roolia on ehdotettu suunnitelmassa, mutta testiversiossa sitä ei ole. Siihen asti klusterin pääkäyttäjä tekee nämä muutokset. Käytä ohjetta nyt puheryhmiesi suunnitteluun ja oikeiden muutosten pyytämiseen.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisun 0.14.0 jälkeistä ensimmäistä julkaisua. Julkaisussa 0.14.0 ja sitä vanhemmissa ei voi nimetä puheryhmää uudelleen, poistaa sitä eikä poistaa käyttäjää vain yhdestä puheryhmästä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole myöskään puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei voi muuttaa olemassa olevan käyttäjän oikeuksia, eikä niissä ole verkkotyyppiä TEST eikä papukaijaa.
+**Mikä julkaisu.** Ohje kuvaa julkaisua 0.15.0. Julkaisussa 0.14.0 ja sitä vanhemmissa ei voi nimetä puheryhmää uudelleen, poistaa sitä eikä poistaa käyttäjää vain yhdestä puheryhmästä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei ole myöskään puheaikarajaa. Julkaisuissa 0.1.0 ja 0.1.1 ei voi muuttaa olemassa olevan käyttäjän oikeuksia, eikä niissä ole verkkotyyppiä TEST eikä papukaijaa.
 
 ## Mitä rooliin kuuluu
 
