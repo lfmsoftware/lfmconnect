@@ -2,7 +2,7 @@
 
 # LFMconnect: talkgroup admin guide
 
-Version 0.8 · 26 December 2026 · Kauto Huopio OH2LFM
+Version 0.9 · 27 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -10,7 +10,7 @@ A talkgroup admin looks after one or more talkgroups: what they are called, whic
 
 **About this version.** The talkgroup admin role is proposed in the design but does not exist in the test version. Until it does, a cluster manager makes these changes. Use this guide today to plan your talkgroups and to ask for the right changes.
 
-**Which release.** The guide describes the first release after 0.14.0. Release 0.14.0 and older ones cannot rename or delete a talkgroup, or remove a user from only one. Release 0.3.0 and older ones also do not have the talk time limit. Releases 0.1.0 and 0.1.1 cannot change the access of an existing user, and do not have the network type TEST or the parrot.
+**Which release.** The guide describes release 0.15.0. Release 0.14.0 and older ones cannot rename or delete a talkgroup, or remove a user from only one. Release 0.3.0 and older ones also do not have the talk time limit. Releases 0.1.0 and 0.1.1 cannot change the access of an existing user, and do not have the network type TEST or the parrot.
 
 ## What the role covers
 
