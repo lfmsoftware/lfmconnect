@@ -2,11 +2,11 @@
 
 # LFMconnect: radioliitännän vaihtoehdot
 
-Versio 0.9 · 22.12.2026 · Kauto Huopio OH2LFM
+Versio 0.10 · 22.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai uudempi (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.9. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.10. Englanninkielinen asiakirja on ensisijainen.*
 
 ## Yhteenveto
 
@@ -16,7 +16,7 @@ Kortista tarkastellaan kahta muotoa. C-Median CM108- tai CM119-piiriin perustuva
 
 **Suunnitteluperiaate: monipuolinen ja mukautuva.** LFMconnect ei sitoudu yhteen korttiin eikä yhteen solmutietokoneeseen. Mitä tahansa liitäntäkorttia, joka tarjoaa tarvittavat signaalit, voidaan tukea lisäämällä sille korttiprofiili. USB-kortit ja HAT-lisäkortit ovat tasavertaisia vaihtoehtoja, samoin Raspberry Pi- ja x86-solmutietokoneet.
 
-Motorola CM360 kytketään takana olevasta lisälaiteliittimestä. Siitä saadaan vastaanotto- ja lähetysääni, PTT, tieto kohinasalvan avautumisesta ja kanavanvalintatulojen kautta enintään 7 kanavaa. Radiota ei ohjelmoida tämän liitännän kautta.
+Motorola CM360 kytketään takana olevasta lisälaiteliittimestä. Siitä saadaan vastaanotto- ja lähetysääni, PTT, tieto kohinasalvan avautumisesta ja kahden kanavanvalintatulon kautta enintään 4 kanavaa. Radiota ei ohjelmoida tämän liitännän kautta.
 
 ## Mitä liitännän on tarjottava
 
@@ -26,7 +26,7 @@ Motorola CM360 kytketään takana olevasta lisälaiteliittimestä. Siitä saadaa
 | Lähetysääni | Linjatasoinen ääni solmusta radion mikrofoni- tai datatuloon | Päivystäjän ja puheryhmän puhe radioon |
 | PTT-lähtö | Kytkee lähettimen optoerottimella tai avokollektorikytkimellä | Lähetyksen ohjaus, jonka ehdottoman aikarajan solmu valvoo |
 | Kohinasalpa- eli COS-tulo | Radion signaali, kun se vastaanottaa kantoaallon (tai oikean CTCSS-äänen) | Ääntä lähetetään vain, kun joku puhuu; liikenne näkyy käyttöliittymässä |
-| Kanavanvalintalähdöt | Muutama digitaalinen linja radioille, joiden kanava vaihdetaan nastoilla (CM360: enintään 7 kanavaa) | Kanavan vaihto etänä |
+| Kanavanvalintalähdöt | Muutama digitaalinen linja radioille, joiden kanava vaihdetaan nastoilla (CM360: enintään 4 kanavaa 2 linjalla) | Kanavan vaihto etänä |
 | Galvaaninen erotus | Erotetut ääni- ja ohjauslinjat | Estää maasilmukat ja suojaa solmua radion puolen vioilta |
 | Dupleksiääni | Vastaanotto ja lähetys auki yhtä aikaa | Tarvitaan myöhemmin toistimissa; ei haittaa simpleksiradioissa |
 | Linux-tuki ilman omia ajureita | USB:n vakioääniluokka ja HID GPIO, tai HAT-kortissa Linuxin vakioytimen tukema I2S-koodekki | Yksinkertainen ja luotettava levykuva ja etäpäivitykset |
@@ -122,7 +122,7 @@ Kortti, jossa on kaksi radioporttia (kuten ICS PI-REPEATER-2X), näkyy kahtena e
 
 **Profiilit**
 
-Profiili on osa solmun ohjelmistoa (yksi korttimallia kohti), ei erillinen tekstitiedosto. Se kertoo, miten kortti tunnistetaan (USB:n valmistaja- ja tuotetunnus tai HAT-kortin tunniste-EEPROM), mitkä linjat välittävät PTT:n, COS:n, CTCSS:n ja kanavanvalinnan, mikä niiden napaisuus on, sekä oletusäänitasot ja kanavien koodauksen. CM360:ssa koodaus on luultavasti 3 binäärilinjaa, mikä on varmistettava. Kun uusi kortti sopii olemassa olevaan ajuriin, tarvitaan vain uusi profiili eikä uutta ajuria.
+Profiili on osa solmun ohjelmistoa (yksi korttimallia kohti), ei erillinen tekstitiedosto. Se kertoo, miten kortti tunnistetaan (USB:n valmistaja- ja tuotetunnus tai HAT-kortin tunniste-EEPROM), mitkä linjat välittävät PTT:n, COS:n, CTCSS:n ja kanavanvalinnan, mikä niiden napaisuus on, sekä oletusäänitasot ja kanavien koodauksen. CM360:ssa koodaus on 2 binäärilinjaa, joilla saadaan 4 kanavaa. Kun uusi kortti sopii olemassa olevaan ajuriin, tarvitaan vain uusi profiili eikä uutta ajuria.
 
 ## Motorola CM360:n kytkeminen
 
@@ -130,17 +130,17 @@ CM360:n takana olevassa lisälaiteliittimessä on ohjelmoitavia nastoja. Niiden 
 
 - **Kohinasalvan tunnistus:** yksi nasta asetetaan kohinasalvan tilan lähdöksi ja kytketään liitännän COS-tuloon, jolloin solmu tietää tarkasti, milloin radio vastaanottaa.
 
-- **Kanavanvalinta:** muita nastoja asetetaan kanavanvalintatuloiksi. Solmu ohjaa niitä optoerotetuilla lähdöillä, ja käyttöön saadaan enintään 7 kanavaa, mikä riittää suunniteltuun käyttöön.
+- **Kanavanvalinta:** muita nastoja asetetaan kanavanvalintatuloiksi. Solmu ohjaa niitä optoerotetuilla lähdöillä, ja käyttöön saadaan enintään 4 kanavaa. Motorolan CM-sarjan huolto-ohjeen mukaan vain nastat 8, 12 ja 14 ovat ohjelmoitavia tuloja ja lähtöjä, ja yksi niistä kertoo kohinasalvan tilan, joten kanaville jää kaksi linjaa. Kauto hyväksyi 4 kanavaa 31.12.2026.
 
 - **Ääni ja PTT:** myös vastaanottoääni, lähetysääni ja PTT tulevat lisälaiteliittimestä, joten yksi kaapeli hoitaa kaiken.
 
-- **Mistä kanavalinjat tulevat:** itse liitäntäkortin erotetuista lähdöistä, ei koskaan solmutietokoneen omista GPIO-nastoista. Seitsemään kanavaan tarvitaan luultavasti 3 binäärikoodattua linjaa (varmistettava CM360:n dokumenteista).
+- **Mistä kanavalinjat tulevat:** itse liitäntäkortin erotetuista lähdöistä, ei koskaan solmutietokoneen omista GPIO-nastoista. Kahdella binäärikoodatulla linjalla saadaan käyttöön nuo 4 kanavaa.
 
 - **Kanavan takaisinluku:** vielä ei ole varmistettu, ilmoittaako radio käytössä olevan kanavan takaisin. Siihen asti solmu pitää kirjaa käsketystä kanavasta ja näyttää sen käyttöliittymässä.
 
 Pieni sovitinkaapeli tai -kortti radioperhettä kohti (liitin, äänitasot, optoerottimet kanavalinjoille) pitää asennukset samanlaisina. Sen suunnitelman voi julkaista hankkeen laitteistolisenssillä.
 
-**Ensimmäinen kortti: RIM-Lite.** RIM-Litessä ei ole kanavanvalintalähtöjä, joten sen kanssa CM360 pysyy yhdellä kanavalla. Enintään 7 kanavaan tarvitaan kortti, jossa on kanavalähdöt. CM360:n lisälaiteliittimen nastat ja tasot, jotka on otettu Motorolan CM-sarjan perushuolto-ohjeesta, sekä suunniteltu kaapeli ovat asiakirjassa [Ensimmäinen koe oikealla radiolla](../first-radio-test.md). Repeater Builderin piirustusten mukaan RIM-Lite V2 katkaisee PTT:n itse noin 1,1 sekunnin kuluttua USB-liikenteen loppumisesta (laskettu), mikä on hyödyllinen laitetason varmistus. Virraton kortti kuitenkin vetää PTT-linjan noin 0,75 volttiin, lähelle tasoa, jolla CM360 lähettää, joten kaapelin PTT-linjaan tarvitaan Schottky-diodi. Repeater Builderin RIM-Max v2 (piirustus RB\_RIM\_Max\_v2) on kortti Motorolan 16- ja 20-nastaisille liittimille. Siinä on sama piiri, sama PTT-katkaisu ja neljä kanavanvalintalähtöä. Sillä CM360 voisi saada kanavansa, mutta sopivuutta CM360:een ei ole varmistettu, eikä LFMconnectin ajuri vielä käytä näitä lähtöjä.
+**Ensimmäinen kortti: RIM-Lite.** RIM-Litessä ei ole kanavanvalintalähtöjä, joten sen kanssa CM360 pysyy yhdellä kanavalla. Kanavan vaihtamiseen tarvitaan kortti, jossa on kanavalähdöt, kuten RIM-Maxtrac (alla). CM360:n lisälaiteliittimen nastat ja tasot, jotka on otettu Motorolan CM-sarjan perushuolto-ohjeesta, sekä suunniteltu kaapeli ovat asiakirjassa [Ensimmäinen koe oikealla radiolla](../first-radio-test.md). Repeater Builderin piirustusten mukaan RIM-Lite V2 katkaisee PTT:n itse noin 1,1 sekunnin kuluttua USB-liikenteen loppumisesta (laskettu), mikä on hyödyllinen laitetason varmistus. Virraton kortti kuitenkin vetää PTT-linjan noin 0,75 volttiin, lähelle tasoa, jolla CM360 lähettää, joten kaapelin PTT-linjaan tarvitaan Schottky-diodi. Repeater Builderin RIM-Max v2 (piirustus RB\_RIM\_Max\_v2) on kortti Motorolan 16- ja 20-nastaisille liittimille. Siinä on sama piiri, sama PTT-katkaisu ja neljä kanavanvalintalähtöä. Kehitteillä on RIM-Maxtrac-kortin ajuri, joka antaa CM360:lle 4 kanavaa kahdella näistä lähdöistä. Sitä on kokeiltu vasta simuloidulla kortilla. Kytkentä ja kanavien koodaus ovat teknisen käsikirjan luvussa [Kanavan vaihtaminen RIM-Maxtrac-kortilla](../manual/technical-manual.md#kanavan-vaihtaminen-rim-maxtrac-kortilla). Kortissa ei ole erotusta, ja sen piirustuksessa nasta 9 on kytketty maahan. CM360:ssa nasta 9 on hätätulo, joten tämä on otettava huomioon kaapelin suunnittelussa.
 
 ## Valintaperusteet ja seuraavat vaiheet
 
