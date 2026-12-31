@@ -771,6 +771,7 @@ The page is plain HTML, CSS and JavaScript without a framework or outside code.
 | `lang.js`, `fi.js` | The choice of language, and the Finnish texts |
 
 - **The microphone is open while the page listens**, but its track is switched off except while the user talks. Browsers show it as in use all the time.
+- **If there is no microphone, the page says why** and offers to try again: the browser or the computer refuses it, none is connected, or it does not start. The talk buttons then say **No microphone**. The page tries again by itself when the browser reports that the user has allowed it, or when a device is connected.
 - **One track for the whole session.** The microphone passes through a level control into one lasting track, so a headset can be changed without a new connection.
 - **The page never shows a turn before the control node has confirmed it.** The permit tone sounds then.
 - **It releases by itself** when the window loses focus while a button is held, the page is hidden, the microphone disappears, or no tick has come for 1.5 seconds.

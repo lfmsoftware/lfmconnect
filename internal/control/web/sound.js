@@ -65,6 +65,7 @@ export async function startSound(onLost) {
 
 export function stopSound() {
   opening++;
+  showProblem(null);
   raw?.stop();
   raw = null;
   if (noticePlayer) noticePlayer.srcObject = null;
@@ -74,6 +75,29 @@ export function stopSound() {
   players.clear();
   quiet = false;
 }
+
+// Why there is no microphone. It stays on the page until there is one, because
+// the talk buttons do not work without it.
+let problem = null;
+function noMicText({ name, message }) {
+  if (name === 'NotAllowedError' && /system/i.test(message)) return T('This computer does not let the browser use the microphone. Allow it in the computer’s privacy settings, for desktop apps too.');
+  if (name === 'NotAllowedError') return T('Your browser does not let this page use the microphone. Choose the icon beside the web address and allow the microphone.');
+  if (name === 'NotFoundError') return T('No microphone was found. Connect one, and check that it is switched on in the computer’s sound settings.');
+  if (name === 'NotReadableError' || name === 'AbortError') return T('The microphone does not start. Close other programs that may be using it, connect it again, or choose another one under Sound settings. Also check the computer’s privacy settings.');
+  return T('The browser could not open the microphone.');
+}
+function showProblem(e) {
+  problem = e;
+  $('no-mic').hidden = !e;
+  $('no-mic-text').textContent = e ? noMicText(e) : '';
+}
+onLanguage(() => showProblem(problem));
+$('mic-again').addEventListener('click', () => ctx && openMic());
+
+// The browser tells when the user allows the microphone in its settings.
+navigator.permissions?.query({ name: 'microphone' }).then((p) => {
+  p.addEventListener('change', () => { if (p.state === 'granted' && ctx && !raw) openMic(); });
+}).catch(() => {}); // not every browser can tell
 
 let source = null;
 async function openMic() {
@@ -88,21 +112,23 @@ async function openMic() {
   });
   let stream = null;
   let missing = false;
+  let failure = null;
   try {
     stream = await ask(wanted ? { exact: wanted } : undefined);
   } catch (e) {
-    if (wanted && ['OverconstrainedError', 'NotFoundError', 'NotReadableError'].includes(e.name)) {
+    if (wanted && e.name !== 'NotAllowedError') { // the default may still work
       missing = true;
-      stream = await ask(undefined).catch(() => null);
+      stream = await ask(undefined).catch((e2) => { failure = e2; return null; });
+    } else {
+      failure = e;
     }
   }
   if (mine !== opening || !ctx) { // another choice was made meanwhile
     stream?.getTracks().forEach((t) => t.stop());
     return;
   }
-  if (!stream) {
-    say(T('The microphone is not available, so you can listen but not talk. Connect one or allow it in your browser, then choose it under Sound settings.'));
-  } else {
+  showProblem(failure);
+  if (stream) {
     raw = stream.getAudioTracks()[0];
     const track = raw;
     track.addEventListener('ended', () => {
@@ -249,7 +275,11 @@ $('test-speaker').addEventListener('click', () => tone('denied'));
 
 // The microphone test records on this computer only.
 $('test-mic').addEventListener('click', async () => {
-  if (!raw || testing) return;
+  if (!ctx || testing) return;
+  if (!raw) { // try again; if it fails, the page tells why
+    await openMic();
+    if (!raw) return;
+  }
   testing = true;
   const button = $('test-mic');
   const label = button.firstChild; // the same text node stays, so that lang.js can translate it
