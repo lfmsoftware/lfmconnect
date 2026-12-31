@@ -2,7 +2,7 @@
 
 # LFMconnect: radio interface considerations
 
-Version 0.9 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.10 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
@@ -14,7 +14,7 @@ Two forms of card are considered. A **USB interface** built on the C-Media CM108
 
 **Design principle: versatile and accommodating.** LFMconnect does not lock in one card or one node computer. Any interface card that provides the required signals can be supported by adding a card profile, and both USB cards and HATs, on Raspberry Pi as well as x86 node computers, are first-class options.
 
-The Motorola CM360 connects through its rear accessory connector: receive and transmit audio, PTT, a squelch-detect output, and up to 7 channels through channel-select inputs. No radio programming is done over the interface.
+The Motorola CM360 connects through its rear accessory connector: receive and transmit audio, PTT, a squelch-detect output, and up to 4 channels through two channel-select inputs. No radio programming is done over the interface.
 
 ## What the interface must provide
 
@@ -24,7 +24,7 @@ The Motorola CM360 connects through its rear accessory connector: receive and tr
 | Transmit audio | Line-level audio from the node to the radio’s microphone or data input | Dispatcher and talkgroup speech to the radio |
 | PTT output | Keys the transmitter, through an opto-isolator or open-collector switch | Transmit control with a hard time-out on the node |
 | Squelch / COS input | Signal from the radio when a carrier (or valid CTCSS) is received | Sends audio only when someone talks; shows activity in the UI |
-| Channel-select outputs | A few digital lines for radios that change channel through pins (CM360: up to 7 channels) | Remote channel change |
+| Channel-select outputs | A few digital lines for radios that change channel through pins (CM360: up to 4 channels on 2 lines) | Remote channel change |
 | Electrical isolation | Isolated audio and control lines | Avoids ground loops and protects the node from radio-side faults |
 | Full-duplex audio | Receive and transmit paths open at the same time | Needed for repeaters later; harmless for simplex radios |
 | Linux support without custom drivers | Standard USB audio class plus HID GPIO, or a mainline I2S codec driver for a HAT | Simple, robust node image and over-the-air updates |
@@ -120,7 +120,7 @@ A card with two radio ports (such as the ICS PI-REPEATER-2X) appears as two sepa
 
 **Profiles**
 
-A profile is part of the node software (one per card model), not a separate text file. It says how to recognise the card (USB vendor and product ID, or the HAT’s ID EEPROM), which lines carry PTT, COS, CTCSS and channel select, their polarity, default audio levels and the channel coding. For the CM360 the coding is probably 3 binary lines, to verify. Supporting a new card that fits an existing driver needs only a new profile, not a new driver.
+A profile is part of the node software (one per card model), not a separate text file. It says how to recognise the card (USB vendor and product ID, or the HAT’s ID EEPROM), which lines carry PTT, COS, CTCSS and channel select, their polarity, default audio levels and the channel coding. For the CM360 the coding is 2 binary lines, giving 4 channels. Supporting a new card that fits an existing driver needs only a new profile, not a new driver.
 
 ## Connecting the Motorola CM360
 
@@ -128,17 +128,17 @@ The CM360’s rear accessory connector has programmable pins. Their functions ar
 
 - **Squelch detect:** one pin is set as a squelch-detect output, wired to the interface’s COS input, so the node knows exactly when the radio is receiving.
 
-- **Channel select:** other pins are set as channel-select inputs. The node drives them through opto-isolated outputs, reaching up to 7 channels, which is enough for the planned use.
+- **Channel select:** other pins are set as channel-select inputs. The node drives them through opto-isolated outputs, reaching up to 4 channels. Motorola’s CM service manual lists only pins 8, 12 and 14 as programmable inputs and outputs, and one of them carries the squelch, so two lines remain. Kauto accepted 4 channels on 31 Dec 2026.
 
 - **Audio and PTT:** receive audio, transmit audio and PTT also come from the accessory connector, so one cable carries everything.
 
-- **Channel lines source:** the lines come from isolated outputs on the radio interface card itself, never from the node computer’s own GPIO. Reaching 7 channels probably takes 3 binary-coded lines (to verify against the CM360 documentation).
+- **Channel lines source:** the lines come from isolated outputs on the radio interface card itself, never from the node computer’s own GPIO. Two binary-coded lines reach the 4 channels.
 
 - **Channel readback:** whether the radio reports the active channel back is not yet confirmed. Until then, the node tracks the commanded channel and shows it in the UI.
 
 A small adapter cable or board per radio family (connector, audio levels, opto-isolators for channel lines) keeps installations repeatable. Its design can be published under the project’s hardware licence.
 
-**First card: RIM-Lite.** The RIM-Lite has no channel-select outputs, so with it the CM360 stays on one channel. Reaching up to 7 channels needs a card with channel outputs. The CM360 accessory pins and levels, taken from Motorola’s CM series basic service manual, and the planned cable are in [First test with a real radio](../first-radio-test.md). According to Repeater Builder’s drawings, the RIM-Lite V2 cuts PTT by itself about 1.1 s after USB traffic stops (calculated), a useful hardware backstop. An unpowered card, however, pulls the PTT line down to about 0.75 V, close to the level where the CM360 transmits, so the cable needs a Schottky diode in the PTT line. Repeater Builder’s RIM-Max v2 (drawing RB\_RIM\_Max\_v2) is a card for Motorola 16-pin and 20-pin connectors with the same chip, the same PTT cut-off and four channel-select outputs. It could give the CM360 its channels, but its fit with the CM360 is not verified, and the LFMconnect driver does not use those outputs yet.
+**First card: RIM-Lite.** The RIM-Lite has no channel-select outputs, so with it the CM360 stays on one channel. Changing channel needs a card with channel outputs, such as the RIM-Maxtrac (below). The CM360 accessory pins and levels, taken from Motorola’s CM series basic service manual, and the planned cable are in [First test with a real radio](../first-radio-test.md). According to Repeater Builder’s drawings, the RIM-Lite V2 cuts PTT by itself about 1.1 s after USB traffic stops (calculated), a useful hardware backstop. An unpowered card, however, pulls the PTT line down to about 0.75 V, close to the level where the CM360 transmits, so the cable needs a Schottky diode in the PTT line. Repeater Builder’s RIM-Max v2 (drawing RB\_RIM\_Max\_v2) is a card for Motorola 16-pin and 20-pin connectors with the same chip, the same PTT cut-off and four channel-select outputs. A driver for the RIM-Maxtrac card, using two of these outputs to give the CM360 its 4 channels, is in development and so far tested only with a simulated card. The section [Changing channel with the RIM-Maxtrac](../manual/technical-manual.md#changing-channel-with-the-rim-maxtrac) of the technical manual has the wiring and the channel coding. The card has no isolation, and its drawing connects pin 9 to ground; on the CM360 pin 9 is the emergency input, so the cable design must take this into account.
 
 ## Selection criteria and next steps
 
