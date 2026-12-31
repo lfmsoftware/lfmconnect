@@ -385,7 +385,7 @@ Some servers still have a token that they once needed to get new versions. If it
 | Problem | What to do |
 | --- | --- |
 | No sound | Check that the talkgroup is not muted, also in the Android app. Then, in a browser, open **Sound settings**, check the speaker and the volume, and choose **Test speaker**. Check the computer's own volume too |
-| The talk button is grey | The browser cannot use a microphone. Connect one, or allow it in the browser's settings for this page. Then choose it under **Sound settings**. If a line above the panels says that you can no longer talk in a talkgroup, choose **Connect** in another one |
+| The talk button is grey, or says **No microphone** | The browser cannot use a microphone. The page tells why above the talkgroups. Connect or allow the microphone, and choose **Try again**. On Windows, also check **Settings > Privacy & security > Microphone**, where desktop apps need permission too. If a line above the panels says that you can no longer talk in a talkgroup, choose **Connect** in another one |
 | The space bar does not talk after you ticked a box or chose from a list | Click an empty part of the talkgroup panel. Releases from 0.6.0 on do not have this fault |
 | Others hear you badly | Open **Sound settings**. Check that the right microphone is chosen, set its level and use **Test microphone** |
 | "The microphone you chose is not available" | Your headset is disconnected, so the default microphone is used. Connect the headset again or choose another |

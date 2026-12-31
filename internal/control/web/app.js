@@ -553,7 +553,7 @@ function render() {
     t.ptt.disabled = !micReady() || mustChoose;
     const several = connected.length > 1 && selected.has(tg.id);
     const sticky = $('sticky').checked;
-    t.ptt.textContent = pressed?.sticky ? T('Press to stop talking') : tg.mine ? T('Release to listen')
+    t.ptt.textContent = !micReady() ? T('No microphone') : pressed?.sticky ? T('Press to stop talking') : tg.mine ? T('Release to listen')
       : several ? (sticky ? T`Press to talk to ${connected.length} talkgroups` : T`Hold to talk to ${connected.length} talkgroups`)
         : sticky ? T('Press to talk') : T('Hold to talk');
     t.showMute();
