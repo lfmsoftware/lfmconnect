@@ -2,7 +2,7 @@
 
 # LFMconnect: dispatcher guide
 
-Version 0.31 · 27 December 2026 · Kauto Huopio OH2LFM
+Version 0.32 · 31 December 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
@@ -10,7 +10,7 @@ As a dispatcher you listen to talkgroups, talk to them and change radio channels
 
 **About this version.** LFMconnect is in early testing. The steps in this guide work in the test version, unless a heading says *planned*. No real radio has been tried with it yet, so do not rely on it for real operations.
 
-**Which release.** The guide describes release 0.15.0. In release 0.14.0 and older ones, you can talk at once in another talkgroup when you [lose the one you were connected to](#if-you-lose-a-talkgroup). Release 0.13.1 and older ones also do not go on to [another control node](#if-the-control-node-does-not-answer). In release 0.13.0 and older ones, the Android app does not have **Mute**, its talk button stays below the talkgroups when the phone is on its side, and turning the phone ends your call. Releases 0.10.0 to 0.12.0 are only in English, but otherwise they work in the same way. In release 0.9.0 and older ones, dispatchers also cannot set up an authenticator app. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
+**Which release.** The guide describes the first release after 0.15.1. Release 0.15.1 and older ones do not tell why the microphone does not work, and have no **Try again** button. In release 0.14.0 and older ones, you can talk at once in another talkgroup when you [lose the one you were connected to](#if-you-lose-a-talkgroup). Release 0.13.1 and older ones also do not go on to [another control node](#if-the-control-node-does-not-answer). In release 0.13.0 and older ones, the Android app does not have **Mute**, its talk button stays below the talkgroups when the phone is on its side, and turning the phone ends your call. Releases 0.10.0 to 0.12.0 are only in English, but otherwise they work in the same way. In release 0.9.0 and older ones, dispatchers also cannot set up an authenticator app. In release 0.5.1 and older ones, the Android app shows only the numbers of the channels. Release 0.5.0 and older ones show only the numbers of the radios' channels, without names or frequencies, and do not warn about the GitHub token. In release 0.4.0, the Android app also does not have **Press once to talk**, the time left or the radio timeout. Release 0.3.0 and older ones do not have the sticky talk button, the time left or the radio timeout on the web page either, and one turn can last 3 minutes, or 2 with a radio. Their Android app has no **Settings**: **Sign out** is at the top of its screen, and the short tone when you can talk may not be heard. Talking to several talkgroups at once is not in release 0.1.2 or older ones. Releases 0.1.0 and 0.1.1 also lack the parrot, the installation of the page as an app, and the control node's version at the top of the page. From release 0.1.2 on, that version is shown after the cluster's name.
 
 ## Words you will meet
 
@@ -91,7 +91,7 @@ If the app is required later, you are signed out, and the page asks you to set i
 1. Open the web address of your cluster, for example `https://lfmconnect.example.com`.
 2. Sign in with your email or cluster handle and your password. If you use an authenticator app, also type the code that it shows. Otherwise leave the one-time code empty.
 3. Choose **Start listening**.
-4. When the browser asks to use the microphone, allow it. The microphone is sent only while you talk.
+4. When the browser asks to use the microphone, allow it. The microphone is sent only while you talk. If it does not work, the page tells why, and you can choose **Try again** when you have put it right.
 5. In **Location or role**, type where you are or what you do, for example `Station 2, desk 1` or `Shift leader`. Other dispatchers in your talkgroups see it.
 
 The browser remembers your location or role on this computer. Change it when you move or hand over, and leave it empty if you do not want to show anything. LFMconnect never reads your position from the device.
@@ -385,7 +385,7 @@ Some servers still have a token that they once needed to get new versions. If it
 | Problem | What to do |
 | --- | --- |
 | No sound | Check that the talkgroup is not muted, also in the Android app. Then, in a browser, open **Sound settings**, check the speaker and the volume, and choose **Test speaker**. Check the computer's own volume too |
-| The talk button is grey, or says **No microphone** | The browser cannot use a microphone. The page tells why above the talkgroups. Connect or allow the microphone, and choose **Try again**. On Windows, also check **Settings > Privacy & security > Microphone**, where desktop apps need permission too. If a line above the panels says that you can no longer talk in a talkgroup, choose **Connect** in another one |
+| The talk button is grey or says **No microphone**, or the page says "You can listen but not talk" | The browser cannot use a microphone. The page tells why above the talkgroups. Connect or allow the microphone, and choose **Try again**. On Windows, also check **Settings > Privacy & security > Microphone**, where desktop apps need permission too. If a line above the panels says that you can no longer talk in a talkgroup, choose **Connect** in another one |
 | The space bar does not talk after you ticked a box or chose from a list | Click an empty part of the talkgroup panel. Releases from 0.6.0 on do not have this fault |
 | Others hear you badly | Open **Sound settings**. Check that the right microphone is chosen, set its level and use **Test microphone** |
 | "The microphone you chose is not available" | Your headset is disconnected, so the default microphone is used. Connect the headset again or choose another |
