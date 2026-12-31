@@ -2,17 +2,17 @@
 
 # LFMconnect: päivystäjän ohje
 
-Versio 0.31 · 27.12.2026 · Kauto Huopio OH2LFM
+Versio 0.32 · 31.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.31. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.32. Englanninkielinen asiakirja on ensisijainen.*
 
 Päivystäjänä kuuntelet puheryhmiä, puhut niihin ja vaihdat radioiden kanavia. Tarvitset vain tietokoneen, jossa on selain, ja kuulokemikrofonin. Myös Android-puhelin käy liikkuvaksi päivystyspäätteeksi.
 
 **Tästä versiosta.** LFMconnect on varhaisessa testivaiheessa. Tämän ohjeen vaiheet toimivat testiversiossa, ellei otsikossa lue *suunnitteilla*. Järjestelmää ei ole vielä kokeiltu yhdelläkään oikealla radiolla, joten älä luota siihen tositoiminnassa.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.15.0. Julkaisussa 0.14.0 ja sitä vanhemmissa voit puhua heti toiseen puheryhmään, kun [menetät sen, johon olit yhdistettynä](#jos-menetät-puheryhmän). Julkaisu 0.13.1 ja sitä vanhemmat eivät myöskään siirry [toiseen ohjaussolmuun](#jos-ohjaussolmu-ei-vastaa). Julkaisussa 0.13.0 ja sitä vanhemmissa Android-sovelluksessa ei ole painiketta **Mykistä**, puhepainike pysyy puheryhmien alla, vaikka puhelin on vaakasuorassa, ja puhelimen kääntäminen päättää puheenvuorosi. Julkaisut 0.10.0–0.12.0 ovat vain englanniksi, mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi myöskään ottaa käyttöön todennussovellusta. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
+**Mikä julkaisu.** Ohje kuvaa julkaisun 0.15.1 jälkeistä ensimmäistä julkaisua. Julkaisu 0.15.1 ja sitä vanhemmat eivät kerro, miksi mikrofoni ei toimi, eikä niissä ole painiketta **Yritä uudelleen**. Julkaisussa 0.14.0 ja sitä vanhemmissa voit puhua heti toiseen puheryhmään, kun [menetät sen, johon olit yhdistettynä](#jos-menetät-puheryhmän). Julkaisu 0.13.1 ja sitä vanhemmat eivät myöskään siirry [toiseen ohjaussolmuun](#jos-ohjaussolmu-ei-vastaa). Julkaisussa 0.13.0 ja sitä vanhemmissa Android-sovelluksessa ei ole painiketta **Mykistä**, puhepainike pysyy puheryhmien alla, vaikka puhelin on vaakasuorassa, ja puhelimen kääntäminen päättää puheenvuorosi. Julkaisut 0.10.0–0.12.0 ovat vain englanniksi, mutta muuten ne toimivat samalla tavalla. Julkaisussa 0.9.0 ja sitä vanhemmissa päivystäjä ei voi myöskään ottaa käyttöön todennussovellusta. Julkaisussa 0.5.1 ja sitä vanhemmissa Android-sovellus näyttää kanavista vain numerot. Julkaisu 0.5.0 ja sitä vanhemmat näyttävät kaikkialla vain radioiden kanavien numerot ilman nimiä ja taajuuksia, eivätkä ne varoita GitHub-avaimesta. Julkaisun 0.4.0 Android-sovelluksesta puuttuvat lisäksi **Lukittuva puhepainike**, jäljellä oleva aika ja ilmoitus radion puheajan ylittymisestä. Julkaisussa 0.3.0 ja sitä vanhemmissa ei verkkosivullakaan ole lukittuvaa puhepainiketta, jäljellä olevaa aikaa eikä ilmoitusta radion puheajan ylittymisestä, ja yksi puheenvuoro voi kestää 3 minuuttia tai radion kanssa 2 minuuttia. Niiden Android-sovelluksessa ei ole asetuksia: uloskirjautuminen on näytön yläreunassa, eikä lyhyt äänimerkki puhumisen alkaessa välttämättä kuulu. Julkaisussa 0.1.2 ja sitä vanhemmissa ei voi puhua moneen puheryhmään yhtä aikaa. Julkaisuista 0.1.0 ja 0.1.1 puuttuvat myös papukaija, sivun asennus sovelluksena ja ohjaussolmun versio sivun yläreunassa. Julkaisusta 0.1.2 alkaen versio näkyy klusterin nimen perässä.
 
 ## Sanoja, joita kohtaat
 
@@ -93,7 +93,7 @@ Jos sovellusta aletaan vaatia myöhemmin, sinut kirjataan ulos ja sivu pyytää 
 1. Avaa klusterisi verkko-osoite, esimerkiksi `https://lfmconnect.example.com`.
 2. Kirjaudu sisään sähköpostillasi tai käyttäjätunnuksellasi ja salasanallasi. Jos käytät todennussovellusta, kirjoita myös sen näyttämä koodi. Muuten jätä kertakoodi tyhjäksi.
 3. Valitse **Aloita kuuntelu**.
-4. Kun selain pyytää lupaa käyttää mikrofonia, salli se. Mikrofonin ääntä lähetetään vain silloin, kun puhut.
+4. Kun selain pyytää lupaa käyttää mikrofonia, salli se. Mikrofonin ääntä lähetetään vain silloin, kun puhut. Jos mikrofoni ei toimi, sivu kertoo syyn. Kun olet korjannut asian, valitse **Yritä uudelleen**.
 5. Kirjoita kohtaan **Sijainti tai tehtävä**, missä olet tai mitä teet, esimerkiksi `Asema 2, pöytä 1` tai `Vuoroesimies`. Puheryhmiesi muut päivystäjät näkevät sen.
 
 Selain muistaa sijaintisi tai tehtäväsi tällä tietokoneella. Muuta sitä, kun siirryt toiseen paikkaan tai vuoro vaihtuu, ja jätä se tyhjäksi, jos et halua näyttää mitään. LFMconnect ei koskaan lue sijaintiasi laitteesta.
@@ -387,7 +387,7 @@ Joillakin palvelimilla on vielä avain (token), jota ne aiemmin tarvitsivat uusi
 | Ongelma | Mitä tehdä |
 | --- | --- |
 | Ei ääntä | Tarkista, ettei puheryhmää ole mykistetty, myös Android-sovelluksessa. Avaa sitten selaimessa **Ääniasetukset**, tarkista kaiutin ja äänenvoimakkuus ja valitse **Testaa kaiutin**. Tarkista myös tietokoneen oma äänenvoimakkuus |
-| Puhepainike on harmaa | Selain ei voi käyttää mikrofonia. Kytke mikrofoni tai salli se tälle sivulle selaimen asetuksissa. Valitse se sitten kohdassa **Ääniasetukset**. Jos paneelien yläpuolella oleva rivi kertoo, ettet voi enää puhua jossakin puheryhmässä, valitse toisessa **Yhdistä** |
+| Puhepainike on harmaa tai siinä lukee **Ei mikrofonia**, tai sivulla lukee ”Voit kuunnella mutta et puhua” | Selain ei voi käyttää mikrofonia. Sivu kertoo syyn puheryhmien yläpuolella. Kytke mikrofoni tai salli sen käyttö ja valitse **Yritä uudelleen**. Tarkista Windowsissa myös **Asetukset > Tietosuoja ja suojaus > Mikrofoni**, jossa myös työpöytäsovellukset tarvitsevat luvan. Jos paneelien yläpuolella oleva rivi kertoo, ettet voi enää puhua jossakin puheryhmässä, valitse toisessa **Yhdistä** |
 | Välilyönti ei toimi, kun olet valinnut ruudun tai kohdan luettelosta | Napsauta puheryhmäpaneelin tyhjää kohtaa. Julkaisusta 0.6.0 alkaen tätä vikaa ei ole |
 | Muut kuulevat sinut huonosti | Avaa **Ääniasetukset**. Tarkista, että oikea mikrofoni on valittu, säädä sen taso ja käytä painiketta **Testaa mikrofoni** |
 | ”Valitsemasi mikrofoni ei ole käytettävissä” | Kuulokemikrofonisi on irti, joten käytössä on oletusmikrofoni. Kytke kuulokemikrofoni takaisin tai valitse toinen |
