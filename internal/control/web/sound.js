@@ -83,7 +83,7 @@ function noMicText({ name, message }) {
   if (name === 'NotAllowedError' && /system/i.test(message)) return T('This computer does not let the browser use the microphone. Allow it in the computer’s privacy settings, for desktop apps too.');
   if (name === 'NotAllowedError') return T('Your browser does not let this page use the microphone. Choose the icon beside the web address and allow the microphone.');
   if (name === 'NotFoundError') return T('No microphone was found. Connect one, and check that it is switched on in the computer’s sound settings.');
-  if (name === 'NotReadableError' || name === 'AbortError') return T('The microphone does not start. Close other programs that may be using it, and check the computer’s privacy settings.');
+  if (name === 'NotReadableError' || name === 'AbortError') return T('The microphone does not start. Close other programs that may be using it, connect it again, or choose another one under Sound settings. Also check the computer’s privacy settings.');
   return T('The browser could not open the microphone.');
 }
 function showProblem(e) {

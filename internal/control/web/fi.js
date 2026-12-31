@@ -168,7 +168,7 @@ export const fi = {
   "This computer does not let the browser use the microphone. Allow it in the computer’s privacy settings, for desktop apps too.": "Tietokone ei anna selaimen käyttää mikrofonia. Salli se tietokoneen tietosuoja-asetuksissa, myös työpöytäsovelluksille.",
   "Your browser does not let this page use the microphone. Choose the icon beside the web address and allow the microphone.": "Selain ei anna tämän sivun käyttää mikrofonia. Valitse verkko-osoitteen vieressä oleva kuvake ja salli mikrofoni.",
   "No microphone was found. Connect one, and check that it is switched on in the computer’s sound settings.": "Mikrofonia ei löytynyt. Kytke mikrofoni ja tarkista tietokoneen ääniasetuksista, että se on käytössä.",
-  "The microphone does not start. Close other programs that may be using it, and check the computer’s privacy settings.": "Mikrofoni ei käynnisty. Sulje muut ohjelmat, jotka saattavat käyttää sitä, ja tarkista tietokoneen tietosuoja-asetukset.",
+  "The microphone does not start. Close other programs that may be using it, connect it again, or choose another one under Sound settings. Also check the computer’s privacy settings.": "Mikrofoni ei käynnisty. Sulje muut ohjelmat, jotka saattavat käyttää sitä, kytke se uudelleen tai valitse toinen ääniasetuksista. Tarkista myös tietokoneen tietosuoja-asetukset.",
   "The browser could not open the microphone.": "Selain ei saanut mikrofonia käyttöön.",
   "The microphone you chose is not available. Now using: {1}.": "Valitsemasi mikrofoni ei ole käytettävissä. Nyt käytössä: {1}.",
   "The speaker you chose is not available. Now using the default speaker.": "Valitsemasi kaiutin ei ole käytettävissä. Nyt käytössä on oletuskaiutin.",
