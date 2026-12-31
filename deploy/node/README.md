@@ -18,6 +18,10 @@ The first supported radio interface card is the Repeater Builder RIM-Lite. It ha
 not been tried with real hardware yet. Do
 [the first test](../../docs/first-radio-test.md) with a dummy load.
 
+The RIM-Maxtrac, which can also change the radio's channel, has not been tried
+either. Its wiring and the radio's programming are in the
+[technical manual](../../docs/manual/technical-manual.md#changing-channel-with-the-rim-maxtrac).
+
 ## 1. Get an enrolment code
 
 In the web dispatcher, open **Management**, add a radio node and save the code. The

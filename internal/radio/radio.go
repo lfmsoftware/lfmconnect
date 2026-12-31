@@ -23,6 +23,10 @@ type Frame [FrameSamples]int16
 // ErrDeviceLost is returned while the interface card is not available.
 var ErrDeviceLost = errors.New("radio interface card is not available")
 
+// ErrChanging is returned while the radio is still changing channel. It must
+// not be keyed yet, or it might transmit on the wrong one.
+var ErrChanging = errors.New("the radio is changing channel")
+
 // Capabilities says what a card and its profile can do.
 type Capabilities struct {
 	Driver          string `json:"driver"`
@@ -75,7 +79,8 @@ type Port interface {
 	// PTT reports the actual state of the PTT line.
 	PTT() bool
 
-	// SetChannel selects channel 1..Capabilities().Channels.
+	// SetChannel selects channel 1..Capabilities().Channels. It fails while the
+	// radio transmits.
 	SetChannel(n int) error
 	// Channel returns the channel the radio is on, as far as the card knows.
 	Channel() int

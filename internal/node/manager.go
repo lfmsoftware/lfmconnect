@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -97,6 +98,39 @@ type usedCard struct {
 	Profile string `json:"profile"`
 }
 
+// channelsFile keeps the channel of each radio over a restart.
+const channelsFile = "channels.json"
+
+func loadChannels(dir string, log *slog.Logger) map[string]int {
+	channels := map[string]int{}
+	b, err := os.ReadFile(filepath.Join(dir, channelsFile)) //nolint:gosec // the administrator chooses dir
+	if err == nil {
+		err = json.Unmarshal(b, &channels)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		log.Warn("could not read the radios' channels, so they start on channel 1", "error", err)
+	}
+	if channels == nil {
+		channels = map[string]int{}
+	}
+	return channels
+}
+
+// keepChannel remembers a radio's channel.
+func (m *Manager) keepChannel(id string, channel int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.channels[id] = channel
+	maps.DeleteFunc(m.channels, func(id string, _ int) bool { return m.radios[id] == nil })
+	b, err := json.Marshal(m.channels)
+	if err == nil {
+		err = writeFile(filepath.Join(m.dir, channelsFile), b)
+	}
+	if err != nil {
+		m.log.Warn("could not save the radio's channel for the next start", "error", err)
+	}
+}
+
 // ReleaseAll releases PTT on every card that the node in dir was using.
 func ReleaseAll(dir string, hw Hardware) error {
 	b, err := os.ReadFile(filepath.Join(dir, usedFile)) //nolint:gosec // the administrator chooses dir
@@ -140,6 +174,9 @@ type Manager struct {
 	stopping []*runner
 	// air belongs to the transmitter behind each card, and outlives its settings.
 	air map[string]*airtime
+	// channels is the channel last chosen for each radio, by its ID. A radio
+	// returns to it when the node or its settings start it again.
+	channels map[string]int
 }
 
 // runner is one radio with its card.
@@ -167,7 +204,10 @@ func NewManager(id *Identity, dir string, hw Hardware, maxTX time.Duration, log 
 	if err != nil {
 		return nil, err
 	}
-	return &Manager{up: up, dir: dir, hw: hw, maxTX: maxTX, log: log, radios: map[string]*runner{}, air: map[string]*airtime{}}, nil
+	return &Manager{
+		up: up, dir: dir, hw: hw, maxTX: maxTX, log: log,
+		radios: map[string]*runner{}, air: map[string]*airtime{}, channels: loadChannels(dir, log),
+	}, nil
 }
 
 // UpdateItself lets the node install new versions. platform names its image, and
@@ -458,6 +498,14 @@ func (m *Manager) runRadio(ctx context.Context, r *runner, before []*runner) {
 		return
 	}
 	defer func() { _ = port.Close() }()
+	m.mu.Lock()
+	channel := m.channels[r.setup.ID]
+	m.mu.Unlock()
+	if channel > 0 && channel <= port.Capabilities().Channels {
+		if err := port.SetChannel(channel); err != nil {
+			log.Warn("could not change channel", "error", err)
+		}
+	}
 	agent, err := newAgent(m.up, r.setup.ID, port, m.timer(r.setup), log)
 	if err != nil {
 		r.fail(log, err)
@@ -465,6 +513,7 @@ func (m *Manager) runRadio(ctx context.Context, r *runner, before []*runner) {
 	}
 	// Whatever used the card before has stopped, so nothing else uses this.
 	agent.keyer.air = m.airOf(r.setup.Settings.Card)
+	agent.onChannel = func(n int) { m.keepChannel(r.setup.ID, n) }
 	r.mu.Lock()
 	r.agent, r.port = agent, port
 	r.mu.Unlock()

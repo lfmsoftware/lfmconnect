@@ -4,6 +4,7 @@
 package node
 
 import (
+	"errors"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -138,7 +139,9 @@ func (k *keyer) beat(b link.Beat) {
 	k.fresh = at
 	if k.spurt == 0 {
 		k.onAir.Store(true)
-		if err := k.port.SetPTT(true); err != nil {
+		if err := k.port.SetPTT(true); errors.Is(err, radio.ErrChanging) {
+			return // the next beat tries again
+		} else if err != nil {
 			k.log.Error("could not key the radio", "error", err)
 			return
 		}

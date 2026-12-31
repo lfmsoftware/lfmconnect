@@ -2,11 +2,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Package cmedia drives USB radio interface cards built on the C-Media CM108
-// and CM119 sound chips, such as the Repeater Builder RIM-Lite.
+// and CM119 sound chips, such as the Repeater Builder RIM-Lite and
+// RIM-Maxtrac.
 //
 // Linux sees such a card as a sound card and a HID device. The sound card
 // carries the audio. The HID device has the output that keys the radio and the
-// inputs that report its squelch.
+// inputs that report its squelch. Some cards use more outputs to change the
+// radio's channel.
 //
 // The chip keeps its outputs as they are when the program that set them stops.
 // Three things therefore release PTT when the program cannot:
@@ -39,6 +41,8 @@ const (
 	// leadFrames are collected before a transmission is played, so that small
 	// delays on the network are not heard.
 	leadFrames = 3
+	// settle is how long a radio gets to change channel before it may be keyed.
+	settle = 300 * time.Millisecond
 )
 
 // hardware is one open card. A write or read of audio blocks until the card is
@@ -75,6 +79,10 @@ type Port struct {
 	mu  sync.Mutex
 	hw  hardware
 	ptt bool
+	// channel stays the same while the card is away. changed is when the
+	// channel lines were last set.
+	channel int
+	changed time.Time
 
 	// These are for the report. info describes the card when it was lost.
 	info    []string
@@ -94,7 +102,7 @@ func newPort(p radio.Profile, set radio.Settings, open func() (hardware, error),
 		events: make(chan radio.Event, 64),
 		tx:     make(chan radio.Frame, queueFrames),
 		done:   make(chan struct{}),
-		inputs: map[byte]int{},
+		inputs: map[byte]int{}, channel: 1,
 	}
 	x.emit(radio.EventDevice, false)
 	x.wg.Go(x.run)
@@ -133,6 +141,10 @@ func (p *Port) serve(hw hardware) error {
 		return fmt.Errorf("releasing PTT: %w", err)
 	}
 	p.mu.Lock()
+	if err := p.steer(hw, p.channel); err != nil {
+		p.mu.Unlock()
+		return fmt.Errorf("choosing the channel: %w", err)
+	}
 	p.hw, p.ptt, p.lastErr = hw, false, ""
 	p.opened++
 	p.mu.Unlock()
@@ -308,6 +320,9 @@ func (p *Port) SetPTT(on bool) error {
 	}
 	var bits byte
 	if on {
+		if time.Since(p.changed) < settle {
+			return radio.ErrChanging
+		}
 		bits = p.profile.PTT
 		p.keyed++
 	}
@@ -328,16 +343,54 @@ func (p *Port) PTT() bool {
 	return p.ptt
 }
 
-// SetChannel implements radio.Port. These cards have no channel lines.
+// SetChannel implements radio.Port. While the card is away, the channel is
+// kept for its return.
 func (p *Port) SetChannel(n int) error {
-	if n != 1 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	switch {
+	case n == p.channel:
+		return nil
+	case p.profile.Steering == nil:
 		return errors.New("this radio interface cannot change channel")
+	case n < 1 || n > len(p.profile.Steering):
+		return fmt.Errorf("channel %d is outside 1 to %d", n, len(p.profile.Steering))
+	case p.ptt:
+		return errors.New("the radio is transmitting")
 	}
+	if p.hw != nil {
+		if err := p.steer(p.hw, n); err != nil {
+			// Nobody knows what the lines do now. Opening the card again sets
+			// them, and until then the radio cannot be keyed.
+			p.hw.Stop()
+			p.hw = nil
+			return err
+		}
+	}
+	p.channel = n
 	return nil
 }
 
-// Channel implements radio.Port.
-func (p *Port) Channel() int { return 1 }
+// steer sets the channel lines, if the card has any. p.mu must be held.
+func (p *Port) steer(hw hardware, n int) error {
+	if p.profile.Steering == nil {
+		return nil
+	}
+	var lines byte
+	for _, b := range p.profile.Steering {
+		lines |= b
+	}
+	p.changed = time.Now()
+	return hw.SetOutputs(p.profile.Steering[n-1], lines)
+}
+
+// Channel implements radio.Port. It is the channel asked for, because the
+// radio does not tell which one it is on.
+func (p *Port) Channel() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.channel
+}
 
 // Close implements radio.Port.
 func (p *Port) Close() error {
@@ -354,6 +407,9 @@ func (p *Port) Report() []string {
 		fmt.Sprintf("card in use: %v, opened %d times", p.hw != nil, p.opened),
 		fmt.Sprintf("keyed %d times, squelch changed %d times", p.keyed, p.squelch),
 		fmt.Sprintf("input lines seen, value and count (squelch=%#02x, tone=%#02x): %v", p.profile.COS, p.profile.CTCSS, p.inputs),
+	}
+	if p.profile.Steering != nil {
+		lines = append(lines, fmt.Sprintf("channel asked for: %d", p.channel))
 	}
 	if p.lastErr != "" {
 		lines = append(lines, "problem: "+p.lastErr)

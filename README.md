@@ -23,8 +23,8 @@ web browser or an Android phone.
 > least of all in an emergency.**
 >
 > - **No real radio has been tried yet.** The software has been tested only with
->   simulated radios. The driver for the first real interface card, the Repeater
->   Builder RIM-Lite, has never been used with a real card. The
+>   simulated radios. The driver for the first real interface cards, the Repeater
+>   Builder RIM-Lite and RIM-Maxtrac, has never been used with a real card. The
 >   [first test with a real radio](docs/first-radio-test.md) must be done on a
 >   dummy load.
 > - **The ready-made radio node images have not been tried on real computers**, only

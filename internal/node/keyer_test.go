@@ -55,6 +55,33 @@ func TestPTTFollowsHeartbeats(t *testing.T) {
 	k.want(t, false, "after the beats stopped")
 }
 
+// changingPort is still changing channel the first time it is keyed.
+type changingPort struct {
+	radio.Port
+	ready bool
+}
+
+func (p *changingPort) SetPTT(on bool) error {
+	if on && !p.ready {
+		p.ready = true
+		return radio.ErrChanging
+	}
+	return p.Port.SetPTT(on)
+}
+
+func TestKeysWhenTheChannelHasChanged(t *testing.T) {
+	k := newKeyerTest(t, time.Minute)
+	k.port = &changingPort{Port: k.sim}
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})
+	k.pass(link.BeatInterval)
+	k.want(t, false, "while the channel changes")
+	if k.onAir.Load() || k.current() != 0 {
+		t.Error("the radio counts as transmitting")
+	}
+	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})
+	k.want(t, true, "after the next beat")
+}
+
 func TestReleaseWorksAtOnce(t *testing.T) {
 	k := newKeyerTest(t, time.Minute)
 	k.beat(link.Beat{Tick: k.nextTick(), Spurt: 7})

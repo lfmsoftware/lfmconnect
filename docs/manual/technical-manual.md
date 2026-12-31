@@ -628,6 +628,7 @@ The enrolment code is `lfm1.` followed by base64url text. It holds JSON with the
 | --- | --- |
 | `/var/lib/lfmconnect/node.json` | Address, node ID, private key, certificate, the cluster's CA, and the addresses and CAs of all control nodes |
 | `/var/lib/lfmconnect/cards-in-use.json` | The interface cards that may be keyed. Read by `lfm-node -release` and at the start |
+| `/var/lib/lfmconnect/channels.json` | The channel last chosen for each radio, by its ID |
 | `/etc/lfmconnect/node.env` | Settings |
 | `/etc/lfmconnect/enrol.txt` | A new enrolment code. Moved and deleted when the service starts |
 | `/boot/firmware/lfmconnect-enrol.txt` | The same, for a Raspberry Pi memory card prepared on another computer |
@@ -723,6 +724,7 @@ The radio interface has three layers, so that a new card needs as little new cod
 | Profile | Card | State |
 | --- | --- | --- |
 | `rim-lite` | Repeater Builder RIM-Lite, V2 | Tested only against a simulated USB card |
+| `rim-maxtrac` | Repeater Builder RIM-Maxtrac, drawn as RIM-Max v2. It can [change channel](#changing-channel-with-the-rim-maxtrac) | Tested only against a simulated USB card |
 | `cm119-allstar` | Other cards with a C-Media CM108 or CM119 chip and the usual AllStarLink wiring | Tested only against a simulated USB card |
 | `simulated` | A radio made of software, with 7 channels. It can make calls by itself and play back what was transmitted | For tests |
 
@@ -736,9 +738,48 @@ The radio interface has three layers, so that a new card needs as little new cod
 - **The loudspeaker stream runs all the time**, with silence between transmissions. If the program hangs, Linux stops the stream within 0.1 seconds. The USB traffic then ends, which is what the RIM-Lite's missing pulse detector waits for.
 - **At the start of a transmission** the driver collects 3 frames before it plays them, so that small network delays are not heard. The sound leaves the card 130 to 140 ms after PTT. At the end, sound that is still waiting is dropped, because PTT is already released.
 
+- **The channel**, on a card with channel lines, is set with more of the chip's outputs. The profile lists the outputs for each channel. The radio cannot change channel while it transmits, and it cannot be keyed for 0.3 seconds after a change, so that it does not transmit on the wrong channel. If the card refuses a change, the driver opens the card again and sets the earlier channel.
+
+**The channel is kept.** The node writes each radio's channel in `channels.json`. The radio returns to it when the card returns, when its settings change and when the node starts again. A radio that has never changed channel starts on channel 1. The radio does not tell which channel it is on, so the pages show the channel that was asked for.
+
 **Levels.** The receive and transmit level, 0 to 100 %, set the card's own volume controls. A new radio starts at 50 % and 10 %. The management page shows the received sound, whether the squelch is open or not. A **test transmission** is a 1 kHz tone at half of full scale for 5 seconds. It uses the same heartbeats and keyer as speech, is refused while the radio is in use, ends if somebody talks, and is written in the audit log.
 
 **Report.** **Save a report** on the management page gives a text file about the node, its cards and the latest events. It has no names, addresses, serial numbers or keys, so it can be sent to somebody who helps.
+
+### Changing channel with the RIM-Maxtrac
+
+The RIM-Maxtrac plugs into the accessory connector of many Motorola mobile radios, without a cable. LFMconnect uses it for up to **4 channels**. **Nothing here has been tried with a real card or radio.** The wiring is from Repeater Builder's drawing RB_RIM_Max_v2 of 29 March 2023.
+
+Two pins choose the channel and one tells the squelch. The person who programs the radio sets them in the radio's programming software (CPS):
+
+| Radio pin | Set in the radio as | On the card |
+| --- | --- | --- |
+| 3 | External PTT, active low | GPIO 3 |
+| 8 | Channel Select 1, active low | GPIO 6 |
+| 12 | Output that shows a busy channel or a detected carrier, active low | Volume-down input |
+| 14 | Channel Select 2, active low | GPIO 7 |
+
+The drawing's own notes use other numbers for the channel lines, and an active high squelch. Use the table above, or choose **high** for the squelch line on the management page.
+
+The pins that are pulled low make a binary number:
+
+| Channel | Pin 8 | Pin 14 |
+| --- | --- | --- |
+| 1 | Low | Open |
+| 2 | Open | Low |
+| 3 | Low | Low |
+| 4 | Open | Open |
+
+**Leave the radio's own channel selector on channel 4.** With both pins open, the radio is on the channel of its front panel. If somebody turns it, LFMconnect's channel 4 becomes that channel, and the page cannot know it. While the node's program is stopped or the card has no power, do not trust the radio's channel either.
+
+This coding is [described for the Motorola GM300](https://repeater-builder.com/motorola/maxtrac/remote-channel-select.html). We expect the same from the CM360, but have not confirmed that its programming software offers Channel Select on these pins. Before the first use with any radio, check these with a dummy load:
+
+- **Each of the four channels**, with a second receiver.
+- **Pin 9.** The card connects it to ground. On the CM360 it is the emergency input, and Motorola's manual says that grounding it turns the radio on in emergency mode. Turn that function off in the radio's programming. If that is not possible, do not use the card with this radio before pin 9 has been disconnected.
+- **PTT without USB power.** Like the RIM-Lite, a card without power pulls pin 3 down part of the way, by our calculation to about 0.75 V, and the CM360 transmits below 0.66 V. There is no cable here for a diode. Measure pin 3 with the USB cable unplugged, as in step 10 of [the first test](../first-radio-test.md).
+- **Solder bridge SJ1.** On this card it joins pins 15 and 16, for the internal loudspeaker of older radios. The drawing says that it must be open with a CDM radio. It has nothing to do with the missing pulse detector, which is always on.
+
+Update all control nodes and the radio node to a release that has this profile before you choose the kind for a radio. Older programs refuse it, and a control node cannot go back to an older release afterwards.
 
 ### A radio node on an ESP32-S3
 
@@ -1037,6 +1078,7 @@ These values are part of the code and cannot be set. The last column is the exac
 | A radio on the air that counts as hanging | 2 s | `internal/node/agent.go` | `stuckAfter = 2 * time.Second` |
 | Time between looks for a missing card | 1 s | `internal/radio/cmedia/port.go` | `retryEvery = time.Second` |
 | Time between looks at the squelch | 40 ms | `internal/radio/cmedia/port.go` | `pollEvery = 40 * time.Millisecond` |
+| Time for a radio to change channel before it may be keyed | 0.3 s | `internal/radio/cmedia/port.go` | `settle = 300 * time.Millisecond` |
 | Test transmission | 5 s | `internal/control/interfaces.go` | `testLength = 5 * time.Second` |
 | Voice bit rate, radio node | 32 kbit/s | `internal/node/agent.go` | `voiceBitrate = 32000` |
 | Quiet time before a radio node restarts into an update | 10 min | `internal/node/update.go` | `updateQuiet = 10 * time.Minute` |
@@ -1162,7 +1204,7 @@ These things do not exist in this version. The concept plan describes the intend
 | Not there yet | What it means today |
 | --- | --- |
 | A test with real radio hardware | The RIM-Lite driver has been tested only against a simulated card. Do [the first test](../first-radio-test.md) with a dummy load |
-| Changing channel on a real radio | The RIM-Lite has no lines for it. The radio stays on the channel it is set to |
+| Changing channel on a real radio | The RIM-Lite has no lines for it, so the radio stays on the channel it is set to. The driver for the [RIM-Maxtrac](#changing-channel-with-the-rim-maxtrac) can change between 4 channels, but has not been tried with a real card |
 | Tone squelch (CTCSS) | The tone input is read, but not used |
 | A test of several control nodes on real servers | They have been tried only on one computer, with simulated radios and breaks |
 | Changes while the main control node is away | Nothing can be changed until it is back or another one takes over, except that a user can be disabled |

@@ -102,8 +102,13 @@ func (f *fake) loud() int {
 
 func start(t *testing.T, set radio.Settings) (*Port, chan *fake) {
 	t.Helper()
+	return startCard(t, "rim-lite", set)
+}
+
+func startCard(t *testing.T, id string, set radio.Settings) (*Port, chan *fake) {
+	t.Helper()
 	cards := make(chan *fake, 4)
-	profile, ok := radio.FindProfile("rim-lite")
+	profile, ok := radio.FindProfile(id)
 	if !ok {
 		t.Fatal("no such profile")
 	}
@@ -252,6 +257,92 @@ func TestCloseReleasesPTT(t *testing.T) {
 	_ = p.Close()
 	if f.keyed() {
 		t.Error("the card is still keyed")
+	}
+}
+
+func (f *fake) lines() byte {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.out & 0xf0
+}
+
+// The numbers here come from the card's drawing: GPIO 6 (0x20) pulls pin 8 low
+// and GPIO 7 (0x40) pin 14.
+func TestChannelLinesOfTheRIMMaxtrac(t *testing.T) {
+	p, cards := startCard(t, "rim-maxtrac", radio.Settings{})
+	if c := p.Capabilities(); c.Channels != 4 || c.ChannelReadback || c.CTCSS {
+		t.Errorf("capabilities: %+v", c)
+	}
+	f := &fake{out: 0x64, stop: make(chan struct{})} // left keyed on channel 3
+	cards <- f
+	wantEvent(t, p, radio.EventDevice, true)
+	if f.keyed() || f.lines() != 0x20 || p.Channel() != 1 {
+		t.Errorf("at the start: outputs %#02x, channel %d", f.out, p.Channel())
+	}
+	for n, want := range map[int]byte{2: 0x40, 3: 0x60, 4: 0, 1: 0x20} {
+		if err := p.SetChannel(n); err != nil || f.lines() != want || p.Channel() != n {
+			t.Errorf("channel %d: err = %v, lines %#02x, want %#02x", n, err, f.lines(), want)
+		}
+	}
+	_ = p.SetChannel(2)
+	for _, n := range []int{0, -1, 5} {
+		if p.SetChannel(n) == nil || p.Channel() != 2 {
+			t.Errorf("channel %d was accepted", n)
+		}
+	}
+}
+
+func TestChannelAndPTTDoNotDisturbEachOther(t *testing.T) {
+	p, cards := startCard(t, "rim-maxtrac", radio.Settings{})
+	f := plug(t, p, cards)
+	_ = p.SetChannel(3)
+	if err := p.SetPTT(true); !errors.Is(err, radio.ErrChanging) || f.keyed() || p.PTT() {
+		t.Fatalf("keyed while the radio was changing channel: err = %v", err)
+	}
+	time.Sleep(settle)
+	if err := p.SetPTT(true); err != nil || !f.keyed() || f.lines() != 0x60 {
+		t.Fatalf("err = %v, outputs %#02x", err, f.out)
+	}
+	if p.SetChannel(1) == nil || f.lines() != 0x60 || p.Channel() != 3 {
+		t.Error("the channel changed on the air")
+	}
+	if err := p.SetPTT(false); err != nil || f.keyed() || f.lines() != 0x60 {
+		t.Errorf("err = %v, outputs %#02x", err, f.out)
+	}
+}
+
+func TestReturningCardGetsItsChannelBack(t *testing.T) {
+	p, cards := startCard(t, "rim-maxtrac", radio.Settings{})
+	if err := p.SetChannel(2); err != nil { // before the card is found
+		t.Fatal(err)
+	}
+	f := plug(t, p, cards)
+	if f.lines() != 0x40 {
+		t.Errorf("lines %#02x", f.lines())
+	}
+	f.set(func() { f.gone = true })
+	wantEvent(t, p, radio.EventDevice, false)
+	_ = p.SetChannel(3)
+	if f = plug(t, p, cards); f.lines() != 0x60 {
+		t.Errorf("after its return: lines %#02x", f.lines())
+	}
+}
+
+// After a failed change nobody knows which channel the radio is on.
+func TestFailedChannelChangeOpensTheCardAgain(t *testing.T) {
+	p, cards := startCard(t, "rim-maxtrac", radio.Settings{})
+	f := plug(t, p, cards)
+	time.Sleep(settle)
+	f.set(func() { f.noWrite = true })
+	if err := p.SetChannel(2); err == nil || p.Channel() != 1 {
+		t.Errorf("err = %v, channel %d", err, p.Channel())
+	}
+	if err := p.SetPTT(true); err == nil {
+		t.Error("the radio was keyed on an unknown channel")
+	}
+	wantEvent(t, p, radio.EventDevice, false)
+	if f = plug(t, p, cards); f.lines() != 0x20 {
+		t.Errorf("lines %#02x", f.lines())
 	}
 }
 
