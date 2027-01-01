@@ -2,15 +2,15 @@
 
 # LFMconnect: radio node admin guide
 
-Version 0.19 · 25 December 2026 · Kauto Huopio OH2LFM
+Version 0.20 · 1 January 2027 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 A radio node is a small computer next to one or more radios. It connects them to LFMconnect over the internet. As a radio node admin you add radio nodes and radios, help get them installed, and replace them when they break.
 
-**About this version.** LFMconnect now supports a first real radio interface card, the **Repeater Builder RIM-Lite**. **No real card or radio has been tried yet**, only a simulated card. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. The Raspberry Pi Zero 2 W and Wi-Fi have been tried only in an emulator, not with a real Zero 2 W or a real Wi-Fi network. In the test version, only the first cluster manager has the radio node admin's rights.
+**About this version.** LFMconnect supports two real radio interface cards, the **Repeater Builder RIM-Lite** and the **Repeater Builder RIM-Maxtrac**. **No real card or radio has been tried yet**, only simulated cards. The ready-made images have been tried only in virtual machines, and the first moments of a Raspberry Pi, before Linux starts, not even there. The Raspberry Pi Zero 2 W and Wi-Fi have been tried only in an emulator, not with a real Zero 2 W or a real Wi-Fi network. In the test version, only the first cluster manager has the radio node admin's rights.
 
-**Which release.** The guide describes release 0.14.0. Releases 0.13.0 and 0.13.1 do not go on to [another control node](#several-control-nodes). Releases 0.11.0 and 0.12.0 also do not have the limit of 20 minutes for [all transmissions together](#how-a-radio-node-works). Releases 0.8.0 to 0.10.0 also do not have Wi-Fi or support for the Raspberry Pi Zero 2 W. Otherwise they work in the same way. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection) either. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
+**Which release.** The guide describes the first release after 0.15.2. Releases 0.14.0 to 0.15.2 do not have the [RIM-Maxtrac card](#a-card-that-can-change-channel). Releases 0.13.0 and 0.13.1 also do not go on to [another control node](#several-control-nodes). Releases 0.11.0 and 0.12.0 also do not have the limit of 20 minutes for [all transmissions together](#how-a-radio-node-works). Releases 0.8.0 to 0.10.0 also do not have Wi-Fi or support for the Raspberry Pi Zero 2 W. Otherwise they work in the same way. Releases 0.5.1 to 0.7.2 send the radios' speech only over TCP and do not show [**Connected without UDP**](#check-the-connection) either. Release 0.5.0 and older ones do not have the [radio's details](#write-down-the-radios-details). Release 0.3.0 has the radio cards, but not the ready-made images, the updates by themselves or the talk time limit. Install its nodes [on Debian](#debian-13-or-raspberry-pi-os-64-bit-already-installed). Release 0.2.0 and older ones have only a simulated radio, and each node has exactly one. If you update from them, read [Update from release 0.2.0 or older](#update-from-release-020-or-older) first.
 
 ## How a radio node works
 
@@ -141,6 +141,19 @@ The talkgroup must exist, and the node must be online. Connect the card to the n
 *This node uses a simulated card, which is good for practice.*
 
 If the card says **by its USB port**, the node knows it only by the port. Keep it in the same port, or choose it again after a move.
+
+### A card that can change channel
+
+With most cards, somebody at the site changes the radio's channel by hand. The **Repeater Builder RIM-Maxtrac** can do it from LFMconnect, for up to 4 channels. It plugs straight into the accessory connector of many Motorola mobile radios. **It has never been tried with a real card or radio.**
+
+1. **Update first.** Ask the control node admin to make a backup and to update every control node. The radio node must have the same release too. Older releases do not know this card, and **the control node cannot go back to one** after you have chosen it.
+2. **Have the radio programmed for it.** The technical manual shows [which pin does what](https://github.com/lfmsoftware/lfmconnect/blob/main/docs/manual/technical-manual.md#changing-channel-with-the-rim-maxtrac). LFMconnect does not program the radio. On the Motorola CM360, turn off the emergency function of pin 9, because this card may start it.
+3. Choose the kind **Repeater Builder RIM-Maxtrac** for the radio.
+4. **Turn the radio's own channel selector to channel 4 and leave it there.** If somebody turns it, channel 4 in LFMconnect becomes another channel, and the page cannot see it. A label on the radio helps.
+5. Write down channels 1 to 4 under [**Details**](#write-down-the-radios-details), with the same numbers as in the radio.
+6. **Do the checks in the same part of the manual** with a dummy load, before the radio gets an antenna.
+
+The node remembers the channel when it restarts. While its program is stopped or the card has no power, the radio may be on another channel than the page says.
 
 ### Check the connection
 
@@ -340,4 +353,4 @@ An image node lets nobody in over the network, and nobody can sign in at its key
 ## Planned
 
 - **More cards.** Other USB cards, and add-on boards for the Raspberry Pi.
-- **Changing channels.** The first radio is the Motorola CM360, with up to 7 channels. The RIM-Lite has no lines for this, so it needs another card. LFMconnect does not program the radio itself.
+- **Changing channels on a real radio.** The first radio is the Motorola CM360, with up to 4 channels. The [RIM-Maxtrac](#a-card-that-can-change-channel) still has to be tried with it.
