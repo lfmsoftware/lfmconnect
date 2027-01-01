@@ -2,17 +2,17 @@
 
 # LFMconnect: radiosolmujen ylläpitäjän ohje
 
-Versio 0.19 · 25.12.2026 · Kauto Huopio OH2LFM
+Versio 0.20 · 1.1.2027 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.19. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.20. Englanninkielinen asiakirja on ensisijainen.*
 
 Radiosolmu on pieni tietokone yhden tai useamman radion vieressä. Se yhdistää radiot LFMconnectiin internetin kautta. Radiosolmujen ylläpitäjänä lisäät radiosolmuja ja radioita, autat niiden asennuksessa ja vaihdat ne, kun ne hajoavat.
 
-**Tästä versiosta.** LFMconnect tukee nyt ensimmäistä oikeaa radion liitäntäkorttia, joka on **Repeater Builder RIM-Lite**. **Yhtään oikeaa korttia tai radiota ei ole vielä kokeiltu**, vain simuloitua korttia. Valmiita levykuvia on kokeiltu vain virtuaalikoneissa. Raspberry Pi:n ensimmäisiä hetkiä ennen Linuxin käynnistymistä ei ole kokeiltu niissäkään. Raspberry Pi Zero 2 W:tä ja Wi-Fiä on kokeiltu vain emulaattorissa, ei oikealla Zero 2 W:llä eikä oikeassa Wi-Fi-verkossa. Testiversiossa radiosolmujen ylläpitäjän oikeudet ovat vain klusterin ensimmäisellä pääkäyttäjällä.
+**Tästä versiosta.** LFMconnect tukee kahta oikeaa radion liitäntäkorttia: **Repeater Builder RIM-Lite** ja **Repeater Builder RIM-Maxtrac**. **Yhtään oikeaa korttia tai radiota ei ole vielä kokeiltu**, vain simuloituja kortteja. Valmiita levykuvia on kokeiltu vain virtuaalikoneissa. Raspberry Pi:n ensimmäisiä hetkiä ennen Linuxin käynnistymistä ei ole kokeiltu niissäkään. Raspberry Pi Zero 2 W:tä ja Wi-Fiä on kokeiltu vain emulaattorissa, ei oikealla Zero 2 W:llä eikä oikeassa Wi-Fi-verkossa. Testiversiossa radiosolmujen ylläpitäjän oikeudet ovat vain klusterin ensimmäisellä pääkäyttäjällä.
 
-**Mikä julkaisu.** Ohje kuvaa julkaisua 0.14.0. Julkaisujen 0.13.0 ja 0.13.1 radiosolmut eivät siirry [toiseen ohjaussolmuun](#useita-ohjaussolmuja). Julkaisuissa 0.11.0 ja 0.12.0 ei ole myöskään [kaikkien lähetysten yhteistä](#miten-radiosolmu-toimii) 20 minuutin rajaa. Julkaisuissa 0.8.0–0.10.0 ei ole myöskään Wi-Fiä eikä tukea Raspberry Pi Zero 2 W:lle. Muuten ne toimivat samalla tavalla. Julkaisut 0.5.1–0.7.2 lähettävät radioiden puheen vain TCP:llä eivätkä näytä tilaa [**Yhdistetty ilman UDP:tä**](#tarkista-yhteys). Julkaisussa 0.5.0 ja sitä vanhemmissa ei ole [radion tietoja](#kirjaa-radion-tiedot). Julkaisussa 0.3.0 ovat radioiden liitäntäkortit mutta ei valmiita levykuvia, itsestään tapahtuvia päivityksiä eikä puheaikarajaa. Asenna sen solmut [Debianiin](#debian-13-tai-64-bittinen-raspberry-pi-os-on-jo-asennettu). Julkaisussa 0.2.0 ja sitä vanhemmissa on vain simuloitu radio, ja jokaisessa solmussa on tasan yksi radio. Jos päivität niistä, lue ensin [Päivitä julkaisusta 0.2.0 tai vanhemmasta](#päivitä-julkaisusta-020-tai-vanhemmasta). Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
+**Mikä julkaisu.** Ohje kuvaa julkaisun 0.15.2 jälkeistä ensimmäistä julkaisua. Julkaisuissa 0.14.0–0.15.2 ei ole [RIM-Maxtrac-korttia](#kortti-joka-voi-vaihtaa-kanavaa). Julkaisujen 0.13.0 ja 0.13.1 radiosolmut eivät myöskään siirry [toiseen ohjaussolmuun](#useita-ohjaussolmuja). Julkaisuissa 0.11.0 ja 0.12.0 ei ole myöskään [kaikkien lähetysten yhteistä](#miten-radiosolmu-toimii) 20 minuutin rajaa. Julkaisuissa 0.8.0–0.10.0 ei ole myöskään Wi-Fiä eikä tukea Raspberry Pi Zero 2 W:lle. Muuten ne toimivat samalla tavalla. Julkaisut 0.5.1–0.7.2 lähettävät radioiden puheen vain TCP:llä eivätkä näytä tilaa [**Yhdistetty ilman UDP:tä**](#tarkista-yhteys). Julkaisussa 0.5.0 ja sitä vanhemmissa ei ole [radion tietoja](#kirjaa-radion-tiedot). Julkaisussa 0.3.0 ovat radioiden liitäntäkortit mutta ei valmiita levykuvia, itsestään tapahtuvia päivityksiä eikä puheaikarajaa. Asenna sen solmut [Debianiin](#debian-13-tai-64-bittinen-raspberry-pi-os-on-jo-asennettu). Julkaisussa 0.2.0 ja sitä vanhemmissa on vain simuloitu radio, ja jokaisessa solmussa on tasan yksi radio. Jos päivität niistä, lue ensin [Päivitä julkaisusta 0.2.0 tai vanhemmasta](#päivitä-julkaisusta-020-tai-vanhemmasta). Suomenkielinen käyttöliittymä on julkaisusta 0.13.0 alkaen.
 
 ## Miten radiosolmu toimii
 
@@ -143,6 +143,19 @@ Puheryhmän on oltava olemassa ja solmun yhteydessä. Kytke kortti solmuun ja va
 *Tässä solmussa on simuloitu kortti, joka sopii hyvin harjoitteluun.*
 
 Jos kortin kohdalla lukee **tunnistetaan USB-portista**, solmu tuntee sen vain portin perusteella. Pidä kortti samassa portissa tai valitse se uudelleen, jos siirrät sen.
+
+### Kortti, joka voi vaihtaa kanavaa
+
+Useimpien korttien kanssa jonkun on vaihdettava radion kanava käsin paikan päällä. **Repeater Builder RIM-Maxtrac** voi vaihtaa sen LFMconnectista, ja kanavia voi olla enintään 4. Kortti kiinnitetään suoraan monien Motorolan ajoneuvoradioiden lisälaiteliittimeen. **Sitä ei ole koskaan kokeiltu oikealla kortilla tai radiolla.**
+
+1. **Päivitä ensin.** Pyydä ohjaussolmun ylläpitäjää tekemään varmuuskopio ja päivittämään kaikki ohjaussolmut. Myös radiosolmussa on oltava sama julkaisu. Vanhemmat julkaisut eivät tunne tätä korttia, eikä **ohjaussolmussa voi palata niihin** sen jälkeen, kun olet valinnut kortin.
+2. **Ohjelmoituta radio korttia varten.** Teknisessä käsikirjassa kerrotaan, [mitä mikin nasta tekee](https://github.com/lfmsoftware/lfmconnect/blob/main/docs/fi/manual/technical-manual.md#kanavan-vaihtaminen-rim-maxtrac-kortilla). LFMconnect ei ohjelmoi radiota. Poista Motorola CM360:ssa nastan 9 hätätoiminto käytöstä, koska tämä kortti voi käynnistää sen.
+3. Valitse radiolle tyyppi **Repeater Builder RIM-Maxtrac**.
+4. **Käännä radion oma kanavanvalitsin kanavalle 4 ja jätä se siihen.** Jos joku kääntää sitä, LFMconnectin kanava 4 on sen jälkeen jokin muu kanava, eikä sivu näe sitä. Kiinnitä radioon lappu, joka kertoo tästä.
+5. Kirjaa kanavat 1–4 kohtaan [**Tiedot**](#kirjaa-radion-tiedot) samoilla numeroilla kuin radiossa.
+6. **Tee käsikirjan saman luvun tarkistukset** keinokuorman kanssa, ennen kuin radioon kytketään antenni.
+
+Solmu muistaa kanavan, kun se käynnistyy uudelleen. Kun solmun ohjelma on pysäytetty tai kortissa ei ole virtaa, radio voi olla eri kanavalla kuin sivu näyttää.
 
 ### Tarkista yhteys
 
@@ -344,4 +357,4 @@ Solmun oma näyttö on englanninkielinen.
 ## Suunnitteilla
 
 - **Lisää kortteja.** Muita USB-kortteja ja Raspberry Pi:n lisäkortteja.
-- **Kanavan vaihto.** Ensimmäinen radio on Motorola CM360, jossa voi valita enintään 7 kanavaa. RIM-Litessä ei ole tähän tarvittavia linjoja, joten siihen tarvitaan toinen kortti. LFMconnect ei ohjelmoi itse radiota.
+- **Kanavan vaihto oikeassa radiossa.** Ensimmäinen radio on Motorola CM360, jossa voi valita enintään 4 kanavaa. [RIM-Maxtracia](#kortti-joka-voi-vaihtaa-kanavaa) on vielä kokeiltava sen kanssa.

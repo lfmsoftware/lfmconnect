@@ -2,15 +2,15 @@
 
 # LFMconnect: tekninen käsikirja
 
-Versio 0.35 · 31.12.2026 · Kauto Huopio OH2LFM
+Versio 0.36 · 1.1.2027 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.35. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.36. Englanninkielinen asiakirja on ensisijainen.*
 
 LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksesta. Ohjaussolmu (`lfm-control`) kirjaa ihmiset sisään, päättää, kuka saa puhua, ja lähettää äänen eteenpäin. Radiosolmu (`lfm-node`) on yhden tai useamman radion vieressä, ja vain se voi kytkeä niiden lähettimet päälle. Tämä käsikirja selittää, miten ne toimivat sisältä.
 
-**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.15.2. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Julkaisu 0.14.0 tuo [useat ohjaussolmut](#useita-ohjaussolmuja) ja [pääsyavaimet](#pääsyavaimet). Julkaisu 0.15.0 tuo puheryhmien nimeämisen uudelleen, niiden poistamisen ja [käyttäjän poistamisen yhdestä niistä](#oikeudet). Julkaisu 0.15.2 on ensimmäinen, jossa verkkosivu kertoo, miksi mikrofonia ei ole. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
+**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.15.2. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Julkaisu 0.14.0 tuo [useat ohjaussolmut](#useita-ohjaussolmuja) ja [pääsyavaimet](#pääsyavaimet). Julkaisu 0.15.0 tuo puheryhmien nimeämisen uudelleen, niiden poistamisen ja [käyttäjän poistamisen yhdestä niistä](#oikeudet). Julkaisu 0.15.2 on ensimmäinen, jossa verkkosivu kertoo, miksi mikrofonia ei ole. [Kanavan vaihtaminen RIM-Maxtrac-kortilla](#kanavan-vaihtaminen-rim-maxtrac-kortilla) on uudempaa kuin se. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
 
 **Kenelle se on.** Niille, jotka kehittävät tai asentavat LFMconnectia tai selvittävät sen vikoja. Arkikäyttöön lue oman roolisi ohje kansiosta `docs/fi/guides`. Suunnittelun perustelut ovat yleissuunnitelmassa kansiossa `docs/fi/design`.
 
@@ -630,6 +630,7 @@ Liittämiskoodi on `lfm1.` ja sen perässä base64url-tekstiä. Siinä on JSON-m
 | --- | --- |
 | `/var/lib/lfmconnect/node.json` | Osoite, solmun ID, yksityinen avain, varmenne, klusterin CA sekä kaikkien ohjaussolmujen osoitteet ja CA:t |
 | `/var/lib/lfmconnect/cards-in-use.json` | Liitäntäkortit, joiden lähetin voi olla kytkettynä. Lukijana `lfm-node -release` ja käynnistys |
+| `/var/lib/lfmconnect/channels.json` | Kunkin radion viimeksi valittu kanava, radion ID:n mukaan |
 | `/etc/lfmconnect/node.env` | Asetukset |
 | `/etc/lfmconnect/enrol.txt` | Uusi liittämiskoodi. Siirretään ja poistetaan, kun palvelu käynnistyy |
 | `/boot/firmware/lfmconnect-enrol.txt` | Sama, kun Raspberry Pi:n muistikortti on valmisteltu toisella tietokoneella |
@@ -725,6 +726,7 @@ Radioliitännässä on kolme kerrosta, jotta uusi kortti tarvitsee mahdollisimma
 | Profiili | Kortti | Tilanne |
 | --- | --- | --- |
 | `rim-lite` | Repeater Builder RIM-Lite, V2 | Testattu vain simuloidulla USB-kortilla |
+| `rim-maxtrac` | Repeater Builder RIM-Maxtrac, jonka nimi piirustuksessa on RIM-Max v2. Se voi [vaihtaa kanavaa](#kanavan-vaihtaminen-rim-maxtrac-kortilla) | Testattu vain simuloidulla USB-kortilla |
 | `cm119-allstar` | Muut kortit, joissa on C-Median CM108- tai CM119-piiri ja tavallinen AllStarLink-kytkentä | Testattu vain simuloidulla USB-kortilla |
 | `simulated` | Ohjelmallinen radio, jossa on 7 kanavaa. Se voi puhua itsestään ja toistaa lähetetyn | Testejä varten |
 
@@ -737,10 +739,50 @@ Radioliitännässä on kolme kerrosta, jotta uusi kortti tarvitsee mahdollisimma
 - **Vastaanotettu ääni** tulee mikrofonitulosta. **Lähetettävä ääni** lähtee vasemmasta kanavasta, ja oikea on hiljaa. Kortin oma reitti mikrofonista kaiuttimeen on mykistetty.
 - **Kaiutinvirta on käynnissä koko ajan**, lähetysten välillä hiljaisena. Jos ohjelma jumiutuu, Linux pysäyttää virran 0,1 sekunnissa. Silloin USB-liikenne loppuu, ja juuri sitä RIM-Liten puuttuvan pulssin ilmaisin odottaa.
 - **Lähetyksen alussa** ajuri kerää 3 kehystä ennen toistoa, jottei pieniä verkon viiveitä kuule. Ääni lähtee kortista 130–140 ms PTT:n jälkeen. Lopussa vielä odottava ääni hylätään, koska PTT on jo vapautettu.
+- **Kanava** asetetaan piirin muilla lähdöillä, jos kortissa on kanavalinjat. Profiilissa on kunkin kanavan lähdöt. Radio ei voi vaihtaa kanavaa lähettäessään, eikä sitä voi kytkeä lähettämään 0,3 sekuntiin vaihdon jälkeen, jottei se lähetä väärällä kanavalla. Jos kortti ei hyväksy vaihtoa, ajuri avaa kortin uudelleen ja asettaa aiemman kanavan.
+
+**Kanava säilyy.** Solmu kirjoittaa kunkin radion kanavan tiedostoon `channels.json`. Radio palaa kanavalle, kun kortti palaa, kun radion asetukset muuttuvat ja kun solmu käynnistyy uudelleen. Radio, jonka kanavaa ei ole koskaan vaihdettu, aloittaa kanavalta 1. Radio ei kerro, millä kanavalla se on, joten sivuilla näkyy pyydetty kanava.
 
 **Tasot.** Vastaanotto- ja lähetystaso, 0–100 %, säätävät kortin omia äänenvoimakkuuksia. Uusi radio alkaa arvoista 50 % ja 10 %. Hallintasivu näyttää vastaanotetun äänen, olipa kohinasalpa auki tai ei. **Testilähetys** on 5 sekunnin 1 kHz:n ääni puolella täydestä tasosta. Se käyttää samoja elonmerkkejä ja samaa avainninta kuin puhe, hylätään radion ollessa käytössä, päättyy, jos joku puhuu, ja kirjataan tapahtumalokiin.
 
 **Raportti.** Hallintasivun **Tallenna raportti** antaa tekstitiedoston solmusta, sen korteista ja viimeisimmistä tapahtumista. Siinä ei ole nimiä, osoitteita, sarjanumeroita eikä avaimia, joten sen voi lähettää auttajalle.
+
+### Kanavan vaihtaminen RIM-Maxtrac-kortilla
+
+RIM-Maxtrac kiinnitetään ilman kaapelia monien Motorolan ajoneuvoradioiden lisälaiteliittimeen. LFMconnect käyttää sillä enintään **4 kanavaa**. **Mitään tästä ei ole kokeiltu oikealla kortilla tai radiolla.** Kytkentä on Repeater Builderin piirustuksesta RB_RIM_Max_v2, joka on päivätty 29.3.2023.
+
+Kaksi nastaa valitsee kanavan, ja yksi kertoo kohinasalvan tilan. Radion ohjelmoija asettaa ne radion ohjelmointiohjelmalla (CPS):
+
+| Radion nasta | Asetus radiossa | Kortissa |
+| --- | --- | --- |
+| 3 | Ulkoinen PTT, aktiivisena alhaalla | GPIO 3 |
+| 8 | Channel Select 1, aktiivisena alhaalla | GPIO 6 |
+| 12 | Lähtö, joka kertoo kanavan olevan varattu tai kantoaallon havaituksi, aktiivisena alhaalla | Äänenvoimakkuutta pienentävä tulo |
+| 14 | Channel Select 2, aktiivisena alhaalla | GPIO 7 |
+
+Piirustuksen omissa huomautuksissa kanavalinjoilla on toiset numerot ja kohinasalpa on aktiivisena ylhäällä. Käytä yllä olevaa taulukkoa tai valitse hallintasivulla kohinasalvan linjan asennoksi **ylhäällä**.
+
+Myös kortin CTCSS-tulo on nastassa 8, joten LFMconnect ei käytä sitä tämän kortin kanssa.
+
+Alas vedetyt nastat muodostavat binääriluvun:
+
+| Kanava | Nasta 8 | Nasta 14 |
+| --- | --- | --- |
+| 1 | Alhaalla | Auki |
+| 2 | Auki | Alhaalla |
+| 3 | Alhaalla | Alhaalla |
+| 4 | Auki | Auki |
+
+**Jätä radion oma kanavanvalitsin kanavalle 4.** Kun molemmat nastat ovat auki, radio on etupaneelista valitulla kanavalla. Jos joku kääntää valitsinta, LFMconnectin kanava 4 on sen jälkeen se kanava, eikä sivu voi tietää sitä. Älä luota radion kanavaan myöskään silloin, kun solmun ohjelma on pysäytetty tai kortissa ei ole virtaa.
+
+Tämä koodaus on [kuvattu Motorola GM300:lle](https://repeater-builder.com/motorola/maxtrac/remote-channel-select.html). Oletamme CM360:n toimivan samoin, mutta emme ole varmistaneet, että sen ohjelmointiohjelma tarjoaa näille nastoille toiminnon Channel Select. Ennen kuin käytät korttia minkään radion kanssa ensimmäistä kertaa, tarkista nämä keinokuorman kanssa:
+
+- **Kaikki neljä kanavaa** toisella vastaanottimella.
+- **Nasta 9.** Kortti yhdistää sen maahan. CM360:ssa se on hätätulo, ja Motorolan ohjeen mukaan sen maadoittaminen käynnistää radion hätätilassa. Poista toiminto käytöstä radion ohjelmoinnissa. Jos se ei ole mahdollista, älä käytä korttia tämän radion kanssa, ennen kuin nasta 9 on irrotettu.
+- **PTT ilman USB-virtaa.** Kuten RIM-Lite, virraton kortti vetää nastaa 3 osittain alas, laskelmamme mukaan noin 0,75 volttiin, ja CM360 lähettää alle 0,66 voltissa. Diodille ei ole paikkaa, koska kaapelia ei ole. Mittaa nasta 3 USB-kaapeli irrotettuna, kuten [ensimmäisen kokeen](../first-radio-test.md) kohdassa 10.
+- **Juotossilta SJ1.** Tässä kortissa se yhdistää nastat 15 ja 16 vanhempien radioiden sisäistä kaiutinta varten. Piirustuksen mukaan sen on oltava auki CDM-radion kanssa. Se ei liity puuttuvan pulssin ilmaisimeen, joka on aina toiminnassa.
+
+Päivitä kaikki ohjaussolmut ja radiosolmu julkaisuun, jossa on tämä profiili, ennen kuin valitset radiolle tämän tyypin. Vanhemmat ohjelmat hylkäävät sen, eikä ohjaussolmu voi sen jälkeen palata vanhempaan julkaisuun.
 
 ### Radiosolmu ESP32-S3:lla
 
@@ -1039,6 +1081,7 @@ Nämä arvot ovat osa koodia, eikä niitä voi asettaa. Viimeisessä sarakkeessa
 | Lähetyksellä oleva radio, joka katsotaan jumiutuneeksi | 2 s | `internal/node/agent.go` | `stuckAfter = 2 * time.Second` |
 | Puuttuvan kortin etsintäväli | 1 s | `internal/radio/cmedia/port.go` | `retryEvery = time.Second` |
 | Kohinasalvan lukuväli | 40 ms | `internal/radio/cmedia/port.go` | `pollEvery = 40 * time.Millisecond` |
+| Aika, jonka radio saa kanavan vaihtoon ennen kuin sen voi kytkeä lähettämään | 0,3 s | `internal/radio/cmedia/port.go` | `settle = 300 * time.Millisecond` |
 | Testilähetys | 5 s | `internal/control/interfaces.go` | `testLength = 5 * time.Second` |
 | Puheen bittinopeus, radiosolmu | 32 kbit/s | `internal/node/agent.go` | `voiceBitrate = 32000` |
 | Hiljainen aika ennen kuin radiosolmu käynnistyy päivitykseen | 10 min | `internal/node/update.go` | `updateQuiet = 10 * time.Minute` |
@@ -1164,7 +1207,7 @@ Näitä asioita ei ole tässä versiossa. Yleissuunnitelma kuvaa tavoitellun rak
 | Mitä ei vielä ole | Mitä se tarkoittaa tänään |
 | --- | --- |
 | Koe oikealla radiolaitteistolla | RIM-Lite-ajuri on testattu vain simuloidulla kortilla. Tee [ensimmäinen koe](../first-radio-test.md) keinokuormaan |
-| Kanavan vaihto oikeassa radiossa | RIM-Litessä ei ole siihen linjoja. Radio pysyy kanavalla, jolle se on asetettu |
+| Kanavan vaihto oikeassa radiossa | RIM-Litessä ei ole siihen linjoja, joten radio pysyy kanavalla, jolle se on asetettu. [RIM-Maxtrac-kortin](#kanavan-vaihtaminen-rim-maxtrac-kortilla) ajuri voi vaihtaa 4 kanavan välillä, mutta sitä ei ole kokeiltu oikealla kortilla |
 | CTCSS-kohinasalpa | CTCSS-tulo luetaan, mutta sitä ei käytetä |
 | Useiden ohjaussolmujen koe oikeilla palvelimilla | Niitä on kokeiltu vain yhdellä tietokoneella simuloiduilla radioilla ja katkoilla |
 | Muutokset pääohjaussolmun ollessa poissa | Mitään ei voi muuttaa, ennen kuin se palaa tai toinen ottaa pääroolin. Käyttäjän voi kuitenkin poistaa käytöstä |

@@ -2,7 +2,7 @@
 
 # Radiosolmun asennus
 
-*Suomennos englanninkielisestä sivusta, tilanne 24.12.2026. [Englanninkielinen sivu](README.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 1.1.2027. [Englanninkielinen sivu](README.md) on ensisijainen.*
 
 Jokaisella julkaisulla on kaksi valmista levykuvaa. Niissä on kaikki, mitä radiosolmu
 tarvitsee, ja niistä asennetut solmut pitävät itsensä ajan tasalla:
@@ -19,6 +19,10 @@ luettelee, mihin tarvitaan vielä oikeita laitteita.
 Ensimmäinen tuettu radion liitäntäkortti on Repeater Builder RIM-Lite. Sitä ei ole vielä
 kokeiltu oikealla laitteistolla. Tee
 [ensimmäinen koe](../../docs/fi/first-radio-test.md) keinokuorman kanssa.
+
+Myöskään RIM-Maxtracia, joka voi vaihtaa myös radion kanavaa, ei ole kokeiltu. Sen
+kytkentä ja radion ohjelmointi ovat
+[teknisessä käsikirjassa](../../docs/fi/manual/technical-manual.md#kanavan-vaihtaminen-rim-maxtrac-kortilla).
 
 ## 1. Hanki liittämiskoodi
 

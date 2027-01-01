@@ -14,7 +14,7 @@
   <a href="https://github.com/lfmsoftware/lfmconnect/releases">Lataukset</a>
 </p>
 
-*Suomennos englanninkielisestä sivusta, tilanne 25.12.2026. [Englanninkielinen sivu](README.md) on ensisijainen.*
+*Suomennos englanninkielisestä sivusta, tilanne 1.1.2027. [Englanninkielinen sivu](README.md) on ensisijainen.*
 
 Hajautettu RoIP-ohjausjärjestelmä (radio over IP, radioliikenne IP-verkon yli):
 pienet radiosolmut yhdistävät radiot ohjausklusteriin, ja ihmiset kuuntelevat,
@@ -25,8 +25,9 @@ puhuvat ja hallitsevat verkkoa selaimella tai Android-puhelimella.
 > kaikkein vähiten hätätilanteessa.**
 >
 > - **Yhtään oikeaa radiota ei ole vielä kokeiltu.** Ohjelmisto on testattu vain
->   simuloiduilla radioilla. Ensimmäisen oikean liitäntäkortin, Repeater Builder
->   RIM-Liten, ajuria ei ole koskaan käytetty oikean kortin kanssa.
+>   simuloiduilla radioilla. Ensimmäisten oikeiden liitäntäkorttien, Repeater
+>   Builder RIM-Liten ja RIM-Maxtracin, ajuria ei ole koskaan käytetty oikean
+>   kortin kanssa.
 >   [Ensimmäinen koe oikealla radiolla](docs/fi/first-radio-test.md) on tehtävä
 >   keinokuormaan.
 > - **Radiosolmujen valmiita levykuvia ei ole kokeiltu oikeilla tietokoneilla**,
