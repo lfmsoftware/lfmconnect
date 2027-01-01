@@ -14,7 +14,7 @@ teksti eroavat, englanninkielinen on oikea.
 | [Ohjaussolmun asentaminen](guides/installing-control-node.md) | 0.2 | [PDF](<guides/pdf/LFMconnectin ohjaussolmun asentaminen v0.2.pdf>) | [Englanniksi](../guides/installing-control-node.md) |
 | [Radiosolmujen ylläpitäjän ohje](guides/radio-node-admin.md) | 0.21 | [PDF](<guides/pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.21.pdf>) | [Englanniksi](../guides/radio-node-admin.md) |
 | [Ensimmäinen koe oikealla radiolla](first-radio-test.md) | 0.4 | [PDF](<guides/pdf/LFMconnect ensimmäinen koe oikealla radiolla v0.4.pdf>) | [Englanniksi](../first-radio-test.md) |
-| [Tekninen käsikirja](manual/technical-manual.md) | 0.36 | [PDF](<manual/pdf/LFMconnect tekninen käsikirja v0.36.pdf>) | [Englanniksi](../manual/technical-manual.md) |
+| [Tekninen käsikirja](manual/technical-manual.md) | 0.37 | [PDF](<manual/pdf/LFMconnect tekninen käsikirja v0.37.pdf>) | [Englanniksi](../manual/technical-manual.md) |
 | [Yleissuunnitelma (luonnos)](design/concept-plan.md) | 0.34 | [PDF](<design/pdf/LFMconnect yleissuunnitelma v0.34.pdf>) | [Englanniksi](../design/concept-plan.md) |
 | [Avoimen lähdekoodin RoIP-alustat](design/roip-platforms-analysis.md) | 0.3 | [PDF](<design/pdf/LFMconnect avoimen lähdekoodin RoIP-alustat v0.3.pdf>) | [Englanniksi](../design/roip-platforms-analysis.md) |
 | [Radioliitännän vaihtoehdot](design/radio-interface-considerations.md) | 0.10 | [PDF](<design/pdf/LFMconnect radioliitännän vaihtoehdot v0.10.pdf>) | [Englanniksi](../design/radio-interface-considerations.md) |
