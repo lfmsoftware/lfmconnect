@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"crypto/x509"
 	"log/slog"
+	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -97,6 +98,57 @@ func TestCardsInUseAreReleasedAfterACrash(t *testing.T) {
 	newTestManager(t, dir, hw)
 	if !slices.Equal(hw.released, []string{"a", "b"}) {
 		t.Errorf("a new start released %v", hw.released)
+	}
+}
+
+func TestARadioKeepsItsChannel(t *testing.T) {
+	dir, hw := t.TempDir(), SimHardware{}
+	channel := func(m *Manager) int {
+		for end := time.Now().Add(3 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+			r := m.each(false)[0]
+			r.mu.Lock()
+			port := r.port
+			r.mu.Unlock()
+			if port != nil {
+				return port.Channel()
+			}
+		}
+		t.Fatal("the radio did not start")
+		return 0
+	}
+	one := setup("1", radio.CardSimulated, radio.ProfileSimulated)
+	m := newTestManager(t, dir, hw)
+	m.apply([]link.RadioSetup{one})
+	if n := channel(m); n != 1 {
+		t.Fatalf("starts on channel %d", n)
+	}
+	m.each(false)[0].agent.onChannel(3)
+	one.Settings.RXLevel = 60 // new settings start the radio again
+	m.apply([]link.RadioSetup{one})
+	if n := channel(m); n != 3 {
+		t.Errorf("channel %d after new settings", n)
+	}
+	m.stopAll()
+
+	m = newTestManager(t, dir, hw)
+	m.apply([]link.RadioSetup{one})
+	if n := channel(m); n != 3 {
+		t.Errorf("channel %d after a restart", n)
+	}
+	m.stopAll()
+
+	// A channel that the card does not have, or a damaged file, is ignored.
+	for _, bad := range []string{`{"1":9}`, `{"1":-1}`, `null`, `{"1":`} {
+		if err := writeFile(filepath.Join(dir, channelsFile), []byte(bad)); err != nil {
+			t.Fatal(err)
+		}
+		m = newTestManager(t, dir, hw)
+		m.apply([]link.RadioSetup{one})
+		if n := channel(m); n != 1 {
+			t.Errorf("%s: channel %d", bad, n)
+		}
+		m.keepChannel("1", 2) // must not crash
+		m.stopAll()
 	}
 }
 

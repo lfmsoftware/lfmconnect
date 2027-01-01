@@ -31,8 +31,11 @@ type Profile struct {
 	CTCSS byte `json:"-"`
 	// Channels is how many channels the card can select. 1 means that the
 	// radio stays on the channel it is set to.
-	Channels   int  `json:"-"`
-	FullDuplex bool `json:"-"`
+	Channels int `json:"-"`
+	// Steering holds the output bits that select each channel, starting with
+	// channel 1. It is nil for a card without channel lines.
+	Steering   []byte `json:"-"`
+	FullDuplex bool   `json:"-"`
 	// Tested says whether the profile has been tried with a real card.
 	Tested bool `json:"tested"`
 }
@@ -44,14 +47,33 @@ const DriverCMedia = "cmedia"
 const (
 	lineVolumeUp   = 0x01
 	lineVolumeDown = 0x02
-	gpio3          = 0x04
 )
+
+// Output lines of the C-Media chips. Only the CM119 has GPIO 5 to 8.
+const (
+	gpio3 = 1 << 2
+	gpio6 = 1 << 5
+	gpio7 = 1 << 6
+)
+
+// maxtracSteering is for a radio with Channel Select 1 on pin 8 and Channel
+// Select 2 on pin 14 of its accessory connector, both active low. The card
+// pulls pin 8 low with GPIO 6 and pin 14 with GPIO 7. The lines make a binary
+// number, which is the channel. With no line low, a Motorola GM300 stays on the
+// channel chosen on its front panel. That must be channel 4.
+var maxtracSteering = []byte{gpio6, gpio7, gpio6 | gpio7, 0}
 
 // Profiles lists every card that can be used.
 var Profiles = []Profile{
 	{
 		ID: "rim-lite", Name: "Repeater Builder RIM-Lite", Driver: DriverCMedia,
 		PTT: gpio3, COS: lineVolumeDown, CTCSS: lineVolumeUp, Channels: 1, FullDuplex: true,
+	},
+	{
+		// Pin 8 selects the channel here, so the card's CTCSS input, on the same
+		// pin, cannot be used.
+		ID: "rim-maxtrac", Name: "Repeater Builder RIM-Maxtrac", Driver: DriverCMedia,
+		PTT: gpio3, COS: lineVolumeDown, Channels: len(maxtracSteering), Steering: maxtracSteering, FullDuplex: true,
 	},
 	{
 		ID: "cm119-allstar", Name: "Other CM108/CM119 card with the usual AllStarLink wiring", Driver: DriverCMedia,

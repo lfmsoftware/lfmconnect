@@ -45,8 +45,10 @@ type Agent struct {
 	port    radio.Port
 	caps    radio.Capabilities
 	keyer   *keyer
-	log     *slog.Logger
-	enc     *opus.Encoder
+	// onChannel is called after the control node has changed the channel.
+	onChannel func(channel int)
+	log       *slog.Logger
+	enc       *opus.Encoder
 
 	// out holds messages for the current connection.
 	out chan outMessage
@@ -103,7 +105,7 @@ func newAgent(up *uplink, radioID string, port radio.Port, maxTX time.Duration, 
 	}
 	a := &Agent{
 		up: up, radioID: radioID, port: port, caps: port.Capabilities(), log: log, enc: enc, deviceOK: true,
-		keyer:   newKeyer(port, maxTX, log),
+		keyer: newKeyer(port, maxTX, log), onChannel: func(int) {},
 		out:     make(chan outMessage, 64),
 		encoded: make([]byte, 1500),
 		state:   link.RadioState{ID: radioID, Level: silence, Peak: silence},
@@ -306,6 +308,8 @@ func (a *Agent) read(ctx context.Context, conn *websocket.Conn, dog *link.Watchd
 				a.log.Warn("ignored a channel change while transmitting")
 			} else if err := a.port.SetChannel(m.SetChannel); err != nil {
 				a.log.Warn("could not change channel", "error", err)
+			} else {
+				a.onChannel(m.SetChannel)
 			}
 		}
 	}

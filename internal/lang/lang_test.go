@@ -95,7 +95,7 @@ func TestNothingIsMissing(t *testing.T) {
 	failed := regexp.MustCompile(`fail\(w, [\w.]+, "((?:[^"\\]|\\.)*)"\)`)
 	named := regexp.MustCompile(`\bName: "([^"]*)"|\buse[A-Z]\w+\s+= "([^"]*)"|Problem = "([^"]*)"|\bproblem = "([^"]*)"|\.(?:fail|text|TalkRefused)\("([^"]*)"`)
 	action := regexp.MustCompile(`audit\([^"\n]*ID, "([^"]*)"|audit\((?:l\.)?member(?:\(\))?, "([^"]*)"|audit\(nobody, "([^"]*)"|commit\(.*?\}, "([^"]*)"|commit\(.*?, change, "([^"]*)"|action :?= "([^"]*)"|audit\("control:"\+[\w.]+, "([^"]*)"|\}, "((?:un)?blocked user)"|action = [^\n]*, "((?:un)?blocked user)"|audit\(who, "([^"]*)"|audit\(p\.User, "([^"]*)"`)
-	names := []string{"DMR", "C4FM", "D-STAR", "AM", "FM, 25 kHz", "FM, 12.5 kHz", "Repeater Builder RIM-Lite"} // the same in Finnish
+	names := []string{"DMR", "C4FM", "D-STAR", "AM", "FM, 25 kHz", "FM, 12.5 kHz", "Repeater Builder RIM-Lite", "Repeater Builder RIM-Maxtrac"} // the same in Finnish
 	check := func(file string, l *list, patterns ...*regexp.Regexp) {
 		t.Helper()
 		b, err := os.ReadFile(filepath.Join("..", file)) //nolint:gosec // only files of this repository

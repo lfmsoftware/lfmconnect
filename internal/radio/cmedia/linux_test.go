@@ -6,6 +6,7 @@
 package cmedia
 
 import (
+	"cmp"
 	"encoding/binary"
 	"log/slog"
 	"math"
@@ -21,7 +22,7 @@ import (
 
 func realPort(t *testing.T, id string, set radio.Settings) *Port {
 	t.Helper()
-	profile, _ := radio.FindProfile("rim-lite")
+	profile, _ := radio.FindProfile(cmp.Or(set.Profile, "rim-lite"))
 	set.Card = id
 	p := New("/sys", "/dev", profile, set, slog.New(slog.NewTextHandler(os.Stderr, nil)))
 	t.Cleanup(func() { _ = p.Close() })
@@ -129,6 +130,30 @@ func TestUSBCardWorksWithLinuxDrivers(t *testing.T) {
 	}
 	e.mu.Unlock()
 	t.Log(strings.Join(p.Report(), "\n"))
+}
+
+func TestUSBCardChangesChannel(t *testing.T) {
+	e, id := newEmulator(t, 4)
+	p := realPort(t, id, radio.Settings{Profile: "rim-maxtrac"})
+	// The chip drives a line only if the third byte makes it an output.
+	pulled := func() byte {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		return e.out[1] & e.out[2]
+	}
+	for n, want := range map[int]byte{1: 0x20, 2: 0x40, 3: 0x60, 4: 0} {
+		if err := p.SetChannel(n); err != nil || pulled() != want {
+			t.Errorf("channel %d: err = %v, lines %#02x, want %#02x", n, err, pulled(), want)
+		}
+	}
+	_ = p.SetChannel(3)
+	time.Sleep(settle)
+	if err := p.SetPTT(true); err != nil || pulled() != 0x64 {
+		t.Errorf("keying: err = %v, lines %#02x", err, pulled())
+	}
+	if err := p.SetPTT(false); err != nil || pulled() != 0x60 {
+		t.Errorf("releasing: err = %v, lines %#02x", err, pulled())
+	}
 }
 
 func TestUSBCardIsUnpluggedAndReturns(t *testing.T) {
