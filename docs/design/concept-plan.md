@@ -2,7 +2,7 @@
 
 # LFMconnect: high-level concept plan (draft)
 
-Version 0.33 · Dec 22, 2026 · Kauto Huopio OH2LFM
+Version 0.34 · Dec 22, 2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or later (GPL-2.0-or-later).
 
@@ -89,6 +89,7 @@ LFMconnect is a secure, fault-tolerant radio-over-IP network. Small radio nodes 
 | 25 Dec 2026 | One main control node: users and rights change only there, any control node can block a user, and the recovery key moves the main role if it is lost for good. Replaces the quorum and two-manager proposal |
 | 25 Dec 2026 | Web and Android terminals know all control nodes and move to another one by themselves |
 | 25 Dec 2026 | v1.0.0 requirements and the list of work after v1.0.0 agreed (see Phased roadmap) |
+| 31 Dec 2026 | The CM360 gets at most 4 channels, not 7: its accessory connector has only three programmable pins and one carries the squelch, leaving two channel lines |
 
 ## System architecture
 
@@ -117,7 +118,7 @@ Every device connects through the same kinds of lines: receive audio, transmit a
 
 **Channel select and squelch via the accessory connector**
 
-The CM360’s rear accessory connector has programmable pins. One or more are set up as a squelch-detect output, so the node knows exactly when the radio is receiving. Others are set up as channel-select inputs, so the node can switch channels by driving those lines through opto-isolators. How many channels can be reached this way, and whether the radio reports the active channel back, must be checked against the CM360 service documentation. The node tracks the commanded channel and shows it in the UI.
+The CM360’s rear accessory connector has programmable pins. One or more are set up as a squelch-detect output, so the node knows exactly when the radio is receiving. Others are set up as channel-select inputs, so the node can switch channels by driving those lines through opto-isolators. Motorola’s CM service manual lists only three programmable pins, and one of them carries the squelch, so two binary-coded lines give at most 4 channels (accepted by Kauto on 31 Dec 2026). These lines are inputs to the radio, so they do not report the active channel back. The node tracks the commanded channel and shows it in the UI.
 
 **Radio interface cards.** Radio nodes always connect to the radio through a dedicated interface card, either a CM108/CM119-class USB card or a Raspberry Pi HAT; the node computer’s own GPIO is never wired to the radio. The evaluation of interface options and the CM360 wiring are in a separate document, [LFMconnect: radio interface considerations](radio-interface-considerations.md).
 
@@ -664,7 +665,7 @@ LFMconnect becomes version 1.0.0 only when all of these hold:
 
 - Renaming and removing users and talkgroups.
 - Changing someone’s management rights, and the talkgroup admin and control node admin roles.
-- Changing channel on a real radio, which needs a card with channel lines, since the RIM-Lite has none.
+- Changing channel on a real radio, which needs a card with channel lines, since the RIM-Lite has none. A driver for the RIM-Maxtrac card (4 channels on the CM360) is in development.
 - A command that checks a server against the hardening specification, and signed server images.
 
 **After v1.0.0** (agreed):
