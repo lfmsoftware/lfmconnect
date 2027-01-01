@@ -2,13 +2,13 @@
 
 # LFMconnect: technical manual
 
-Version 0.35 · 31 December 2026 · Kauto Huopio OH2LFM
+Version 0.36 · 1 January 2027 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.15.2. Release 0.13.0 is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). Release 0.13.1 adds the mute buttons and the sideways screen of [the Android app](#the-android-app). Release 0.14.0 adds [several control nodes](#several-control-nodes) and [passkeys](#passkeys). Release 0.15.0 adds renaming talkgroups, deleting them, and [removing a user from one of them](#rights). Release 0.15.2 is the first where the web page says why there is no microphone. There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.15.2. Release 0.13.0 is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). Release 0.13.1 adds the mute buttons and the sideways screen of [the Android app](#the-android-app). Release 0.14.0 adds [several control nodes](#several-control-nodes) and [passkeys](#passkeys). Release 0.15.0 adds renaming talkgroups, deleting them, and [removing a user from one of them](#rights). Release 0.15.2 is the first where the web page says why there is no microphone. [Changing channel with the RIM-Maxtrac card](#changing-channel-with-the-rim-maxtrac) is newer than that release. There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -760,6 +760,8 @@ Two pins choose the channel and one tells the squelch. The person who programs t
 | 14 | Channel Select 2, active low | GPIO 7 |
 
 The drawing's own notes use other numbers for the channel lines, and an active high squelch. Use the table above, or choose **high** for the squelch line on the management page.
+
+The card's input for the tone squelch is also on pin 8, so LFMconnect does not use it with this card.
 
 The pins that are pulled low make a binary number:
 
