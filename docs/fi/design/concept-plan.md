@@ -2,11 +2,11 @@
 
 # LFMconnect: yleissuunnitelma (luonnos)
 
-Versio 0.33 · 22.12.2026 · Kauto Huopio OH2LFM
+Versio 0.34 · 22.12.2026 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai uudempi (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.33. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.34. Englanninkielinen asiakirja on ensisijainen.*
 
 ## Visio ja tavoitteet
 
@@ -88,9 +88,10 @@ LFMconnect on turvallinen ja vikasietoinen radio over IP -verkko, joka välittä
 | 22.12.2026 | Päivystäjä saa puhua useaan puheryhmään yhdellä painalluksella, myös eri verkkotyyppeihin, kun hänellä on puheoikeus jokaiseen. Varatut puheryhmät ohitetaan ja näytetään; vastaanotettu ääni vaimennetaan, kun puhutaan useampaan kuin yhteen |
 | 22.12.2026 | Lisenssi GPL-2.0-or-later ja tekijänoikeus Kauto Huopio OH2LFM kaikelle tietovarastossa olevalle, myös asiakirjoille |
 | 24.12.2026 | ESP32-S3-radiosolmu: koepöytäprototyyppi aloitettu (kirjattiin ensin myöhemmäksi ajatukseksi). GPLv3 sallitaan vain valmiille ESP32-laiteohjelmistolle; LFMconnectin oma lähdekoodi pysyy lisenssillä GPL-2.0-or-later |
-| 25.12.2026 | Yksi pääohjaussolmu: käyttäjiä ja oikeuksia muutetaan vain siinä, mikä tahansa ohjaussolmu voi estää käyttäjän, ja palautusavain siirtää pääsolmun tehtävän toiselle, jos pääsolmu menetetään lopullisesti. Korvaa ehdotuksen kvoorumista ja kahdesta pääkäyttäjästä |
+| 25.12.2026 | Yksi pääohjaussolmu: käyttäjiä ja oikeuksia muutetaan vain siinä, mikä tahansa ohjaussolmu voi estää käyttäjän, ja palautusavain siirtää pääroolin toiselle, jos pääohjaussolmu menetetään lopullisesti. Korvaa ehdotuksen kvoorumista ja kahdesta pääkäyttäjästä |
 | 25.12.2026 | Selain- ja Android-päätteet tuntevat kaikki ohjaussolmut ja siirtyvät itse toiseen |
 | 25.12.2026 | Version 1.0.0 vaatimukset ja luettelo sen jälkeisistä töistä sovittu (katso Vaiheittainen etenemissuunnitelma) |
+| 31.12.2026 | CM360:een saadaan enintään 4 kanavaa, ei 7: sen lisälaiteliittimessä on vain kolme ohjelmoitavaa nastaa, ja yksi niistä kertoo kohinasalvan tilan, joten kanavalinjoja jää kaksi |
 
 ## Järjestelmän rakenne
 
@@ -119,7 +120,7 @@ Kaikki laitteet kytketään samanlaisilla linjoilla: vastaanottoääni, lähetys
 
 **Kanavanvalinta ja kohinasalpa lisälaiteliittimestä**
 
-CM360:n takana olevassa lisälaiteliittimessä on ohjelmoitavia nastoja. Yksi tai useampi niistä asetetaan kohinasalvan tilan lähdöksi, jolloin solmu tietää tarkasti, milloin radio vastaanottaa. Muita asetetaan kanavanvalintatuloiksi, jolloin solmu voi vaihtaa kanavaa ohjaamalla näitä linjoja optoerottimien kautta. CM360:n huoltodokumenteista on tarkistettava, montako kanavaa näin saadaan käyttöön ja ilmoittaako radio käytössä olevan kanavan takaisin. Solmu pitää kirjaa käsketystä kanavasta ja näyttää sen käyttöliittymässä.
+CM360:n takana olevassa lisälaiteliittimessä on ohjelmoitavia nastoja. Yksi tai useampi niistä asetetaan kohinasalvan tilan lähdöksi, jolloin solmu tietää tarkasti, milloin radio vastaanottaa. Muita asetetaan kanavanvalintatuloiksi, jolloin solmu voi vaihtaa kanavaa ohjaamalla näitä linjoja optoerottimien kautta. Motorolan CM-sarjan huolto-ohjeessa on vain kolme ohjelmoitavaa nastaa, ja yksi niistä kertoo kohinasalvan tilan. Jäljelle jää kaksi binäärikoodattua linjaa, joilla saadaan enintään 4 kanavaa (Kauto hyväksyi tämän 31.12.2026). Linjat ovat radion tuloja, joten ne eivät ilmoita käytössä olevaa kanavaa takaisin. Solmu pitää kirjaa käsketystä kanavasta ja näyttää sen käyttöliittymässä.
 
 **Liitäntäkortit.** Radiosolmu kytketään radioon aina erillisellä liitäntäkortilla, joko CM108/CM119-luokan USB-kortilla tai Raspberry Pi HAT -kortilla; solmutietokoneen omia GPIO-nastoja ei koskaan kytketä radioon. Vaihtoehtojen arviointi ja CM360:n kytkentä ovat erillisessä asiakirjassa [LFMconnect: radioliitännän vaihtoehdot](radio-interface-considerations.md).
 
@@ -256,7 +257,7 @@ Pääsysop pysyy erillisenä oikeutena, jonka vain klusterin pääkäyttäjä an
 
 ## Verkon jakautuminen ja yhdistyminen (ehdotus)
 
-**Päätetty (25.12.2026): yksi pääohjaussolmu.** Kauto valitsi yksinkertaisemman mallin kuin alla olevat kvoorumisäännöt. Yksi ohjaussolmu on pääsolmu. Radioliikenne jatkuu katkon molemmilla puolilla. Käyttäjiä ja oikeuksia muutetaan vain pääsolmussa, mutta mikä tahansa ohjaussolmu voi silti estää käyttäjän heti. Jos pääsolmu menetetään lopullisesti, klusterin palautusavain siirtää pääsolmun tehtävän toiselle ohjaussolmulle. Tämä korvaa tämän luvun ehdotukset enemmistöstä, todistajasolmusta ja kahdesta klusterin pääkäyttäjästä. Ne on säilytetty alla vain taustaksi myöhempiä, suurempia klustereita varten. Yksityiskohdat ovat toteutuksessa ja teknisessä käsikirjassa.
+**Päätetty (25.12.2026): yksi pääohjaussolmu.** Kauto valitsi yksinkertaisemman mallin kuin alla olevat kvoorumisäännöt. Yksi ohjaussolmu on pääohjaussolmu. Radioliikenne jatkuu katkon molemmilla puolilla. Käyttäjiä ja oikeuksia muutetaan vain pääohjaussolmussa, mutta mikä tahansa ohjaussolmu voi silti estää käyttäjän heti. Jos pääohjaussolmu menetetään lopullisesti, klusterin palautusavain siirtää pääroolin toiselle ohjaussolmulle. Tämä korvaa tämän luvun ehdotukset enemmistöstä, todistajasolmusta ja kahdesta klusterin pääkäyttäjästä. Ne on säilytetty alla vain taustaksi myöhempiä, suurempia klustereita varten. Yksityiskohdat ovat toteutuksessa ja teknisessä käsikirjassa.
 
 Nyrkkisääntö: **radioliikenne toimii aina, tavallisen käyttäjän voi aina sulkea nopeasti ulos, ja mikään klusterin määräysvaltaa muuttava ei ole lopullista ilman joko ohjaussolmujen enemmistöä tai kahta klusterin pääkäyttäjää.** Verkon jokainen osa on käyttökelpoinen yksinkin, mutta erilleen jäänyt tai varastettu ohjaussolmu tai yksi varastettu klusterin pääkäyttäjän tili ei voi ottaa muuta verkkoa haltuunsa. Tämä koskee myös oikeuksien poistamista: oikeiden pääkäyttäjien oikeuksien poistaminen on yksi tapa vallata klusteri, joten se on suojattu samalla tavalla kuin vallan antaminen.
 
@@ -410,7 +411,7 @@ Ehdotus: aloitetaan testit ilman välityspalvelua ja lisätään sellainen myöh
 
 2.  Klusterin pääkäyttäjä luo käyttöliittymässä kertakäyttöisen liittymistunnisteen (voimassa noin 15 minuuttia) ja antaa sen uudelle solmulle liittämällä sen solmun käyttöönottosivulle tai asetuksena sen Compose-tiedostossa.
 
-3.  Klusterin pääkäyttäjä vertaa sormenjälkeä ja hyväksyy pääsyavaimellaan. Kun pääohjaussolmuja on yksi (päätetty 25.12.2026), hyväksyntä tehdään pääsolmussa.
+3.  Klusterin pääkäyttäjä vertaa sormenjälkeä ja hyväksyy pääsyavaimellaan. Kun pääohjaussolmuja on yksi (päätetty 25.12.2026), hyväksyntä tehdään pääohjaussolmussa.
 
 4.  Klusteri antaa solmulle varmenteen ja allekirjoitetun jäsenyystiedon. Uusi solmu kopioi ensin koko tapahtumalokin ja näkyy tilassa ”synkronoidaan”. Se ottaa vastaan käyttäjiä ja radiosolmuja vasta, kun se on ajan tasalla.
 
@@ -666,7 +667,7 @@ LFMconnectista tulee versio 1.0.0 vasta, kun kaikki nämä toteutuvat:
 
 - Käyttäjien ja puheryhmien uudelleennimeäminen ja poistaminen.
 - Hallintaoikeuksien muuttaminen sekä puheryhmän ylläpitäjän ja ohjaussolmun ylläpitäjän roolit.
-- Kanavan vaihto oikeassa radiossa. Se vaatii kortin, jossa on kanavalinjat, koska RIM-Litessä niitä ei ole.
+- Kanavan vaihto oikeassa radiossa. Se vaatii kortin, jossa on kanavalinjat, koska RIM-Litessä niitä ei ole. RIM-Maxtrac-kortin ajuri (4 kanavaa CM360:ssa) on kehitteillä.
 - Komento, joka tarkistaa palvelimen koventamisen vaatimuksia vasten, ja ohjaussolmun allekirjoitetut kontit.
 
 **Version 1.0.0 jälkeen** (sovittu):
