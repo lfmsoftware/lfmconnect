@@ -2,15 +2,15 @@
 
 # LFMconnect: tekninen käsikirja
 
-Versio 0.35 · 31.12.2026 · Kauto Huopio OH2LFM
+Versio 0.36 · 1.1.2027 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Lisenssi: GNU General Public License, versio 2 tai (valintasi mukaan) mikä tahansa uudempi versio (GPL-2.0-or-later).
 
-*Suomennos englanninkielisen asiakirjan versiosta 0.35. Englanninkielinen asiakirja on ensisijainen.*
+*Suomennos englanninkielisen asiakirjan versiosta 0.36. Englanninkielinen asiakirja on ensisijainen.*
 
 LFMconnect koostuu kahdesta Go-ohjelmasta, verkkosivusta ja Android-sovelluksesta. Ohjaussolmu (`lfm-control`) kirjaa ihmiset sisään, päättää, kuka saa puhua, ja lähettää äänen eteenpäin. Radiosolmu (`lfm-node`) on yhden tai useamman radion vieressä, ja vain se voi kytkeä niiden lähettimet päälle. Tämä käsikirja selittää, miten ne toimivat sisältä.
 
-**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.15.2. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Julkaisu 0.14.0 tuo [useat ohjaussolmut](#useita-ohjaussolmuja) ja [pääsyavaimet](#pääsyavaimet). Julkaisu 0.15.0 tuo puheryhmien nimeämisen uudelleen, niiden poistamisen ja [käyttäjän poistamisen yhdestä niistä](#oikeudet). Julkaisu 0.15.2 on ensimmäinen, jossa verkkosivu kertoo, miksi mikrofonia ei ole. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
+**Mitä käsikirja kuvaa.** Ohjaussolmua, radiosolmua ja Android-sovellusta sellaisina kuin ne ovat julkaisussa 0.15.2. Julkaisu 0.13.0 on ensimmäinen, jossa ovat kaiken lähetysajan [20 minuutin raja](#mikä-päättää-lähetyksen) ja [suomen kieli](#kielet). Julkaisu 0.13.1 tuo [Android-sovellukseen](#android-sovellus) mykistyspainikkeet ja vaakanäytön. Julkaisu 0.14.0 tuo [useat ohjaussolmut](#useita-ohjaussolmuja) ja [pääsyavaimet](#pääsyavaimet). Julkaisu 0.15.0 tuo puheryhmien nimeämisen uudelleen, niiden poistamisen ja [käyttäjän poistamisen yhdestä niistä](#oikeudet). Julkaisu 0.15.2 on ensimmäinen, jossa verkkosivu kertoo, miksi mikrofonia ei ole. [Kanavan vaihtaminen RIM-Maxtrac-kortilla](#kanavan-vaihtaminen-rim-maxtrac-kortilla) on uudempaa kuin se. Lisäksi on prototyyppi [radiosolmusta ESP32-S3:lla](#radiosolmu-esp32-s3lla). Kaikki tässä kuvattu on sitä, mitä koodi tekee tänään. Tärkeimmät erot vanhempiin julkaisuihin mainitaan tekstissä. Vasta suunnitellut asiat ovat vain luvussa [Rajoitukset ja suunnitelmat](#rajoitukset-ja-suunnitelmat).
 
 **Kenelle se on.** Niille, jotka kehittävät tai asentavat LFMconnectia tai selvittävät sen vikoja. Arkikäyttöön lue oman roolisi ohje kansiosta `docs/fi/guides`. Suunnittelun perustelut ovat yleissuunnitelmassa kansiossa `docs/fi/design`.
 
@@ -761,6 +761,8 @@ Kaksi nastaa valitsee kanavan, ja yksi kertoo kohinasalvan tilan. Radion ohjelmo
 | 14 | Channel Select 2, aktiivisena alhaalla | GPIO 7 |
 
 Piirustuksen omissa huomautuksissa kanavalinjoilla on toiset numerot ja kohinasalpa on aktiivisena ylhäällä. Käytä yllä olevaa taulukkoa tai valitse hallintasivulla kohinasalvan linjan asennoksi **ylhäällä**.
+
+Myös kortin CTCSS-tulo on nastassa 8, joten LFMconnect ei käytä sitä tämän kortin kanssa.
 
 Alas vedetyt nastat muodostavat binääriluvun:
 
