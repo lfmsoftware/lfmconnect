@@ -10,8 +10,8 @@ vasta suunnitteilla.
 | [Päivystäjä](dispatcher.md) | Kuuntelu, puhuminen ja kanavan vaihto selaimessa tai Android-puhelimella | [PDF](<pdf/LFMconnect päivystäjän ohje v0.33.pdf>) |
 | [Klusterin pääkäyttäjä](cluster-manager.md) | Klusterin luominen, käyttäjät ja oikeudet | [PDF](<pdf/LFMconnect klusterin pääkäyttäjän ohje v0.22.pdf>) |
 | [Puheryhmän ylläpitäjä](talkgroup-admin.md) | Puheryhmien suunnittelu ja niiden käyttäjät | [PDF](<pdf/LFMconnect puheryhmän ylläpitäjän ohje v0.9.pdf>) |
-| [Ohjaussolmun ylläpitäjä](control-node-admin.md) | Ohjaussolmujen asennus, päivitys ja varmuuskopiointi | [PDF](<pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.28.pdf>) |
-| [Radiosolmujen ylläpitäjä](radio-node-admin.md) | Radiosolmujen lisääminen, asennus ja vaihto | [PDF](<pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.20.pdf>) |
+| [Ohjaussolmun ylläpitäjä](control-node-admin.md) | Ohjaussolmujen asennus, päivitys ja varmuuskopiointi | [PDF](<pdf/LFMconnect ohjaussolmun ylläpitäjän ohje v0.29.pdf>) |
+| [Radiosolmujen ylläpitäjä](radio-node-admin.md) | Radiosolmujen lisääminen, asennus ja vaihto | [PDF](<pdf/LFMconnect radiosolmujen ylläpitäjän ohje v0.21.pdf>) |
 
 Kun asennat uuden palvelimen alusta asti verkkoineen, SSH:ineen ja valvontoineen, lue
 [LFMconnectin ohjaussolmun asentaminen](installing-control-node.md)
