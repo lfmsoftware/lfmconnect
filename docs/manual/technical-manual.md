@@ -2,13 +2,13 @@
 
 # LFMconnect: technical manual
 
-Version 0.36 · 1 January 2027 · Kauto Huopio OH2LFM
+Version 0.37 · 2 January 2027 · Kauto Huopio OH2LFM
 
 © 2026 Kauto Huopio OH2LFM. Licensed under the GNU General Public License, version 2 or (at your option) any later version (GPL-2.0-or-later).
 
 LFMconnect is two Go programs, a web page and an Android app. The control node (`lfm-control`) signs people in, decides who may talk and sends the audio on. A radio node (`lfm-node`) sits next to one or more radios and is the only thing that can key their transmitters. This manual explains how they work inside.
 
-**What it describes.** The control node, radio node and Android app as they are in release 0.15.2. Release 0.13.0 is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). Release 0.13.1 adds the mute buttons and the sideways screen of [the Android app](#the-android-app). Release 0.14.0 adds [several control nodes](#several-control-nodes) and [passkeys](#passkeys). Release 0.15.0 adds renaming talkgroups, deleting them, and [removing a user from one of them](#rights). Release 0.15.2 is the first where the web page says why there is no microphone. [Changing channel with the RIM-Maxtrac card](#changing-channel-with-the-rim-maxtrac) is newer than that release. There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
+**What it describes.** The control node, radio node and Android app as they are in release 0.16.0. Release 0.13.0 is the first with a [limit of 20 minutes](#what-ends-a-transmission) on all time on the air, and with [the Finnish language](#languages). Release 0.13.1 adds the mute buttons and the sideways screen of [the Android app](#the-android-app). Release 0.14.0 adds [several control nodes](#several-control-nodes) and [passkeys](#passkeys). Release 0.15.0 adds renaming talkgroups, deleting them, and [removing a user from one of them](#rights). Release 0.15.2 is the first where the web page says why there is no microphone. Release 0.16.0 adds [changing channel with the RIM-Maxtrac card](#changing-channel-with-the-rim-maxtrac). There is also a prototype of [a radio node on an ESP32-S3](#a-radio-node-on-an-esp32-s3). Everything here is what the code does today. The text points out the most important differences in older releases. Things that are only planned appear in [Limits and plans](#limits-and-plans) and nowhere else.
 
 **Who it is for.** People who develop, install or troubleshoot LFMconnect. For everyday use, read the guide for your role in `docs/guides`. For the reasons behind the design, read the concept plan in `docs/design`.
 
@@ -781,7 +781,7 @@ This coding is [described for the Motorola GM300](https://repeater-builder.com/m
 - **PTT without USB power.** Like the RIM-Lite, a card without power pulls pin 3 down part of the way, by our calculation to about 0.75 V, and the CM360 transmits below 0.66 V. There is no cable here for a diode. Measure pin 3 with the USB cable unplugged, as in step 10 of [the first test](../first-radio-test.md).
 - **Solder bridge SJ1.** On this card it joins pins 15 and 16, for the internal loudspeaker of older radios. The drawing says that it must be open with a CDM radio. It has nothing to do with the missing pulse detector, which is always on.
 
-Update all control nodes and the radio node to a release that has this profile before you choose the kind for a radio. Older programs refuse it, and a control node cannot go back to an older release afterwards.
+Update all control nodes and the radio node to release 0.16.0 or later before you choose the kind for a radio. Older programs refuse it, and a control node cannot go back to an older release afterwards.
 
 ### A radio node on an ESP32-S3
 
@@ -976,7 +976,7 @@ Every setting works as an environment variable or as a flag. A flag wins over th
 | None | `-reset-passkeys` | | Removes all [passkeys](#passkeys) of the user with this cluster handle, and stops. Only on the main control node, while it is stopped |
 | None | `-version` | | Prints the version, copyright and licence, and stops |
 
-`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.15.2`. The value `latest` means the newest release at the time you run `lfm-update`.
+`LFM_IMAGE` in `control.env` is not read by the program. Docker Compose uses it to choose the version, for example `ghcr.io/lfmsoftware/lfm-control:v0.16.0`. The value `latest` means the newest release at the time you run `lfm-update`.
 
 ### Radio node
 
